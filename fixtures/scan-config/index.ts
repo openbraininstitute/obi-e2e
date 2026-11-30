@@ -412,3 +412,23 @@ function parseFileNames(value: unknown, at: string, fail: (message: string) => n
   }
   return value as string[];
 }
+
+/**
+ * A count the seed says the card of the entity a finished run registered
+ * reads, such as its "Number of neurons", as a number. The card groups digits
+ * as "30'190", so the apostrophes and commas are dropped before reading it.
+ */
+export function cardCount(configuration: ScanConfigCase, label: string): number {
+  const cards = Object.values(configuration.expect.completed?.views ?? {}).filter(
+    (view): view is Record<string, string> => !Array.isArray(view)
+  );
+  const shown = cards.find((card) => label in card)?.[label];
+  if (shown === undefined) {
+    throw new Error(`"${configuration.name}" names no "${label}" on a card it completes.`);
+  }
+  const count = Number(shown.replaceAll(/['’,]/g, ''));
+  if (!Number.isInteger(count)) {
+    throw new Error(`"${configuration.name}": "${label}" reads "${shown}", which is no count.`);
+  }
+  return count;
+}

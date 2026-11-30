@@ -98,7 +98,7 @@ Expected:
 - Its inputs are exactly the ones the seed names
 - Its outputs are exactly the ones the seed names
 - The task log reads "Task execution completed."
-- The card of the circuit it registered reads as the seed says: scale "Small Microcircuit", 20 neurons, 10 synapses, 10 connections
+- The card of the circuit it registered reads as the seed says
 
 Steps:
 
@@ -124,4 +124,4 @@ Steps:
 
 Expected:
 
-- The table holds "20 nodes"
+- The table's node count matches the card's "Number of neurons"

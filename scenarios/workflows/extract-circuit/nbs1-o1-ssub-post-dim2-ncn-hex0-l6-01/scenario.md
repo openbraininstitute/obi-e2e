@@ -95,7 +95,7 @@ Expected:
 - Its inputs are exactly the ones the seed names
 - Its outputs are exactly the ones the seed names
 - The task log reads "Task execution completed."
-- The card of the circuit it registered reads as the seed says: scale "Pair neuron", 2 neurons
+- The card of the circuit it registered reads as the seed says
 
 Steps:
 

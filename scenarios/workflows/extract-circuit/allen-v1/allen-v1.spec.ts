@@ -1,5 +1,5 @@
 import { clickUntil, NO_NAVIGATION } from '@fixtures/interactions';
-import { loadSeed, notDeployedHere, runsOnThisDeployment } from '@fixtures/scan-config';
+import { cardCount, loadSeed, notDeployedHere, runsOnThisDeployment } from '@fixtures/scan-config';
 import { scanConfigWords } from '@fixtures/scan-config/activities';
 import { campaignTags, campaignTimeout, runCampaign } from '@fixtures/steps/campaign';
 import { chooseEntities, openWorkflowsHub, startWorkflow } from '@fixtures/steps/workflows';
@@ -15,9 +15,6 @@ const words = scanConfigWords[fixture.activity];
 
 /** What formatBytes prints in core-web-app: "512.3 KB". */
 const FILE_SIZE = /\d+(\.\d+)? (Bytes|KB|MB|GB)/;
-
-/** The point neurons the seed names: the only ones the extraction keeps. */
-const POINT_NEURONS = 20;
 
 /** The file obi-one writes the connectivity matrix of a circuit whose neurons connect to. */
 const CONNECTIVITY_MATRIX = 'connectivity_matrix.h5';
@@ -73,7 +70,9 @@ test.describe('Circuit extraction from Allen-V1', () => {
         await expect(nodes.ofType('point_process')).toHaveCount(1);
         await expect(nodes.ofType('biophysical')).toHaveCount(0);
         await nodes.choose('point_process').click(NO_NAVIGATION);
-        await expect(nodes.count).toHaveText(`${POINT_NEURONS} nodes`);
+        // The card counts the point population here, there being no biophysical one.
+        const neurons = cardCount(configuration, 'Number of neurons');
+        await expect(nodes.count).toHaveText(`${neurons.toLocaleString('en-US')} nodes`);
       }
     );
   }

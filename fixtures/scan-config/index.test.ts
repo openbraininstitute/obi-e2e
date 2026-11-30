@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import * as path from 'node:path';
 
-import { loadSeed, notDeployedHere, parseScanConfigFixture, seedFiles } from './index';
+import { cardCount, loadSeed, notDeployedHere, parseScanConfigFixture, seedFiles } from './index';
 
 test('every scan-config fixture has a valid envelope', () => {
   const files = seedFiles();
@@ -235,4 +235,22 @@ test('a refused launch cannot also expect a completed run', () => {
       'bad.json'
     )
   ).toThrow(/cannot expect a completed run when its launch is refused/);
+});
+
+test('a card count is read from the seed, whatever groups its digits', () => {
+  const parsed = parseScanConfigFixture(
+    fixtureWithCompleted({
+      inputs: [],
+      outputs: ['circuit'],
+      views: { circuit: { 'Number of neurons': "30'190", Scale: 'Microcircuit' } },
+    }),
+    'ok.json'
+  );
+  const [configuration] = parsed.cases;
+  if (!configuration) throw new Error('the fixture holds no case');
+  expect(cardCount(configuration, 'Number of neurons')).toBe(30_190);
+  expect(() => cardCount(configuration, 'Number of synapses')).toThrow(
+    /names no "Number of synapses"/
+  );
+  expect(() => cardCount(configuration, 'Scale')).toThrow(/which is no count/);
 });

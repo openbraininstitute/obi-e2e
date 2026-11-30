@@ -96,7 +96,7 @@ Expected:
 - Its inputs are exactly the ones the seed names
 - Its outputs are exactly the ones the seed names
 - The task log reads "Task execution completed."
-- The card of the circuit it registered reads as the seed says: scale "Small Microcircuit", 8 neurons
+- The card of the circuit it registered reads as the seed says
 
 Steps:
 
@@ -113,4 +113,4 @@ Steps:
 
 Expected:
 
-- The table holds 8 neurons, and each one's "Synapse class" reads "INH"
+- The table holds as many neurons as the card counts, and each one holds a value the seed's filter names, in that property's column
