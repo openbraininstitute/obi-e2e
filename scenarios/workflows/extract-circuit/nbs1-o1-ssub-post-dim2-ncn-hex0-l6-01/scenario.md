@@ -11,6 +11,18 @@ and what the finished extraction registers. A circuit of two neurons is of
 scale "pair", and the app reads that as "Pair neuron". obi-one makes a
 connectivity matrix for every circuit of more than one neuron.
 
+The seed extracts the pair four times, with "Include virtual populations" and
+"Create external population" each on or off; both are on by default. The
+parent holds the biophysical population "S1nonbarrel_neurons", the virtual
+populations "VPM" and "POm" that feed it, and "external_S1nonbarrel_neurons".
+That last one is virtual too, but it holds neurons that were biophysical in the
+circuit it was extracted from. "Include virtual populations" keeps "VPM" and
+"POm" and never the external one; "Create external population" turns the
+neurons outside the pair that target it into a new "external_S1nonbarrel_neurons".
+All three are of type virtual, so the seed names the populations each
+extraction keeps. With neither option, the pair keeps its own population
+alone, and the viewer draws no populations menu for a circuit of one.
+
 User: credits
 Seed: seed.json
 
@@ -42,9 +54,8 @@ Precondition:
 Steps:
 
 1. Start the "Extract" workflow for "Circuit", from the public circuit the seed names
-2. Add a "By ID (biophysical)" neuron set holding the IDs the seed names
-3. Choose that neuron set as the "Neuron set" to extract
-4. Fill in the campaign name and description from the seed
+2. Add a "By ID (biophysical)" neuron set holding the IDs the seed names, and choose it as the "Neuron set" to extract
+3. Set "Include virtual populations" and "Create external population" as the seed says, and fill in the campaign name and description from it
 
 Expected:
 
@@ -105,3 +116,12 @@ Expected:
 
 - The download panel offers "Download full circuit", with the compressed circuit's size
 - It lists "connectivity_matrix.h5" under the connectivity matrices
+
+Steps:
+
+1. Close the download panel, press "View details" on the circuit's card, and open the populations menu, or the nodes table where there is no menu
+
+Expected:
+
+- The menu lists exactly the populations the seed names
+- Where the seed names one population, there is no menu, and the table holds as many nodes as the card counts neurons

@@ -33,7 +33,9 @@
           "neuron_set": {
             "block_dict_name": "neuron_sets",
             "block_name": "target"
-          }
+          },
+          "do_virtual": true,
+          "create_external": true
         }
       },
       "expect": {
@@ -47,7 +49,140 @@
               "Scale": "Pair neuron",
               "Number of neurons": "2"
             }
+          },
+          "populationNames": ["S1nonbarrel_neurons", "VPM", "POm", "external_S1nonbarrel_neurons"]
+        }
+      }
+    },
+    {
+      "name": "the pair of neurons with IDs 0 and 1, without virtual populations",
+      "config": {
+        "info": {
+          "type": "Info",
+          "campaign_name": "E2E pair extraction without virtual",
+          "campaign_description": "Extracts the neurons with IDs 0 and 1 from nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01."
+        },
+        "neuron_sets": {
+          "target": {
+            "type": "BiophysicalPopulationIDNeuronSet",
+            "$variant": "By ID (biophysical)",
+            "neuron_ids": [0, 1]
           }
+        },
+        "initialize": {
+          "type": "CircuitExtractionScanConfig.Initialize",
+          "neuron_set": {
+            "block_dict_name": "neuron_sets",
+            "block_name": "target"
+          },
+          "do_virtual": false,
+          "create_external": true
+        }
+      },
+      "expect": {
+        "coordinateCount": 1,
+        "cost": 5,
+        "completed": {
+          "inputs": ["Circuit directory", "Launch Config", "OBI-ONE Config"],
+          "outputs": [
+            "Task Log",
+            "nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01__E2E-pair-extraction-without-virtual"
+          ],
+          "views": {
+            "nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01__E2E-pair-extraction-without-virtual": {
+              "Scale": "Pair neuron",
+              "Number of neurons": "2"
+            }
+          },
+          "populationNames": ["S1nonbarrel_neurons", "external_S1nonbarrel_neurons"]
+        }
+      }
+    },
+    {
+      "name": "the pair of neurons with IDs 0 and 1, without the external population",
+      "config": {
+        "info": {
+          "type": "Info",
+          "campaign_name": "E2E pair extraction without external",
+          "campaign_description": "Extracts the neurons with IDs 0 and 1 from nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01."
+        },
+        "neuron_sets": {
+          "target": {
+            "type": "BiophysicalPopulationIDNeuronSet",
+            "$variant": "By ID (biophysical)",
+            "neuron_ids": [0, 1]
+          }
+        },
+        "initialize": {
+          "type": "CircuitExtractionScanConfig.Initialize",
+          "neuron_set": {
+            "block_dict_name": "neuron_sets",
+            "block_name": "target"
+          },
+          "do_virtual": true,
+          "create_external": false
+        }
+      },
+      "expect": {
+        "coordinateCount": 1,
+        "cost": 5,
+        "completed": {
+          "inputs": ["Circuit directory", "Launch Config", "OBI-ONE Config"],
+          "outputs": [
+            "Task Log",
+            "nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01__E2E-pair-extraction-without-external"
+          ],
+          "views": {
+            "nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01__E2E-pair-extraction-without-external": {
+              "Scale": "Pair neuron",
+              "Number of neurons": "2"
+            }
+          },
+          "populationNames": ["S1nonbarrel_neurons", "VPM", "POm"]
+        }
+      }
+    },
+    {
+      "name": "the pair of neurons with IDs 0 and 1, with neither",
+      "config": {
+        "info": {
+          "type": "Info",
+          "campaign_name": "E2E pair extraction without virtual or external",
+          "campaign_description": "Extracts the neurons with IDs 0 and 1 from nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01."
+        },
+        "neuron_sets": {
+          "target": {
+            "type": "BiophysicalPopulationIDNeuronSet",
+            "$variant": "By ID (biophysical)",
+            "neuron_ids": [0, 1]
+          }
+        },
+        "initialize": {
+          "type": "CircuitExtractionScanConfig.Initialize",
+          "neuron_set": {
+            "block_dict_name": "neuron_sets",
+            "block_name": "target"
+          },
+          "do_virtual": false,
+          "create_external": false
+        }
+      },
+      "expect": {
+        "coordinateCount": 1,
+        "cost": 5,
+        "completed": {
+          "inputs": ["Circuit directory", "Launch Config", "OBI-ONE Config"],
+          "outputs": [
+            "Task Log",
+            "nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01__E2E-pair-extraction-without-virtual-or-external"
+          ],
+          "views": {
+            "nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01__E2E-pair-extraction-without-virtual-or-external": {
+              "Scale": "Pair neuron",
+              "Number of neurons": "2"
+            }
+          },
+          "populationNames": ["S1nonbarrel_neurons"]
         }
       }
     }

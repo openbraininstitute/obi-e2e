@@ -1,11 +1,12 @@
-import { NO_NAVIGATION } from '@fixtures/interactions';
-import { loadSeed, notDeployedHere, runsOnThisDeployment } from '@fixtures/scan-config';
+import { clickUntil, NO_NAVIGATION } from '@fixtures/interactions';
+import { cardCount, loadSeed, notDeployedHere, runsOnThisDeployment } from '@fixtures/scan-config';
 import { scanConfigWords } from '@fixtures/scan-config/activities';
 import { campaignTags, campaignTimeout, runCampaign } from '@fixtures/steps/campaign';
 import { chooseEntities, openWorkflowsHub, startWorkflow } from '@fixtures/steps/workflows';
 import { CREDITS } from '@fixtures/tags';
 import { expect, test } from '@fixtures/test';
 import { circuitDownloads } from '@locators/circuit-downloads';
+import { detailsNodesTable } from '@locators/details-nodes-table';
 import { scanConfigEditor, scanConfigResults } from '@locators/scan-config';
 import type { Page } from '@playwright/test';
 
@@ -49,12 +50,37 @@ test.describe('Circuit extraction from nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01', (
         await runCampaign(page, fixture, configuration);
 
         // runCampaign leaves the card of the circuit the seed names open.
-        await scanConfigResults(page).preview.entity.download.click(NO_NAVIGATION);
+        const card = scanConfigResults(page).preview.entity;
+        await card.download.click(NO_NAVIGATION);
         const downloads = circuitDownloads(page);
         await expect(downloads.panel).toBeVisible();
         await expect(downloads.fullCircuit).toContainText('Download full circuit');
         await expect(downloads.fullCircuit).toContainText(FILE_SIZE);
         await expect(downloads.file(CONNECTIVITY_MATRIX)).toBeVisible();
+        await downloads.close.click(NO_NAVIGATION);
+        await expect(downloads.panel).toBeHidden();
+
+        // Last, because the details open in this tab and the campaign is left behind.
+        await card.viewDetails.click(NO_NAVIGATION);
+        await page.waitForURL(/\/data\/view\//);
+        const nodes = detailsNodesTable(page);
+        const names = configuration.expect.completed?.populationNames ?? [];
+        if (names.length === 1) {
+          // The viewer draws no populations menu for a circuit of one population
+          // (core-web-app circuit-scene.tsx), so the table, loaded, says there is none.
+          await clickUntil(nodes.show, nodes.grid);
+          await expect(nodes.populations).toHaveCount(0);
+          const neurons = cardCount(configuration, 'Number of neurons');
+          await expect(nodes.count).toHaveText(`${neurons.toLocaleString('en-US')} nodes`);
+        } else {
+          await clickUntil(nodes.populations, nodes.menu);
+          // Every population the seed names, and no other: the virtual ones are
+          // told apart by name, all being of type "virtual".
+          await expect(nodes.rows).toHaveCount(names.length);
+          for (const name of names) {
+            await expect(nodes.named(name)).toHaveCount(1);
+          }
+        }
       }
     );
   }

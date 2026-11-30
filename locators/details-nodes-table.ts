@@ -29,6 +29,16 @@ export function detailsNodesTable(page: Page) {
     menu,
     /** The rows of every population of one type: "biophysical", "point_process", "virtual". */
     ofType,
+    /** Every population's row, one per population, drawn or not. */
+    rows: menu.getByRole('listitem'),
+    /**
+     * One population's row, by its name. Its checkbox is labelled "Show <name>",
+     * also where the population has no positions to draw and the box is disabled.
+     */
+    named: (name: string): Locator =>
+      menu
+        .getByRole('listitem')
+        .filter({ has: page.getByRole('checkbox', { name: `Show ${name}`, exact: true }) }),
     /**
      * The button that puts a population in the table. The first of its row: the
      * checkbox before it is an input, and "Only" comes after it.

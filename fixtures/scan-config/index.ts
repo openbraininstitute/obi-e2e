@@ -71,6 +71,11 @@ export type ScanConfigCompleted = ScanConfigFiles & {
    * table counts them: `{ "biophysical": 520, "point_process": 1789 }`.
    */
   populations?: Record<string, number>;
+  /**
+   * Every node population the registered circuit holds, by name, whatever its
+   * type: the virtual ones carry the names that tell them apart.
+   */
+  populationNames?: string[];
 };
 
 export type ScanConfigScope = 'public' | 'project';
@@ -349,7 +354,7 @@ function parseCompleted(
   fail: (message: string) => never
 ): ScanConfigCompleted {
   const files = parseFiles(value, at, fail);
-  const { within, populations } = value as Record<string, unknown>;
+  const { within, populations, populationNames } = value as Record<string, unknown>;
 
   if (
     within !== undefined &&
@@ -368,11 +373,21 @@ function parseCompleted(
   ) {
     fail(`${at}.populations must map each population type to the nodes it holds`);
   }
+  const names = populationNames as unknown[] | undefined;
+  if (
+    names !== undefined &&
+    (!Array.isArray(names) ||
+      names.length === 0 ||
+      !names.every((name) => typeof name === 'string' && name.trim() !== ''))
+  ) {
+    fail(`${at}.populationNames must list every population the circuit holds, by name`);
+  }
 
   return {
     ...files,
     ...(within === undefined ? {} : { within: within as number }),
     ...(counts === undefined ? {} : { populations: counts as Record<string, number> }),
+    ...(names === undefined ? {} : { populationNames: names as string[] }),
   };
 }
 

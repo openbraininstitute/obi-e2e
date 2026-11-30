@@ -273,3 +273,29 @@ test('a population with no nodes, or none at all, is rejected', () => {
     ).toThrow(/populations must map each population type to the nodes it holds/);
   }
 });
+
+test('a completed run can list its populations by name', () => {
+  const parsed = parseScanConfigFixture(
+    fixtureWithCompleted({
+      inputs: [],
+      outputs: [],
+      populationNames: ['S1nonbarrel_neurons', 'VPM'],
+    }),
+    'ok.json'
+  );
+  expect(parsed.cases[0]?.expect.completed?.populationNames).toEqual([
+    'S1nonbarrel_neurons',
+    'VPM',
+  ]);
+});
+
+test('an empty population list, or one holding a blank name, is rejected', () => {
+  for (const populationNames of [[], ['VPM', ' '], 'VPM']) {
+    expect(() =>
+      parseScanConfigFixture(
+        fixtureWithCompleted({ inputs: [], outputs: [], populationNames }),
+        'bad.json'
+      )
+    ).toThrow(/populationNames must list every population the circuit holds, by name/);
+  }
+});
