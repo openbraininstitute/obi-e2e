@@ -66,6 +66,11 @@ export type ScanConfigCompleted = ScanConfigFiles & {
    * legible. A case that has been timed says so here instead.
    */
   within?: number;
+  /**
+   * The nodes the registered circuit holds, by population type, as its nodes
+   * table counts them: `{ "biophysical": 520, "point_process": 1789 }`.
+   */
+  populations?: Record<string, number>;
 };
 
 export type ScanConfigScope = 'public' | 'project';
@@ -344,14 +349,31 @@ function parseCompleted(
   fail: (message: string) => never
 ): ScanConfigCompleted {
   const files = parseFiles(value, at, fail);
-  const within = (value as Record<string, unknown>).within;
+  const { within, populations } = value as Record<string, unknown>;
 
-  if (within === undefined) return files;
-  if (typeof within !== 'number' || !Number.isFinite(within) || within <= 0) {
+  if (
+    within !== undefined &&
+    (typeof within !== 'number' || !Number.isFinite(within) || within <= 0)
+  ) {
     fail(`${at}.within must be the number of minutes the run may take`);
   }
+  const counts = populations as Record<string, unknown> | undefined;
+  if (
+    counts !== undefined &&
+    (!counts ||
+      typeof counts !== 'object' ||
+      Array.isArray(counts) ||
+      Object.keys(counts).length === 0 ||
+      !Object.values(counts).every((count) => Number.isInteger(count) && (count as number) > 0))
+  ) {
+    fail(`${at}.populations must map each population type to the nodes it holds`);
+  }
 
-  return { ...files, within: within as number };
+  return {
+    ...files,
+    ...(within === undefined ? {} : { within: within as number }),
+    ...(counts === undefined ? {} : { populations: counts as Record<string, number> }),
+  };
 }
 
 function parseFiles(value: unknown, at: string, fail: (message: string) => never): ScanConfigFiles {

@@ -453,6 +453,29 @@ export function scanConfigNeuronIds(field: Locator) {
     apply: field.getByRole('button', { name: 'Apply' }),
   };
 }
+/**
+ * The "Combine with" field of a combined neuron set: rows added one by one,
+ * each an operator and the neuron set it applies.
+ *
+ * core-web-app gives a row no test id yet. A row is headed "Operation 1",
+ * "Operation 2", and holds the reference control; the divs around the rows
+ * hold both too, and come first in the page, so the last match is the row.
+ * The operator shows its choice as a title, "Union" by default.
+ */
+export function scanConfigCombination(field: Locator) {
+  const page = field.page();
+  return {
+    add: field.getByRole('button', { name: /^Add operation/ }),
+    operation: (index: number): Locator =>
+      field
+        .locator('div')
+        .filter({ has: page.getByText(`Operation ${index}`, { exact: true }) })
+        .filter({ has: page.getByTestId('scan-config-control') })
+        .last(),
+    operator: (row: Locator, label: string): Locator => row.getByTitle(label, { exact: true }),
+  };
+}
+
 /** Quotes a value so it can sit inside an attribute selector. */
 export function cssEscape(value: string): string {
   return value.replaceAll('\\', '\\\\').replaceAll('"', '\\"');

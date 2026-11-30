@@ -250,3 +250,78 @@ describe('typing neuron IDs', () => {
     expect(String(error)).toContain('initialize.neuron_ids: needs a list of neuron IDs');
   });
 });
+
+/**
+ * The "Combine with" field of a combined neuron set.
+ *
+ * The markup is the shape core-web-app serves: "Add operation" appends a row
+ * headed "Operation N", whose operator shows "Union" as a title and whose
+ * neuron set is a reference control owning its own list of options.
+ */
+function aCombinationField(): string {
+  return `
+    <div id="scan-config-middle-content">
+      <button data-testid="scan-config-root-element-initialize">Initialization</button>
+      <div data-scan-config-block="block_single" data-testid="scan-config-block-initialize">
+        <div
+          data-testid="scan-config-field-combined_with"
+          data-scan-config-block-element-container-of="neuron_set_combination"
+        >
+          <div role="group"><div id="rows"></div><button id="add" type="button">Add operation</button></div>
+        </div>
+      </div>
+    </div>
+    <div id="lists"></div>
+    <script>
+      (() => {
+        const rows = document.getElementById('rows');
+        const lists = document.getElementById('lists');
+        document.getElementById('add').addEventListener('click', () => {
+          const n = rows.children.length + 1;
+          const row = document.createElement('div');
+          row.innerHTML =
+            '<div><div>Operation ' + n + '</div></div>' +
+            '<div><span title="Union">Union</span></div>' +
+            '<div data-testid="scan-config-control" data-scan-config-options="own' + n + '">Default</div>';
+          rows.appendChild(row);
+          const list = document.createElement('div');
+          list.style.display = 'none';
+          list.innerHTML =
+            '<span data-testid="scan-config-option-Neuron set 1" data-scan-config-option-of="own' + n + '">Neuron set 1</span>';
+          lists.appendChild(list);
+          const control = row.querySelector('[data-testid="scan-config-control"]');
+          control.addEventListener('click', () => { list.style.display = 'block'; });
+          list.firstElementChild.addEventListener('click', () => {
+            control.innerHTML = '<span data-testid="scan-config-held_neuron-set-1">Neuron set 1</span>';
+            list.style.display = 'none';
+          });
+        });
+      })();
+    </script>`;
+}
+
+function combinationCase(value: unknown): ScanConfigCase {
+  return {
+    name: 'combined',
+    config: { initialize: { type: 'Initialize', combined_with: value } },
+    expect: { coordinateCount: 1 },
+  };
+}
+
+describe('combining neuron sets', () => {
+  test('adds a union row and picks its neuron set', async () => {
+    await page.setContent(aCombinationField());
+    await new ScanConfigDriver(page).apply(combinationCase([['Neuron set 1', 'union']]));
+    expect(await page.getByTestId('scan-config-held_neuron-set-1').count()).toBe(1);
+    expect(await page.getByText('Operation 2', { exact: true }).count()).toBe(0);
+  });
+
+  test('stops at an operator other than union, naming the entry', async () => {
+    await page.setContent(aCombinationField());
+    const error = await new ScanConfigDriver(page)
+      .apply(combinationCase([['Neuron set 1', 'diff']]))
+      .then(() => null)
+      .catch((thrown: unknown) => thrown);
+    expect(String(error)).toContain('initialize.combined_with[0]: the driver sets "union" only');
+  });
+});

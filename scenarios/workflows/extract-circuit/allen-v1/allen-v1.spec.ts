@@ -1,5 +1,5 @@
 import { clickUntil, NO_NAVIGATION } from '@fixtures/interactions';
-import { cardCount, loadSeed, notDeployedHere, runsOnThisDeployment } from '@fixtures/scan-config';
+import { loadSeed, notDeployedHere, runsOnThisDeployment } from '@fixtures/scan-config';
 import { scanConfigWords } from '@fixtures/scan-config/activities';
 import { campaignTags, campaignTimeout, runCampaign } from '@fixtures/steps/campaign';
 import { chooseEntities, openWorkflowsHub, startWorkflow } from '@fixtures/steps/workflows';
@@ -18,6 +18,9 @@ const FILE_SIZE = /\d+(\.\d+)? (Bytes|KB|MB|GB)/;
 
 /** The file obi-one writes the connectivity matrix of a circuit whose neurons connect to. */
 const CONNECTIVITY_MATRIX = 'connectivity_matrix.h5';
+
+/** The population types a circuit can extract from. Virtual ones may come along. */
+const NON_VIRTUAL_TYPES = ['biophysical', 'point_process'];
 
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 test.describe.configure({ timeout: campaignTimeout(fixture) });
@@ -66,13 +69,17 @@ test.describe('Circuit extraction from Allen-V1', () => {
         const nodes = detailsNodesTable(page);
         await clickUntil(nodes.show, nodes.grid);
         await clickUntil(nodes.populations, nodes.menu);
-        // One point population, and no biophysical one: virtual ones may come along.
-        await expect(nodes.ofType('point_process')).toHaveCount(1);
-        await expect(nodes.ofType('biophysical')).toHaveCount(0);
-        await nodes.choose('point_process').click(NO_NAVIGATION);
-        // The card counts the point population here, there being no biophysical one.
-        const neurons = cardCount(configuration, 'Number of neurons');
-        await expect(nodes.count).toHaveText(`${neurons.toLocaleString('en-US')} nodes`);
+        // Each type the seed names is there once, holding as many nodes as it
+        // says; a non-virtual type it does not name is not there at all.
+        const populations = configuration.expect.completed?.populations ?? {};
+        for (const [type, count] of Object.entries(populations)) {
+          await expect(nodes.ofType(type)).toHaveCount(1);
+          await nodes.choose(type).click(NO_NAVIGATION);
+          await expect(nodes.count).toHaveText(`${count.toLocaleString('en-US')} nodes`);
+        }
+        for (const absent of NON_VIRTUAL_TYPES.filter((type) => !(type in populations))) {
+          await expect(nodes.ofType(absent)).toHaveCount(0);
+        }
       }
     );
   }

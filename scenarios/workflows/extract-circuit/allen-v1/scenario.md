@@ -8,13 +8,17 @@ alone, the form extracts all biophysical neurons.
 
 The seed names the circuit, the target, the cost the launch is estimated at,
 and what the finished extraction registers. "Allen-V1" is a hybrid circuit:
-biophysical neurons, point neurons, and virtual populations feeding them. The
-seed picks twenty of its point neurons, with 10 connections of one synapse each
-between them: a circuit of scale "small", which the app reads as "Small
-Microcircuit". The card counts the neurons of the circuit's
-default population: the biophysical one, or the point one where there is none,
-as here. obi-one makes a connectivity matrix only for a circuit whose neurons
-connect, which these do.
+biophysical neurons, point neurons, and virtual populations feeding them. One
+configuration picks twenty point neurons, with 10 connections of one synapse
+each between them: a circuit of scale "small", which the app reads as "Small
+Microcircuit". The other combines a 1% sample of the biophysical neurons with a
+1% sample of the point neurons, 520 and 1,789 of them: a "Microcircuit".
+
+The card counts the neurons of the circuit's default population: the
+biophysical one, or the point one where there is none. So it counts the twenty
+point neurons, but only the 520 biophysical neurons of the combined circuit.
+The nodes table counts each population. obi-one makes a connectivity matrix
+only for a circuit whose neurons connect, which both do.
 
 User: credits
 Seed: seed.json
@@ -47,7 +51,7 @@ Precondition:
 Steps:
 
 1. Start the "Extract" workflow for "Circuit", from the public circuit the seed names
-2. Add a "By ID (point)" neuron set holding the IDs the seed names, choose it as the "Neuron set" to extract, and fill in the campaign name and description from the seed
+2. Add the neuron sets the seed names, choose the one it targets as the "Neuron set" to extract, and fill in the campaign name and description from the seed
 
 Expected:
 
@@ -115,13 +119,13 @@ Steps:
 
 Expected:
 
-- One population is of type "point_process"
-- None is of type "biophysical"
+- Each population type the seed names is there once
+- A biophysical or point population the seed does not name is not there
 
 Steps:
 
-1. Choose the "point_process" population
+1. Choose each population the seed names in turn
 
 Expected:
 
-- The table's node count matches the card's "Number of neurons"
+- The table holds as many nodes as the seed says for it

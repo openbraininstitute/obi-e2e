@@ -5,6 +5,7 @@ import { EntityTypeDict } from '@fixtures/entity-types';
 import {
   type MechanismModel,
   scanConfigAmplitudes,
+  scanConfigCombination,
   scanConfigControl,
   scanConfigEditor,
   scanConfigEModelMechanisms,
@@ -299,6 +300,9 @@ export class ScanConfigDriver {
       case ScanConfigUiElement.NeuronIds:
         await this.setNeuronIds(field, value, at);
         return;
+      case ScanConfigUiElement.NeuronSetCombination:
+        await this.setCombination(field, value, at);
+        return;
 
       // What the browse step already chose arrives filled in, and a fixture that
       // names nothing leaves it that way.
@@ -345,6 +349,37 @@ export class ScanConfigDriver {
       new RegExp(`(?<!\\d)${count}(?!s)`)
     );
   }
+  /**
+   * Adds one "Combine with" row per entry, `[<neuron set>, "union"]`, and picks
+   * its neuron set. The operator is left at "Union", its default, and checked:
+   * the dropdown draws its other choices with nothing but classes to tell them
+   * apart, so a seed asking for another one is stopped rather than guessed at.
+   */
+  private async setCombination(field: Locator, value: unknown, at: string): Promise<void> {
+    if (!Array.isArray(value) || value.length === 0) {
+      throw new Error(`${at}: needs [[<neuron set>, "union"], …], one entry per operation`);
+    }
+    const combination = scanConfigCombination(field);
+    for (const [index, entry] of value.entries()) {
+      const where = `${at}[${index}]`;
+      if (!Array.isArray(entry) || entry.length !== 2) {
+        throw new Error(`${where}: needs [<neuron set>, "union"]`);
+      }
+      const [neuronSet, operation] = entry as [unknown, unknown];
+      if (operation !== 'union') {
+        throw new Error(
+          `${where}: the driver sets "union" only, the operator's default; ` +
+            `"${String(operation)}" needs a test id on the dropdown's choices first`
+        );
+      }
+      await combination.add.click(NO_NAVIGATION);
+      const row = combination.operation(index + 1);
+      await expect(row, `${where}: pressing "Add operation" added no row.`).toBeVisible();
+      await expect(combination.operator(row, 'Union')).toBeVisible();
+      await this.setSelection(row, neuronSet, where);
+    }
+  }
+
   /** A number that can be left unset: null clears it. Not a sweep — there is nothing to expand. */
   private async setOptionalNumber(field: Locator, value: unknown): Promise<void> {
     if (value === undefined) return;

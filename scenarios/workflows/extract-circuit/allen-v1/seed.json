@@ -52,6 +52,73 @@
               "Number of synapses": "10",
               "Number of connections": "10"
             }
+          },
+          "populations": {
+            "point_process": 20
+          }
+        }
+      }
+    },
+    {
+      "name": "1% of the biophysical and 1% of the point neurons, combined",
+      "config": {
+        "info": {
+          "type": "Info",
+          "campaign_name": "E2E combined extraction",
+          "campaign_description": "Extracts the union of a 1% sample of the biophysical and a 1% sample of the point neurons of Allen-V1."
+        },
+        "neuron_sets": {
+          "biophysical": {
+            "type": "BiophysicalPopulationNeuronSet",
+            "$variant": "Single population (biophysical)",
+            "sample_percentage": 1
+          },
+          "point": {
+            "type": "PointPopulationNeuronSet",
+            "$variant": "Single population (point)",
+            "sample_percentage": 1
+          },
+          "target": {
+            "type": "NonVirtualCombinedNeuronSet",
+            "$variant": "Combined (non-virtual)",
+            "base_neuron_set": {
+              "block_dict_name": "neuron_sets",
+              "block_name": "biophysical"
+            },
+            "combined_with": [
+              [
+                {
+                  "block_dict_name": "neuron_sets",
+                  "block_name": "point"
+                },
+                "union"
+              ]
+            ]
+          }
+        },
+        "initialize": {
+          "type": "CircuitExtractionScanConfig.Initialize",
+          "neuron_set": {
+            "block_dict_name": "neuron_sets",
+            "block_name": "target"
+          }
+        }
+      },
+      "expect": {
+        "coordinateCount": 1,
+        "cost": 50,
+        "completed": {
+          "inputs": ["Circuit directory", "Launch Config", "OBI-ONE Config"],
+          "outputs": ["Task Log", "Allen-V1__E2E-combined-extraction"],
+          "views": {
+            "Allen-V1__E2E-combined-extraction": {
+              "Scale": "Microcircuit",
+              "Number of neurons": "520"
+            }
+          },
+          "populations": {
+            "biophysical": 520,
+            "point_process": 1789
           }
         }
       }

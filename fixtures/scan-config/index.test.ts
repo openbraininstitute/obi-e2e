@@ -254,3 +254,22 @@ test('a card count is read from the seed, whatever groups its digits', () => {
   );
   expect(() => cardCount(configuration, 'Scale')).toThrow(/which is no count/);
 });
+
+test('a completed run can name the nodes of each population type', () => {
+  const parsed = parseScanConfigFixture(
+    fixtureWithCompleted({ inputs: [], outputs: [], populations: { point_process: 20 } }),
+    'ok.json'
+  );
+  expect(parsed.cases[0]?.expect.completed?.populations).toEqual({ point_process: 20 });
+});
+
+test('a population with no nodes, or none at all, is rejected', () => {
+  for (const populations of [{}, { point_process: 0 }, { point_process: '20' }]) {
+    expect(() =>
+      parseScanConfigFixture(
+        fixtureWithCompleted({ inputs: [], outputs: [], populations }),
+        'bad.json'
+      )
+    ).toThrow(/populations must map each population type to the nodes it holds/);
+  }
+});
