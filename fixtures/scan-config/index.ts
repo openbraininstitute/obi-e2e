@@ -43,6 +43,12 @@ export type ScanConfigCase = {
      * whole number the dialog prints. Left out, the cost is confirmed unread.
      */
     cost?: number;
+    /**
+     * Words the notice must hold when the service refuses the launch, as it
+     * does for an extraction too large to run. The campaign then never starts,
+     * so a refused case names nothing it completed.
+     */
+    refused?: string;
     generated?: ScanConfigFiles;
     /** Left out when the run is too long to sit through: it only has to start. */
     completed?: ScanConfigCompleted;
@@ -289,6 +295,16 @@ function parseCase(
   if (launch === false && cost !== undefined) {
     fail(`${at} cannot expect a launch cost when it never launches`);
   }
+  const refused = expected.refused;
+  if (refused !== undefined && (typeof refused !== 'string' || refused.trim() === '')) {
+    fail(`${at}.expect.refused must be the words the refusal notice holds`);
+  }
+  if (refused !== undefined && launch === false) {
+    fail(`${at} cannot expect a refused launch when it never launches`);
+  }
+  if (refused !== undefined && expected.completed !== undefined) {
+    fail(`${at} cannot expect a completed run when its launch is refused`);
+  }
 
   return {
     name: text(entry.name, `${at}.name`),
@@ -298,6 +314,7 @@ function parseCase(
     expect: {
       coordinateCount: coordinateCount as number,
       ...(cost === undefined ? {} : { cost: cost as number }),
+      ...(refused === undefined ? {} : { refused: refused as string }),
       ...(expected.generated === undefined
         ? {}
         : { generated: parseFiles(expected.generated, `${at}.expect.generated`, fail) }),

@@ -180,7 +180,13 @@ export async function searchEntity(
       ? listing.rows.and(page.locator(`[row-id="${rowId}"]`))
       : listing.rows.filter({ hasText: name })
   ).first();
-  return (await appears(row)) ? row : null;
+  if (!(await appears(row))) return null;
+  if (rowId) return row;
+
+  // A name can start others: "nbS1" finds "nbS1-HEX0" and "nbS1-O1" too, in no
+  // set order. The row named exactly so wins when the listing holds one.
+  const exact = listing.rows.and(page.getByTestId(`data-grid-row-${name}`));
+  return (await exact.count()) > 0 ? exact.first() : row;
 }
 
 /** Picks the row `searchEntity` found for `name`. Returns a reason when it offers nothing to pick. */

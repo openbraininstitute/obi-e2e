@@ -204,3 +204,35 @@ test('a budget that is not a positive number of minutes is rejected', () => {
     parseScanConfigFixture(fixtureWithCompleted({ inputs: [], outputs: [], within: 0 }), 'bad.json')
   ).toThrow(/within must be the number of minutes/);
 });
+
+function fixtureExpecting(expected: Record<string, unknown>) {
+  const fixture = fixtureWithCompleted(undefined);
+  const [first] = fixture.cases;
+  return { ...fixture, cases: [{ ...first, expect: { coordinateCount: 1, ...expected } }] };
+}
+
+test('a case can expect its launch to be refused, naming what the notice says', () => {
+  const parsed = parseScanConfigFixture(
+    fixtureExpecting({ refused: 'Extract fewer neurons' }),
+    'ok.json'
+  );
+  expect(parsed.cases[0]?.expect.refused).toBe('Extract fewer neurons');
+});
+
+test('a refused launch with no words to look for is rejected', () => {
+  expect(() => parseScanConfigFixture(fixtureExpecting({ refused: ' ' }), 'bad.json')).toThrow(
+    /refused must be the words the refusal notice holds/
+  );
+});
+
+test('a refused launch cannot also expect a completed run', () => {
+  expect(() =>
+    parseScanConfigFixture(
+      fixtureExpecting({
+        refused: 'Extract fewer neurons',
+        completed: { inputs: [], outputs: [] },
+      }),
+      'bad.json'
+    )
+  ).toThrow(/cannot expect a completed run when its launch is refused/);
+});

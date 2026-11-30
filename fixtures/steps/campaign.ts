@@ -173,6 +173,18 @@ export async function runCampaign(
     // A case the lab cannot afford to run stops with the button offered, unpressed.
     if (configuration.launch === false) return;
 
+    // A case the service refuses to run stops where the refusal leaves it.
+    const refusal = configuration.expect.refused;
+    if (refusal !== undefined) {
+      await step(() => launchRefused(page, fixture, configuration, refusal));
+      await step(() =>
+        expect(status, 'The launch was refused, yet the coordinate left "created".').toHaveText(
+          /^created$/i
+        )
+      );
+      return;
+    }
+
     await launchOnce(page, fixture, configuration, step);
 
     await step(() =>
@@ -407,23 +419,60 @@ async function launchCampaign(
   fixture: ScanConfigFixture,
   configuration: ScanConfigCase
 ): Promise<void> {
-  const results = scanConfigResults(page);
-
   const launched = callSent(page, LAUNCHES_THE_CAMPAIGN);
-  await results.launch.click(NO_NAVIGATION);
-
-  if (fixture.workflow.confirmsCost) {
-    await expect(results.costConfirm).toBeVisible();
-    const cost = configuration.expect.cost;
-    if (cost !== undefined) {
-      await expect(results.costTotal, 'The launch is estimated at another cost.').toHaveText(
-        `${cost.toLocaleString('en-US')} credits`
-      );
-    }
-    await results.costConfirm.click(NO_NAVIGATION);
-  }
+  await scanConfigResults(page).launch.click(NO_NAVIGATION);
+  await confirmCost(page, fixture, configuration);
 
   await expectAccepted(page, launched, 'Launching the campaign');
+}
+
+/**
+ * Presses Launch, confirms the cost, and expects the service to refuse the
+ * call and the app to say why. A launch it refuses reserves no credits: the
+ * app refetches the balance only after one it accepted.
+ */
+async function launchRefused(
+  page: Page,
+  fixture: ScanConfigFixture,
+  configuration: ScanConfigCase,
+  refusal: string
+): Promise<void> {
+  const launched = callSent(page, LAUNCHES_THE_CAMPAIGN);
+  await scanConfigResults(page).launch.click(NO_NAVIGATION);
+  await confirmCost(page, fixture, configuration);
+
+  const outcome = await launched;
+  if (outcome === null || 'dropped' in outcome) {
+    throw new Error(
+      'Launching the campaign never reached the service, so nothing refused it' +
+        `${await whatTheAppSaid(page)}.${alsoSeen(page)}`
+    );
+  }
+  expect(outcome.response.ok(), 'The service accepted a launch the seed expects refused.').toBe(
+    false
+  );
+  await expect(errorNotice(page), 'The app did not say why the launch was refused.').toContainText(
+    refusal
+  );
+}
+
+/** Confirms the cost where the workflow asks, reading the total when the seed names it. */
+async function confirmCost(
+  page: Page,
+  fixture: ScanConfigFixture,
+  configuration: ScanConfigCase
+): Promise<void> {
+  if (!fixture.workflow.confirmsCost) return;
+
+  const results = scanConfigResults(page);
+  await expect(results.costConfirm).toBeVisible();
+  const cost = configuration.expect.cost;
+  if (cost !== undefined) {
+    await expect(results.costTotal, 'The launch is estimated at another cost.').toHaveText(
+      `${cost.toLocaleString('en-US')} credits`
+    );
+  }
+  await results.costConfirm.click(NO_NAVIGATION);
 }
 
 /**
@@ -587,14 +636,18 @@ async function expectAccepted(
   return outcome.response;
 }
 
+/**
+ * The app's error notification. Next.js's route announcer is also
+ * role="alert" and holds the page title; the notification is the alert
+ * carrying antd's close-circle icon.
+ */
+function errorNotice(page: Page): Locator {
+  return page.getByRole('alert').filter({ has: page.getByRole('img', { name: 'close-circle' }) });
+}
+
 async function whatTheAppSaid(page: Page): Promise<string> {
-  // Next.js's route announcer is also role="alert" and holds the page title; the
-  // app's error notification is the alert carrying antd's close-circle icon.
-  const notice = lowCredits(page)
-    .notice.or(
-      page.getByRole('alert').filter({ has: page.getByRole('img', { name: 'close-circle' }) })
-    )
-    .first();
+  // The low-credits notice, when there is one, says more than the generic one.
+  const notice = lowCredits(page).notice.or(errorNotice(page)).first();
 
   const said = await notice
     .innerText()

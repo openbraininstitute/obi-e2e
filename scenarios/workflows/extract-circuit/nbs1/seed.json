@@ -1,0 +1,46 @@
+{
+  "name": "Circuit extraction from nbS1",
+  "activity": "extract",
+  "env": ["staging", "production"],
+  "workflow": {
+    "label": "Circuit",
+    "type": "circuit-extraction-campaign"
+  },
+  "schemaName": "CircuitExtractionScanConfig",
+  "selection": {
+    "mode": "single",
+    "scope": "public",
+    "entities": ["nbS1"]
+  },
+  "cases": [
+    {
+      "name": "a 10% sample of the biophysical neurons, refused as too large",
+      "config": {
+        "info": {
+          "type": "Info",
+          "campaign_name": "E2E oversized extraction",
+          "campaign_description": "Asks for a 10% sample of the biophysical neurons of nbS1, which is refused as too large."
+        },
+        "neuron_sets": {
+          "target": {
+            "type": "BiophysicalPopulationNeuronSet",
+            "$variant": "Single population (biophysical)",
+            "sample_percentage": 10
+          }
+        },
+        "initialize": {
+          "type": "CircuitExtractionScanConfig.Initialize",
+          "neuron_set": {
+            "block_dict_name": "neuron_sets",
+            "block_name": "target"
+          }
+        }
+      },
+      "expect": {
+        "coordinateCount": 1,
+        "cost": 50,
+        "refused": "Extract fewer neurons"
+      }
+    }
+  ]
+}
