@@ -6,10 +6,9 @@ import { chooseEntities, openWorkflowsHub, startWorkflow } from '@fixtures/steps
 import { CREDITS } from '@fixtures/tags';
 import { expect, test } from '@fixtures/test';
 import { circuitDownloads } from '@locators/circuit-downloads';
+import { detailsNodesTable } from '@locators/details-nodes-table';
 import { scanConfigEditor, scanConfigResults } from '@locators/scan-config';
 import type { Page } from '@playwright/test';
-
-import { detailsNodesTable } from './locators';
 
 const fixture = loadSeed(import.meta.dir);
 const words = scanConfigWords[fixture.activity];

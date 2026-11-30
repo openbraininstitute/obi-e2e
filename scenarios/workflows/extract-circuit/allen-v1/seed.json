@@ -1,0 +1,60 @@
+{
+  "name": "Circuit extraction from Allen-V1",
+  "activity": "extract",
+  "env": ["staging", "production"],
+  "workflow": {
+    "label": "Circuit",
+    "type": "circuit-extraction-campaign"
+  },
+  "schemaName": "CircuitExtractionScanConfig",
+  "selection": {
+    "mode": "single",
+    "scope": "public",
+    "entities": ["Allen-V1"]
+  },
+  "cases": [
+    {
+      "name": "the point neurons with IDs 80000 to 80019",
+      "config": {
+        "info": {
+          "type": "Info",
+          "campaign_name": "E2E point neuron extraction",
+          "campaign_description": "Extracts the point neurons with IDs 80000 to 80019 from Allen-V1."
+        },
+        "neuron_sets": {
+          "target": {
+            "type": "PointPopulationIDNeuronSet",
+            "$variant": "By ID (point)",
+            "neuron_ids": [
+              80000, 80001, 80002, 80003, 80004, 80005, 80006, 80007, 80008, 80009, 80010, 80011,
+              80012, 80013, 80014, 80015, 80016, 80017, 80018, 80019
+            ]
+          }
+        },
+        "initialize": {
+          "type": "CircuitExtractionScanConfig.Initialize",
+          "neuron_set": {
+            "block_dict_name": "neuron_sets",
+            "block_name": "target"
+          }
+        }
+      },
+      "expect": {
+        "coordinateCount": 1,
+        "cost": 5,
+        "completed": {
+          "inputs": ["Circuit directory", "Launch Config", "OBI-ONE Config"],
+          "outputs": ["Task Log", "Allen-V1__E2E-point-neuron-extraction"],
+          "views": {
+            "Allen-V1__E2E-point-neuron-extraction": {
+              "Scale": "Small Microcircuit",
+              "Number of neurons": "20",
+              "Number of synapses": "10",
+              "Number of connections": "10"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
