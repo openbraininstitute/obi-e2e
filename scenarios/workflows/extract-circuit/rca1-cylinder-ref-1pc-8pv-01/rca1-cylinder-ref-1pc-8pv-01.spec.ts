@@ -7,7 +7,12 @@ import {
   type ScanConfigCase,
 } from '@fixtures/scan-config';
 import { scanConfigWords } from '@fixtures/scan-config/activities';
-import { campaignTags, campaignTimeout, runCampaign } from '@fixtures/steps/campaign';
+import {
+  campaignTags,
+  campaignTimeout,
+  runCampaign,
+  showCoordinate,
+} from '@fixtures/steps/campaign';
 import { chooseEntities, openWorkflowsHub, startWorkflow } from '@fixtures/steps/workflows';
 import { CREDITS } from '@fixtures/tags';
 import { expect, test } from '@fixtures/test';
@@ -78,27 +83,39 @@ test.describe('Circuit extraction from rCA1-CYLINDER-REF-1PC-8PV-01', () => {
         await openEditor(page);
         await runCampaign(page, fixture, configuration);
 
-        // runCampaign leaves the card of the circuit the seed names open.
-        const card = scanConfigResults(page).preview.entity;
-        await card.download.click(NO_NAVIGATION);
-        const downloads = circuitDownloads(page);
-        await expect(downloads.panel).toBeVisible();
-        await expect(downloads.fullCircuit).toContainText('Download full circuit');
-        await expect(downloads.fullCircuit).toContainText(FILE_SIZE);
-        await expect(downloads.file(CONNECTIVITY_MATRIX)).toBeVisible();
-        await downloads.close.click(NO_NAVIGATION);
-        await expect(downloads.panel).toBeHidden();
+        // Each coordinate in turn: its card, its downloads, then its nodes table.
+        const results = scanConfigResults(page);
+        const card = results.preview.entity;
+        for (const [index, run] of (configuration.expect.completed ?? []).entries()) {
+          const [circuit] = Object.keys(run.views ?? {});
+          if (!circuit) throw new Error(`Coordinate ${index + 1} names no circuit to read.`);
+          await showCoordinate(page, index, run);
+          await results.file(circuit).click(NO_NAVIGATION);
 
-        // Last, because the details open in this tab and the campaign is left behind.
-        await card.viewDetails.click(NO_NAVIGATION);
-        await page.waitForURL(/\/data\/view\//);
-        const nodes = detailsNodesTable(page);
-        await clickUntil(nodes.show, nodes.grid);
-        // Every row, each read: a neuron added or dropped fails here as well. A
-        // property's column is named after it, so the filter names the column.
-        const neurons = cardCount(configuration, 'Number of neurons');
-        for (const [property, values] of Object.entries(filteredValues(configuration))) {
-          await expect(nodes.column(property)).toHaveText(Array(neurons).fill(oneOf(values)));
+          await card.download.click(NO_NAVIGATION);
+          const downloads = circuitDownloads(page);
+          await expect(downloads.panel).toBeVisible();
+          await expect(downloads.fullCircuit).toContainText('Download full circuit');
+          await expect(downloads.fullCircuit).toContainText(FILE_SIZE);
+          await expect(downloads.file(CONNECTIVITY_MATRIX)).toBeVisible();
+          await downloads.close.click(NO_NAVIGATION);
+          await expect(downloads.panel).toBeHidden();
+
+          // In a tab of its own, as a modifier click opens a link, so the
+          // campaign stays on this one for the next coordinate. That tab has no
+          // opener, so it arrives as a page of the context, not a popup.
+          const opened = page.context().waitForEvent('page');
+          await card.viewDetails.click({ ...NO_NAVIGATION, modifiers: ['ControlOrMeta'] });
+          const details = await opened;
+          const nodes = detailsNodesTable(details);
+          await clickUntil(nodes.show, nodes.grid);
+          // Every row, each read: a neuron added or dropped fails here as well. A
+          // property's column is named after it, so the filter names the column.
+          const neurons = cardCount(configuration, 'Number of neurons', index);
+          for (const [property, values] of Object.entries(filteredValues(configuration))) {
+            await expect(nodes.column(property)).toHaveText(Array(neurons).fill(oneOf(values)));
+          }
+          await details.close();
         }
       }
     );

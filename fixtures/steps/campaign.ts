@@ -8,9 +8,9 @@ import { expect, type Locator, type Page, type Request, type Response } from '@p
 import { Result } from 'better-result';
 
 import { checkCompletedOutput, checkGeneratedFiles } from '../checks/campaign-output';
-import { NO_NAVIGATION } from '../interactions';
+import { clickUntil, NO_NAVIGATION } from '../interactions';
 import { CAMPAIGN_REOPENED, notePageProblem, pageProblems } from '../run/page-problems';
-import type { ScanConfigCase, ScanConfigFixture } from '../scan-config';
+import type { ScanConfigCase, ScanConfigCompleted, ScanConfigFixture } from '../scan-config';
 import { scanConfigWords } from '../scan-config/activities';
 import { ScanConfigDriver } from '../scan-config/driver';
 import { CREDITS, SLOW } from '../tags';
@@ -88,14 +88,15 @@ const LAUNCHES_THE_CAMPAIGN = /\/declared\/task\/launch|\/circuit\/simulation\/r
 
 /** Whether this case is followed to the end at all. */
 function isFollowed(configuration: ScanConfigCase): boolean {
-  return configuration.expect.completed !== undefined;
+  return (configuration.expect.completed?.length ?? 0) > 0;
 }
 
 /** How long this case's run may take: what its seed measured, or its kind's budget. */
 function runMinutes(configuration: ScanConfigCase): number {
-  return (
-    configuration.expect.completed?.within ?? (configuration.slow ? SLOW_MINUTES : RUN_MINUTES)
-  );
+  const blanket = configuration.slow ? SLOW_MINUTES : RUN_MINUTES;
+  // The coordinates run side by side, so the case gets the longest of theirs.
+  const runs = configuration.expect.completed ?? [];
+  return runs.length === 0 ? blanket : Math.max(...runs.map((run) => run.within ?? blanket));
 }
 
 /**
@@ -196,13 +197,51 @@ export async function runCampaign(
 
     if (!isFollowed(configuration)) return;
 
-    await waitForCampaign(status, runMinutes(configuration));
+    // Each coordinate the seed names is followed to "done", then read on its
+    // own: the results tab shows the files of the coordinate selected.
+    const completed = configuration.expect.completed ?? [];
+    for (const index of completed.keys()) {
+      await waitForCampaign(coordinateStatus(page, index), runMinutes(configuration));
+    }
 
     await step(async () => {
-      await expect(status).toHaveText(/^done$/i);
-      await checkCompletedOutput(page, configuration);
+      for (const [index, run] of completed.entries()) {
+        if (completed.length > 1) await showCoordinate(page, index, run);
+        await expect(coordinateStatus(page, index)).toHaveText(/^done$/i);
+        await checkCompletedOutput(page, run);
+      }
     });
   });
+}
+
+/** The status a coordinate reads, counting from the first the results tab lists. */
+function coordinateStatus(page: Page, index: number): Locator {
+  return scanConfigResults(page).coordinates.nth(index).getByTestId('scan-config-status');
+}
+
+/**
+ * Selects one coordinate, so the results tab shows its files.
+ *
+ * A coordinate marks its selection with a colour alone, so its own output is
+ * what says the click took: the entity its seed entry names a card for, or
+ * else its first output besides the task log. That needs a name no other
+ * coordinate's outputs share, which scanned values give their registrations.
+ */
+export async function showCoordinate(
+  page: Page,
+  index: number,
+  run: ScanConfigCompleted
+): Promise<void> {
+  const own =
+    Object.keys(run.views ?? {})[0] ??
+    run.outputs.find((name) => name !== 'Task Log' && !name.endsWith('*'));
+  if (!own) {
+    throw new Error(
+      `Coordinate ${index + 1} names no output of its own to tell it from the others by.`
+    );
+  }
+  const results = scanConfigResults(page);
+  await clickUntil(results.coordinates.nth(index), results.file(own));
 }
 
 /**

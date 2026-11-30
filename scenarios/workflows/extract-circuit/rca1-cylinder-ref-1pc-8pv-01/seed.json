@@ -14,12 +14,12 @@
   },
   "cases": [
     {
-      "name": "the inhibitory neurons",
+      "name": "the inhibitory neurons, sampled at 50% and at 100%",
       "config": {
         "info": {
           "type": "Info",
           "campaign_name": "E2E inhibitory extraction",
-          "campaign_description": "Extracts the inhibitory neurons from rCA1-CYLINDER-REF-1PC-8PV-01."
+          "campaign_description": "Extracts the inhibitory neurons of rCA1-CYLINDER-REF-1PC-8PV-01, sampled at 50% and at 100%."
         },
         "neuron_sets": {
           "target": {
@@ -31,7 +31,8 @@
                   "synapse_class": ["INH"]
                 }
               }
-            ]
+            ],
+            "sample_percentage": [50, 100]
           }
         },
         "initialize": {
@@ -43,18 +44,30 @@
         }
       },
       "expect": {
-        "coordinateCount": 1,
-        "cost": 5,
-        "completed": {
-          "inputs": ["Circuit directory", "Launch Config", "OBI-ONE Config"],
-          "outputs": ["Task Log", "rCA1-CYLINDER-REF-1PC-8PV-01__E2E-inhibitory-extraction"],
-          "views": {
-            "rCA1-CYLINDER-REF-1PC-8PV-01__E2E-inhibitory-extraction": {
-              "Scale": "Small Microcircuit",
-              "Number of neurons": "8"
+        "coordinateCount": 2,
+        "cost": 10,
+        "completed": [
+          {
+            "inputs": ["Circuit directory", "Launch Config", "OBI-ONE Config"],
+            "outputs": ["Task Log", "rCA1-CYLINDER-REF-1PC-8PV-01__E2E-inhibitory-extraction-0"],
+            "views": {
+              "rCA1-CYLINDER-REF-1PC-8PV-01__E2E-inhibitory-extraction-0": {
+                "Scale": "Small Microcircuit",
+                "Number of neurons": "4"
+              }
+            }
+          },
+          {
+            "inputs": ["Circuit directory", "Launch Config", "OBI-ONE Config"],
+            "outputs": ["Task Log", "rCA1-CYLINDER-REF-1PC-8PV-01__E2E-inhibitory-extraction-1"],
+            "views": {
+              "rCA1-CYLINDER-REF-1PC-8PV-01__E2E-inhibitory-extraction-1": {
+                "Scale": "Small Microcircuit",
+                "Number of neurons": "8"
+              }
             }
           }
-        }
+        ]
       }
     }
   ]

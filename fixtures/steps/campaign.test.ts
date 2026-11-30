@@ -10,7 +10,7 @@ function caseWith(options: { followed?: boolean; slow?: boolean } = {}): ScanCon
     config: { info: {} },
     expect: {
       coordinateCount: 1,
-      ...(options.followed ? { completed: { inputs: [], outputs: [] } } : {}),
+      ...(options.followed ? { completed: [{ inputs: [], outputs: [] }] } : {}),
     },
   };
 }
@@ -35,7 +35,7 @@ test('a scenario gets the clock its slowest case needs', () => {
 
 test('a case that names its own budget gets that clock instead', () => {
   const timed = caseWith({ followed: true, slow: true });
-  timed.expect.completed = { inputs: [], outputs: [], within: 30 };
+  timed.expect.completed = [{ inputs: [], outputs: [], within: 30 }];
 
   const fixture = { cases: [timed] } as Parameters<typeof campaignTimeout>[0];
 
@@ -60,4 +60,15 @@ test('a replay carries what the app set on the call and nothing of the browser',
     'project-id',
     'virtual-lab-id',
   ]);
+});
+
+test("a scan is given the longest of its coordinates' budgets", () => {
+  const scan = caseWith({ followed: true });
+  scan.expect.coordinateCount = 2;
+  scan.expect.completed = [
+    { inputs: [], outputs: [], within: 5 },
+    { inputs: [], outputs: [], within: 12 },
+  ];
+  const fixture = { cases: [scan] } as Parameters<typeof campaignTimeout>[0];
+  expect(campaignTimeout(fixture)).toBe((12 + 3) * 60_000);
 });

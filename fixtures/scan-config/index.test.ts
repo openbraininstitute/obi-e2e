@@ -135,7 +135,7 @@ test('a view is either the text a pane shows or the properties a card reads out'
     'ok.json'
   );
 
-  const views = parsed.cases[0]?.expect.completed?.views;
+  const views = parsed.cases[0]?.expect.completed?.[0]?.views;
   expect(views?.['spikes.h5']).toEqual(['PopulationAll']);
   expect(views?.['E2E synaptome build']).toEqual({ 'Number of synapses': '1' });
 });
@@ -196,7 +196,7 @@ test('a completed run can name the minutes it is given', () => {
     'ok.json'
   );
 
-  expect(parsed.cases[0]?.expect.completed?.within).toBe(30);
+  expect(parsed.cases[0]?.expect.completed?.[0]?.within).toBe(30);
 });
 
 test('a budget that is not a positive number of minutes is rejected', () => {
@@ -260,7 +260,7 @@ test('a completed run can name the nodes of each population type', () => {
     fixtureWithCompleted({ inputs: [], outputs: [], populations: { point_process: 20 } }),
     'ok.json'
   );
-  expect(parsed.cases[0]?.expect.completed?.populations).toEqual({ point_process: 20 });
+  expect(parsed.cases[0]?.expect.completed?.[0]?.populations).toEqual({ point_process: 20 });
 });
 
 test('a population with no nodes, or none at all, is rejected', () => {
@@ -283,7 +283,7 @@ test('a completed run can list its populations by name', () => {
     }),
     'ok.json'
   );
-  expect(parsed.cases[0]?.expect.completed?.populationNames).toEqual([
+  expect(parsed.cases[0]?.expect.completed?.[0]?.populationNames).toEqual([
     'S1nonbarrel_neurons',
     'VPM',
   ]);
@@ -298,4 +298,38 @@ test('an empty population list, or one holding a blank name, is rejected', () =>
       )
     ).toThrow(/populationNames must list every population the circuit holds, by name/);
   }
+});
+
+function fixtureWithCoordinates(count: number, completed: unknown) {
+  const fixture = fixtureWithCompleted(completed);
+  const [first] = fixture.cases;
+  return { ...fixture, cases: [{ ...first, expect: { coordinateCount: count, completed } }] };
+}
+
+test('a scan names what each of its coordinates completes, in order', () => {
+  const parsed = parseScanConfigFixture(
+    fixtureWithCoordinates(2, [
+      { inputs: [], outputs: ['half'] },
+      { inputs: [], outputs: ['whole'] },
+    ]),
+    'ok.json'
+  );
+  expect(parsed.cases[0]?.expect.completed?.map((coordinate) => coordinate.outputs)).toEqual([
+    ['half'],
+    ['whole'],
+  ]);
+});
+
+test('one completed run is the first coordinate, whatever the grid holds', () => {
+  const parsed = parseScanConfigFixture(
+    fixtureWithCoordinates(2, { inputs: [], outputs: ['half'] }),
+    'ok.json'
+  );
+  expect(parsed.cases[0]?.expect.completed).toHaveLength(1);
+});
+
+test('a list naming another number of coordinates than the grid holds is rejected', () => {
+  expect(() =>
+    parseScanConfigFixture(fixtureWithCoordinates(2, [{ inputs: [], outputs: [] }]), 'bad.json')
+  ).toThrow(/lists 1 coordinates; name one entry for each of the 2/);
 });

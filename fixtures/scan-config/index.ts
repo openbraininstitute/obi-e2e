@@ -51,7 +51,12 @@ export type ScanConfigCase = {
     refused?: string;
     generated?: ScanConfigFiles;
     /** Left out when the run is too long to sit through: it only has to start. */
-    completed?: ScanConfigCompleted;
+    /**
+     * What each coordinate holds once its run finished, in the order the
+     * results tab lists them, which is the order of the scanned values. A seed
+     * may give one object instead of a list: the first coordinate's.
+     */
+    completed?: ScanConfigCompleted[];
   };
 };
 
@@ -330,7 +335,14 @@ function parseCase(
         : { generated: parseFiles(expected.generated, `${at}.expect.generated`, fail) }),
       ...(expected.completed === undefined
         ? {}
-        : { completed: parseCompleted(expected.completed, `${at}.expect.completed`, fail) }),
+        : {
+            completed: parseCompletedList(
+              expected.completed,
+              coordinateCount as number,
+              `${at}.expect.completed`,
+              fail
+            ),
+          }),
     },
   };
 }
@@ -345,6 +357,22 @@ function parseRequires(
     fail('requires.featureFlag must be a non-empty string');
   }
   return { featureFlag: flag as string };
+}
+
+/** One coordinate's finished run, or a list of them, one per coordinate. */
+function parseCompletedList(
+  value: unknown,
+  coordinateCount: number,
+  at: string,
+  fail: (message: string) => never
+): ScanConfigCompleted[] {
+  if (!Array.isArray(value)) return [parseCompleted(value, at, fail)];
+  if (value.length !== coordinateCount) {
+    fail(
+      `${at} lists ${value.length} coordinates; name one entry for each of the ${coordinateCount}`
+    );
+  }
+  return value.map((entry, index) => parseCompleted(entry, `${at}[${index}]`, fail));
 }
 
 /** The files a finished run holds, and the minutes it is given to finish. */
@@ -451,12 +479,12 @@ function parseFileNames(value: unknown, at: string, fail: (message: string) => n
 }
 
 /**
- * A count the seed says the card of the entity a finished run registered
- * reads, such as its "Number of neurons", as a number. The card groups digits
+ * A count the seed says the card of the entity a coordinate's finished run
+ * registered reads, such as its "Number of neurons", as a number. The card groups digits
  * as "30'190", so the apostrophes and commas are dropped before reading it.
  */
-export function cardCount(configuration: ScanConfigCase, label: string): number {
-  const cards = Object.values(configuration.expect.completed?.views ?? {}).filter(
+export function cardCount(configuration: ScanConfigCase, label: string, coordinate = 0): number {
+  const cards = Object.values(configuration.expect.completed?.[coordinate]?.views ?? {}).filter(
     (view): view is Record<string, string> => !Array.isArray(view)
   );
   const shown = cards.find((card) => label in card)?.[label];

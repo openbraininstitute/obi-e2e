@@ -64,7 +64,7 @@ test.describe('Circuit extraction from nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01', (
         await card.viewDetails.click(NO_NAVIGATION);
         await page.waitForURL(/\/data\/view\//);
         const nodes = detailsNodesTable(page);
-        const names = configuration.expect.completed?.populationNames ?? [];
+        const names = configuration.expect.completed?.[0]?.populationNames ?? [];
         if (names.length === 1) {
           // The viewer draws no populations menu for a circuit of one population
           // (core-web-app circuit-scene.tsx), so the table, loaded, says there is none.

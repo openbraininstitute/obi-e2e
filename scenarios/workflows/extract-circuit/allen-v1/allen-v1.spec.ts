@@ -71,7 +71,7 @@ test.describe('Circuit extraction from Allen-V1', () => {
         await clickUntil(nodes.populations, nodes.menu);
         // Each type the seed names is there once, holding as many nodes as it
         // says; a non-virtual type it does not name is not there at all.
-        const populations = configuration.expect.completed?.populations ?? {};
+        const populations = configuration.expect.completed?.[0]?.populations ?? {};
         for (const [type, count] of Object.entries(populations)) {
           await expect(nodes.ofType(type)).toHaveCount(1);
           await nodes.choose(type).click(NO_NAVIGATION);

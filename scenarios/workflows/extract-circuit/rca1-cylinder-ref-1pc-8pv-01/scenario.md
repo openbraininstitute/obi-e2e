@@ -10,7 +10,13 @@ The seed names the circuit, the target, the cost the launch is estimated at,
 and what the finished extraction registers. The parent holds nine neurons, one
 excitatory pyramidal cell and eight inhibitory interneurons, so the extraction
 keeps those eight: a circuit of scale "small", which the app reads as "Small
-Microcircuit". obi-one
+Microcircuit".
+
+The seed scans the neuron set's sample percentage, at 50% and at 100%, so the
+campaign holds two coordinates, in that order, and each registers a circuit
+of its own: four inhibitory neurons, then all eight. obi-one ends each
+circuit's name with its coordinate's index, "-0" and "-1". The cost dialog
+prices both together. obi-one
 makes a connectivity matrix for every circuit of more than one neuron.
 
 User: credits
@@ -44,7 +50,7 @@ Precondition:
 Steps:
 
 1. Start the "Extract" workflow for "Circuit", from the public circuit the seed names
-2. Add a "By neuron property (biophysical)" neuron set filtering on the property values the seed names, and choose it as the "Neuron set" to extract
+2. Add a "By neuron property (biophysical)" neuron set filtering on the property values the seed names, sampled at each percentage it names, and choose it as the "Neuron set" to extract
 3. Fill in the campaign name and description from the seed
 
 Expected:
@@ -91,16 +97,16 @@ Steps:
 
 Expected:
 
-- The coordinate leaves "created"
-- It reaches "done"
-- Its inputs are exactly the ones the seed names
-- Its outputs are exactly the ones the seed names
+- The first coordinate leaves "created"
+- Each coordinate reaches "done"
+- Each one's inputs are exactly the ones the seed names for it
+- Each one's outputs are exactly the ones the seed names for it
 - The task log reads "Task execution completed."
-- The card of the circuit it registered reads as the seed says
+- The card of the circuit each one registered reads as the seed says
 
 Steps:
 
-1. Press the download button on the circuit's card
+1. For each coordinate in turn, select it and its circuit, and press the download button on the circuit's card
 
 Expected:
 
@@ -109,7 +115,7 @@ Expected:
 
 Steps:
 
-1. Close the download panel, press "View details" on the circuit's card, then "Show nodes table"
+1. Close the download panel, open "View details" on the circuit's card in a new tab, then press "Show nodes table" there
 
 Expected:
 
