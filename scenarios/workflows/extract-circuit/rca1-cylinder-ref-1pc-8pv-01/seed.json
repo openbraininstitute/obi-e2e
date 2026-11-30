@@ -1,0 +1,61 @@
+{
+  "name": "Circuit extraction from rCA1-CYLINDER-REF-1PC-8PV-01",
+  "activity": "extract",
+  "env": ["staging", "production"],
+  "workflow": {
+    "label": "Circuit",
+    "type": "circuit-extraction-campaign"
+  },
+  "schemaName": "CircuitExtractionScanConfig",
+  "selection": {
+    "mode": "single",
+    "scope": "public",
+    "entities": ["rCA1-CYLINDER-REF-1PC-8PV-01"]
+  },
+  "cases": [
+    {
+      "name": "the inhibitory neurons",
+      "config": {
+        "info": {
+          "type": "Info",
+          "campaign_name": "E2E inhibitory extraction",
+          "campaign_description": "Extracts the inhibitory neurons from rCA1-CYLINDER-REF-1PC-8PV-01."
+        },
+        "neuron_sets": {
+          "target": {
+            "type": "BiophysicalPopulationPropertyNeuronSet",
+            "$variant": "By neuron property (biophysical)",
+            "property_filter": [
+              {
+                "filter_dict": {
+                  "synapse_class": ["INH"]
+                }
+              }
+            ]
+          }
+        },
+        "initialize": {
+          "type": "CircuitExtractionScanConfig.Initialize",
+          "neuron_set": {
+            "block_dict_name": "neuron_sets",
+            "block_name": "target"
+          }
+        }
+      },
+      "expect": {
+        "coordinateCount": 1,
+        "cost": 5,
+        "completed": {
+          "inputs": ["Circuit directory", "Launch Config", "OBI-ONE Config"],
+          "outputs": ["Task Log", "rCA1-CYLINDER-REF-1PC-8PV-01__E2E-inhibitory-extraction"],
+          "views": {
+            "rCA1-CYLINDER-REF-1PC-8PV-01__E2E-inhibitory-extraction": {
+              "Scale": "Small Microcircuit",
+              "Number of neurons": "8"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -5,6 +5,8 @@ export function circuitDownloads(page: Page) {
   const panel = page.getByTestId('circuit-download-panel');
   return {
     panel,
+    // The panel's only close button; core-web-app gives it a label, not a test id.
+    close: panel.getByRole('button', { name: 'Close', exact: true }),
     /**
      * The "Download full circuit" row, which shows the compressed circuit's size
      * and format once the circuit holds one. core-web-app gives the row no test
