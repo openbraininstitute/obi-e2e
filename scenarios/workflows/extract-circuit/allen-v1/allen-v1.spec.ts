@@ -11,19 +11,13 @@ import { campaignTags, campaignTimeout, runCampaign } from '@fixtures/steps/camp
 import { chooseEntities, openWorkflowsHub, startWorkflow } from '@fixtures/steps/workflows';
 import { CREDITS } from '@fixtures/tags';
 import { expect, test } from '@fixtures/test';
-import { circuitDownloads } from '@locators/circuit-downloads';
+import { CONNECTIVITY_MATRIX, FILE_SIZE, circuitDownloads } from '@locators/circuit-downloads';
 import { detailsNodesTable } from '@locators/details-nodes-table';
 import { scanConfigEditor, scanConfigResults } from '@locators/scan-config';
 import type { Page } from '@playwright/test';
 
 const fixture = loadSeed(import.meta.dir);
 const words = scanConfigWords[fixture.activity];
-
-/** What formatBytes prints in core-web-app: "512.3 KB". */
-const FILE_SIZE = /\d+(\.\d+)? (Bytes|KB|MB|GB)/;
-
-/** The file obi-one writes the connectivity matrix of a circuit whose neurons connect to. */
-const CONNECTIVITY_MATRIX = 'connectivity_matrix.h5';
 
 /** The population types a circuit can extract from. Virtual ones may come along. */
 const NON_VIRTUAL_TYPES = ['biophysical', 'point_process'];
@@ -77,7 +71,10 @@ test.describe('Circuit extraction from Allen-V1', () => {
         await clickUntil(nodes.populations, nodes.menu);
         // Each type the seed names is there once, holding as many nodes as it
         // says; a non-virtual type it does not name is not there at all.
-        const populations = configuration.expect.completed?.[0]?.populations ?? {};
+        const { populations } = completedRun(configuration);
+        if (!populations) {
+          throw new Error(`"${configuration.name}" names no populations to count.`);
+        }
         for (const [type, count] of Object.entries(populations)) {
           await expect(nodes.ofType(type)).toHaveCount(1);
           await nodes.choose(type).click(NO_NAVIGATION);

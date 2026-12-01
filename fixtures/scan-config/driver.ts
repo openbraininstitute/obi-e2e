@@ -12,6 +12,7 @@ import {
   scanConfigETypePicker,
   scanConfigField,
   scanConfigHeld,
+  neuronIdCount,
   scanConfigModelPicker,
   scanConfigNeuronIds,
   scanConfigOptionalNumber,
@@ -336,6 +337,10 @@ export class ScanConfigDriver {
     ) {
       throw new Error(`${at}: needs a list of neuron IDs, such as [0] for the first neuron`);
     }
+    // The field counts each ID once, so a repeated one would read as a wrong count.
+    if (new Set(value).size !== value.length) {
+      throw new Error(`${at}: names a neuron ID twice`);
+    }
     const ids = scanConfigNeuronIds(field);
     await ids.edit.click(NO_NAVIGATION);
     await ids.editor.focus();
@@ -343,13 +348,10 @@ export class ScanConfigDriver {
     // keystrokes, and twenty five-digit IDs once came out as fifteen.
     await this.page.keyboard.insertText(value.join(', '));
     await ids.apply.click(NO_NAVIGATION);
-    // The field's text runs together, "Neuron IDs1 IDClear Edit", so no word
-    // boundary sits on either side of the count: a digit before it or an "s"
-    // after it is what would make it a different count.
-    const count = `${value.length} ${value.length === 1 ? 'ID' : 'IDs'}`;
-    await expect(field, `${at}: the field does not read "${count}"`).toContainText(
-      new RegExp(`(?<!\\d)${count}(?!s)`)
-    );
+    await expect(
+      field,
+      `${at}: the field does not hold the ${value.length} IDs typed`
+    ).toContainText(neuronIdCount(value.length));
   }
   /**
    * Adds one "Combine with" row per entry, `[<neuron set>, "union"]`, and picks

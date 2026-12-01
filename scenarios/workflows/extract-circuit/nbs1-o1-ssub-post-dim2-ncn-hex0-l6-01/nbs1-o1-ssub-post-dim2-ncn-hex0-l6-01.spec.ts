@@ -12,19 +12,13 @@ import { campaignTags, campaignTimeout, runCampaign } from '@fixtures/steps/camp
 import { chooseEntities, openWorkflowsHub, startWorkflow } from '@fixtures/steps/workflows';
 import { CREDITS } from '@fixtures/tags';
 import { expect, test } from '@fixtures/test';
-import { circuitDownloads } from '@locators/circuit-downloads';
+import { CONNECTIVITY_MATRIX, FILE_SIZE, circuitDownloads } from '@locators/circuit-downloads';
 import { detailsNodesTable } from '@locators/details-nodes-table';
 import { scanConfigEditor, scanConfigResults } from '@locators/scan-config';
 import type { Page } from '@playwright/test';
 
 const fixture = loadSeed(import.meta.dir);
 const words = scanConfigWords[fixture.activity];
-
-/** What formatBytes prints in core-web-app: "512.3 KB". */
-const FILE_SIZE = /\d+(\.\d+)? (Bytes|KB|MB|GB)/;
-
-/** The file obi-one writes the connectivity matrix of a circuit of more than one neuron to. */
-const CONNECTIVITY_MATRIX = 'connectivity_matrix.h5';
 
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 test.describe.configure({ timeout: campaignTimeout(fixture) });
@@ -56,6 +50,10 @@ test.describe('Circuit extraction from nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01', (
         await openEditor(page);
         await runCampaign(page, fixture, configuration);
 
+        const run = completedRun(configuration);
+        const names = run.populationNames;
+        if (!names) throw new Error(`"${configuration.name}" names no populations to look for.`);
+
         // runCampaign leaves the card of the circuit the seed names open.
         const card = scanConfigResults(page).preview.entity;
         await card.download.click(NO_NAVIGATION);
@@ -64,6 +62,12 @@ test.describe('Circuit extraction from nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01', (
         await expect(downloads.fullCircuit).toContainText('Download full circuit');
         await expect(downloads.fullCircuit).toContainText(FILE_SIZE);
         await expect(downloads.file(CONNECTIVITY_MATRIX)).toBeVisible();
+        // A node file per population, named: the one place that names a
+        // circuit's only population, which gets no populations menu.
+        await expect(downloads.nodePopulations).toHaveCount(names.length);
+        for (const name of names) {
+          await expect(downloads.nodePopulation(name)).toHaveCount(1);
+        }
         await downloads.close.click(NO_NAVIGATION);
         await expect(downloads.panel).toBeHidden();
 
@@ -71,7 +75,6 @@ test.describe('Circuit extraction from nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01', (
         await card.viewDetails.click(NO_NAVIGATION);
         await page.waitForURL(/\/data\/view\//);
         const nodes = detailsNodesTable(page);
-        const names = configuration.expect.completed?.[0]?.populationNames ?? [];
         if (names.length === 1) {
           // The viewer draws no populations menu for a circuit of one population
           // (core-web-app circuit-scene.tsx), so the table, loaded, says there is none.
@@ -88,7 +91,7 @@ test.describe('Circuit extraction from nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01', (
             await expect(nodes.named(name)).toHaveCount(1);
           }
         }
-        await checkLineage(page, completedRun(configuration));
+        await checkLineage(page, run);
       }
     );
   }

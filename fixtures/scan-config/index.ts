@@ -50,11 +50,11 @@ export type ScanConfigCase = {
      */
     refused?: string;
     generated?: ScanConfigFiles;
-    /** Left out when the run is too long to sit through: it only has to start. */
     /**
      * What each coordinate holds once its run finished, in the order the
      * results tab lists them, which is the order of the scanned values. A seed
-     * may give one object instead of a list: the first coordinate's.
+     * may give one object instead of a list: the first coordinate's. Left out
+     * when the run is too long to sit through: it only has to start.
      */
     completed?: ScanConfigCompleted[];
   };
@@ -243,6 +243,15 @@ export function parseScanConfigFixture(value: unknown, source: string): ScanConf
     fail('config moved inside cases: give each configuration its own entry');
   }
 
+  const confirmsCost = workflow.confirmsCost !== false;
+  const parsedCases = (cases as unknown[]).map((entry, index) =>
+    parseCase(object(entry, `cases[${index}]`), `cases[${index}]`, fail, text, object)
+  );
+  const priced = parsedCases.findIndex((entry) => entry.expect.cost !== undefined);
+  if (!confirmsCost && priced >= 0) {
+    fail(`cases[${priced}].expect.cost names a cost, but this workflow shows no cost to confirm`);
+  }
+
   return {
     name: text(root.name, 'name'),
     activity: activity as ScanConfigActivity,
@@ -250,7 +259,7 @@ export function parseScanConfigFixture(value: unknown, source: string): ScanConf
     workflow: {
       label: text(workflow.label, 'workflow.label'),
       type: text(workflow.type, 'workflow.type'),
-      confirmsCost: workflow.confirmsCost !== false,
+      confirmsCost,
     },
     schemaName: text(root.schemaName, 'schemaName'),
     selection: {
@@ -264,9 +273,7 @@ export function parseScanConfigFixture(value: unknown, source: string): ScanConf
     ...(root.requires === undefined
       ? {}
       : { requires: parseRequires(object(root.requires, 'requires'), fail) }),
-    cases: (cases as unknown[]).map((entry, index) =>
-      parseCase(object(entry, `cases[${index}]`), `cases[${index}]`, fail, text, object)
-    ),
+    cases: parsedCases,
   };
 }
 
@@ -511,8 +518,10 @@ export function cardCount(configuration: ScanConfigCase, label: string, coordina
   if (shown === undefined) {
     throw new Error(`"${configuration.name}" names no "${label}" on a card it completes.`);
   }
-  const count = Number(shown.replaceAll(/['’,]/g, ''));
-  if (!Number.isInteger(count)) {
+  const digits = shown.replaceAll(/['’,]/g, '');
+  const count = Number(digits);
+  // A blank value reads as 0 to Number(), so only digits make a count.
+  if (!/^\d+$/.test(digits)) {
     throw new Error(`"${configuration.name}": "${label}" reads "${shown}", which is no count.`);
   }
   return count;

@@ -119,6 +119,7 @@ Expected:
 
 - The download panel offers "Download full circuit", with the compressed circuit's size
 - It lists "connectivity_matrix.h5" under the connectivity matrices
+- It lists one node file per population the seed names, each named after it, and no other
 
 Steps:
 
@@ -132,7 +133,7 @@ Expected:
 
 Steps:
 
-1. Open "Related artifacts", and choose "Root circuit", then "Parent circuit"
+1. Open "Related artifacts", and choose "Parent circuit", then "Root circuit"
 
 Expected:
 

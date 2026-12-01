@@ -240,6 +240,22 @@ describe('typing neuron IDs', () => {
     await new ScanConfigDriver(page).apply(neuronIdsCase([0, 5, 12]));
     expect(await theNeuronIdsField().innerText()).toContain('3 IDs');
   });
+  test('refuses IDs that are not whole, are negative, or repeat', async () => {
+    for (const [ids, reason] of [
+      [[0.5], 'needs a list of neuron IDs'],
+      [[-1], 'needs a list of neuron IDs'],
+      [[3, 3], 'names a neuron ID twice'],
+    ] as const) {
+      await page.setContent(aNeuronIdsField());
+      // Caught rather than handed to `rejects`, which under Bun waits seconds past the throw.
+      const error = await new ScanConfigDriver(page)
+        .apply(neuronIdsCase(ids))
+        .then(() => null)
+        .catch((thrown: unknown) => thrown);
+      expect(String(error)).toContain(`initialize.neuron_ids: ${reason}`);
+    }
+  });
+
   test('refuses a list that holds no IDs, naming the field', async () => {
     await page.setContent(aNeuronIdsField());
     // Caught rather than handed to `rejects`, which under Bun waits seconds past the throw.

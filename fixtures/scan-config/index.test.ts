@@ -1,7 +1,15 @@
 import { expect, test } from 'bun:test';
 import * as path from 'node:path';
 
-import { cardCount, loadSeed, notDeployedHere, parseScanConfigFixture, seedFiles } from './index';
+import {
+  cardCount,
+  completedRun,
+  loadSeed,
+  notDeployedHere,
+  parseScanConfigFixture,
+  type ScanConfigCase,
+  seedFiles,
+} from './index';
 
 test('every scan-config fixture has a valid envelope', () => {
   const files = seedFiles();
@@ -357,5 +365,75 @@ test('a provenance missing its root or its parent is rejected', () => {
         'bad.json'
       )
     ).toThrow(/provenance must name the circuit's "root" and its "parent"/);
+  }
+});
+
+test('a cost must be the whole number of credits the dialog prints', () => {
+  for (const cost of [-5, 2.5, '5']) {
+    expect(() => parseScanConfigFixture(fixtureExpecting({ cost }), 'bad.json')).toThrow(
+      /cost must be the whole number of credits/
+    );
+  }
+});
+
+test('a case that never launches names neither a cost nor a refusal', () => {
+  const fixture = fixtureExpecting({ cost: 5 });
+  const [first] = fixture.cases;
+  expect(() =>
+    parseScanConfigFixture({ ...fixture, cases: [{ ...first, launch: false }] }, 'bad.json')
+  ).toThrow(/cannot expect a launch cost when it never launches/);
+  const refused = fixtureExpecting({ refused: 'Extract fewer neurons' });
+  const [one] = refused.cases;
+  expect(() =>
+    parseScanConfigFixture({ ...refused, cases: [{ ...one, launch: false }] }, 'bad.json')
+  ).toThrow(/cannot expect a refused launch when it never launches/);
+});
+
+test('a cost for a workflow that shows no cost to confirm is rejected', () => {
+  const fixture = fixtureExpecting({ cost: 5 });
+  expect(() =>
+    parseScanConfigFixture(
+      { ...fixture, workflow: { ...fixture.workflow, confirmsCost: false } },
+      'bad.json'
+    )
+  ).toThrow(/cases\[0\]\.expect\.cost names a cost, but this workflow shows no cost to confirm/);
+});
+
+test('a completed run of null is rejected', () => {
+  expect(() => parseScanConfigFixture(fixtureExpecting({ completed: null }), 'bad.json')).toThrow(
+    /completed must be an object with "inputs" and "outputs"/
+  );
+});
+
+test('each coordinate of a scan is read on its own', () => {
+  const parsed = parseScanConfigFixture(
+    fixtureWithCoordinates(2, [
+      { inputs: [], outputs: ['half'], views: { half: { 'Number of neurons': '4' } } },
+      { inputs: [], outputs: ['whole'], views: { whole: { 'Number of neurons': '8' } } },
+    ]),
+    'ok.json'
+  );
+  const [configuration] = parsed.cases;
+  if (!configuration) throw new Error('the fixture holds no case');
+  expect(completedRun(configuration).outputs).toEqual(['half']);
+  expect(completedRun(configuration, 1).outputs).toEqual(['whole']);
+  expect(() => completedRun(configuration, 2)).toThrow(/names no run for coordinate 3/);
+  expect(cardCount(configuration, 'Number of neurons')).toBe(4);
+  expect(cardCount(configuration, 'Number of neurons', 1)).toBe(8);
+});
+
+test('a card value that is blank or no number is no count', () => {
+  // Built by hand: the parser already refuses a blank value, but cardCount is
+  // exported, and Number('') would read it as 0.
+  for (const shown of ['', '—']) {
+    const configuration: ScanConfigCase = {
+      name: 'one',
+      config: { info: {} },
+      expect: {
+        coordinateCount: 1,
+        completed: [{ inputs: [], outputs: ['c'], views: { c: { 'Number of neurons': shown } } }],
+      },
+    };
+    expect(() => cardCount(configuration, 'Number of neurons')).toThrow(/which is no count/);
   }
 });

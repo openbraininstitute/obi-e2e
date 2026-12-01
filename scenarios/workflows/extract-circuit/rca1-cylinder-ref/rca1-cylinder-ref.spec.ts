@@ -12,7 +12,7 @@ import { campaignTags, campaignTimeout, runCampaign } from '@fixtures/steps/camp
 import { chooseEntities, openWorkflowsHub, startWorkflow } from '@fixtures/steps/workflows';
 import { CREDITS } from '@fixtures/tags';
 import { expect, test } from '@fixtures/test';
-import { circuitDownloads } from '@locators/circuit-downloads';
+import { FILE_SIZE, circuitDownloads } from '@locators/circuit-downloads';
 import { scanConfigEditor, scanConfigResults } from '@locators/scan-config';
 import type { Page } from '@playwright/test';
 
@@ -23,9 +23,6 @@ const words = scanConfigWords[fixture.activity];
 const SYNAPTOME_PAGE = new RegExp(
   `/data/view/${entitySlug(ExtendedEntitiesTypeDict.SingleNeuronCircuit)}/`
 );
-
-/** What formatBytes prints in core-web-app: "512.3 KB". */
-const FILE_SIZE = /\d+(\.\d+)? (Bytes|KB|MB|GB)/;
 
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 test.describe.configure({ timeout: campaignTimeout(fixture) });

@@ -123,7 +123,7 @@ Expected:
 
 Steps:
 
-1. Open "Related artifacts", and choose "Root circuit", then "Parent circuit"
+1. Open "Related artifacts", and choose "Parent circuit", then "Root circuit"
 
 Expected:
 

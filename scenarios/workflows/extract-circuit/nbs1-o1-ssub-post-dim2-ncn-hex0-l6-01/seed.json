@@ -19,7 +19,7 @@
         "info": {
           "type": "Info",
           "campaign_name": "E2E pair extraction",
-          "campaign_description": "Extracts the neurons with IDs 0 and 1 from nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01."
+          "campaign_description": "Extracts the neurons with IDs 0 and 1 from nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01, with virtual populations and the external population."
         },
         "neuron_sets": {
           "target": {
@@ -64,7 +64,7 @@
         "info": {
           "type": "Info",
           "campaign_name": "E2E pair extraction without virtual",
-          "campaign_description": "Extracts the neurons with IDs 0 and 1 from nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01."
+          "campaign_description": "Extracts the neurons with IDs 0 and 1 from nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01, with the external population but without virtual populations."
         },
         "neuron_sets": {
           "target": {
@@ -112,7 +112,7 @@
         "info": {
           "type": "Info",
           "campaign_name": "E2E pair extraction without external",
-          "campaign_description": "Extracts the neurons with IDs 0 and 1 from nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01."
+          "campaign_description": "Extracts the neurons with IDs 0 and 1 from nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01, with virtual populations but without the external population."
         },
         "neuron_sets": {
           "target": {
@@ -160,7 +160,7 @@
         "info": {
           "type": "Info",
           "campaign_name": "E2E pair extraction without virtual or external",
-          "campaign_description": "Extracts the neurons with IDs 0 and 1 from nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01."
+          "campaign_description": "Extracts the neurons with IDs 0 and 1 from nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01, without virtual populations or the external population."
         },
         "neuron_sets": {
           "target": {

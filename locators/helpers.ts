@@ -9,3 +9,8 @@ export const by = {
     page.getByRole('heading', level === undefined ? { name } : { name, level }),
   testId: (page: Page, id: string): Locator => page.getByTestId(id),
 };
+
+/** Quotes every character a regular expression gives a meaning to. */
+export function escapeRegExp(text: string): string {
+  return text.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}

@@ -8,6 +8,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { kebabCase } from 'es-toolkit';
 
+import { escapeRegExp } from './helpers';
 import { nodesTable } from './viewer';
 
 /** Both attribute names: older deployments use the second, newer ones the first. */
@@ -235,10 +236,6 @@ export function scanConfigPropertyFilter(field: Locator) {
   };
 }
 
-function escapeRegExp(text: string): string {
-  return text.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 /** A number that can be left unset: its value, and the button back to unset. */
 export function scanConfigOptionalNumber(field: Locator) {
   return {
@@ -452,6 +449,17 @@ export function scanConfigNeuronIds(field: Locator) {
     editor: field.getByRole('textbox', { name: 'Editor content' }),
     apply: field.getByRole('button', { name: 'Apply' }),
   };
+}
+
+/**
+ * What the neuron IDs field reads once it holds `count` IDs: "1 ID", "20 IDs".
+ *
+ * The field's text runs together, "Neuron IDs1 IDClear Edit", so no word
+ * boundary sits on either side of the count: a digit before it or an "s"
+ * after it is what would make it another count.
+ */
+export function neuronIdCount(count: number): RegExp {
+  return new RegExp(`(?<!\\d)${count} ${count === 1 ? 'ID' : 'IDs'}(?!s)`);
 }
 /**
  * The "Combine with" field of a combined neuron set: rows added one by one,

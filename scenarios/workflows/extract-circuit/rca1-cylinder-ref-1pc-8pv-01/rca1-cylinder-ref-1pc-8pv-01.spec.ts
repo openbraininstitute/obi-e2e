@@ -17,19 +17,14 @@ import {
 import { chooseEntities, openWorkflowsHub, startWorkflow } from '@fixtures/steps/workflows';
 import { CREDITS } from '@fixtures/tags';
 import { expect, test } from '@fixtures/test';
-import { circuitDownloads } from '@locators/circuit-downloads';
+import { CONNECTIVITY_MATRIX, FILE_SIZE, circuitDownloads } from '@locators/circuit-downloads';
 import { detailsNodesTable } from '@locators/details-nodes-table';
+import { escapeRegExp } from '@locators/helpers';
 import { scanConfigEditor, scanConfigResults } from '@locators/scan-config';
 import type { Page } from '@playwright/test';
 
 const fixture = loadSeed(import.meta.dir);
 const words = scanConfigWords[fixture.activity];
-
-/** What formatBytes prints in core-web-app: "512.3 KB". */
-const FILE_SIZE = /\d+(\.\d+)? (Bytes|KB|MB|GB)/;
-
-/** The file obi-one writes the connectivity matrix of a circuit of more than one neuron to. */
-const CONNECTIVITY_MATRIX = 'connectivity_matrix.h5';
 
 /**
  * The values the seed's neuron set filters each property on, such as
@@ -50,8 +45,7 @@ function filteredValues(configuration: ScanConfigCase): Record<string, string[]>
 
 /** A cell reading exactly one of `values`. */
 function oneOf(values: string[]): RegExp {
-  const escaped = values.map((value) => value.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  return new RegExp(`^(${escaped.join('|')})$`);
+  return new RegExp(`^(${values.map(escapeRegExp).join('|')})$`);
 }
 
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));

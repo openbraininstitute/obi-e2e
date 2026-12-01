@@ -108,6 +108,35 @@ Only names seen on a real run belong in a seed. A workflow nobody has run
 through leaves `completed` out, and the test then only asks that the campaign
 starts.
 
+### More a seed can expect
+
+These are optional, and a seed that leaves them out is checked as before.
+
+- **`expect.cost`** is the total the cost dialog prints, in whole credits. It
+  is read before "Confirm" is pressed. A workflow with no cost dialog
+  (`workflow.confirmsCost: false`) cannot name one.
+- **`expect.refused`** is a case whose launch the service turns down, such as
+  an extraction too large to run. It holds words the app's notice must contain.
+  The coordinate must still read `created` afterwards, and such a case names no
+  `completed`.
+- **`expect.completed` as a list** gives one entry per coordinate, in the
+  order the results tab shows them, which is the order of the scanned values.
+  Each coordinate is then followed to `done` and read on its own. A single
+  object is the first coordinate only, which is how the older scan seeds still
+  read.
+- **`completed.populations`** maps a population type to the nodes the
+  circuit's nodes table counts for it: `{ "biophysical": 520,
+"point_process": 1789 }`.
+- **`completed.populationNames`** lists every node population the circuit
+  holds, by name. Virtual populations all share one type, so their names are
+  what tell them apart.
+- **`completed.provenance`** is `{ "root": …, "parent": … }`, the circuits a
+  derived circuit's details page says it came from.
+
+The circuit extraction specs under `scenarios/workflows/extract-circuit/` use
+all of them, and read a count from a card with `cardCount` and one
+coordinate's entry with `completedRun`.
+
 ## Runs that take longer than a test
 
 A campaign is not a page load. A single-neuron simulation is done inside a

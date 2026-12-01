@@ -1,13 +1,13 @@
 /** Checks what a derived circuit's details page says it came from. */
 import { circuitLineage } from '@locators/data-view';
+import { escapeRegExp } from '@locators/helpers';
 import { expect, type Page } from '@playwright/test';
 
-import { clickUntil } from '../interactions';
+import { NO_NAVIGATION } from '../interactions';
 import type { ScanConfigCompleted } from '../scan-config';
 
-function escapeRegExp(text: string): string {
-  return text.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
+/** How long one click on a tab is given to change the page's address. */
+const NAVIGATES_WITHIN = 5_000;
 
 /**
  * On a circuit's details page, its Overview: the root it names, then the
@@ -19,18 +19,33 @@ export async function checkLineage(page: Page, run: ScanConfigCompleted): Promis
   if (!provenance) throw new Error('The seed names no provenance for this circuit to check.');
   const lineage = circuitLineage(page);
 
-  // The label and the value run together: "Root circuitnbS1", never "…nbS1-O1".
+  // The label and the value run together in the text: "Root circuitnbS1",
+  // never "…nbS1-O1". CSS writes the label in capitals, the text does not.
   await expect(lineage.root).toHaveText(
-    new RegExp(`^Root circuit\\s*${escapeRegExp(provenance.root)}$`, 'i')
+    new RegExp(`^Root circuit\\s*${escapeRegExp(provenance.root)}$`)
   );
 
-  await lineage.tab('Related artifacts').click();
-  await page.waitForURL(/\/related-artifacts/);
+  // A link, so a click that the page drops before it is ready is tried again,
+  // and only while the address has not changed: a second click on a link
+  // already followed would start the navigation over.
+  await expect(async () => {
+    if (!page.url().includes('/related-artifacts')) {
+      await lineage.tab('Related artifacts').click({ ...NO_NAVIGATION, timeout: NAVIGATES_WITHIN });
+    }
+    await expect(page).toHaveURL(/\/related-artifacts/, { timeout: NAVIGATES_WITHIN });
+  }, 'The "Related artifacts" tab never opened.').toPass({ timeout: 45_000 });
+
+  // The list opens on "Root circuit" and is fetched in the browser, so once it
+  // shows, the page answers clicks. Each choice is then pressed outright: where
+  // the root and the parent are one circuit, as for a circuit with no root of
+  // its own, the list reads the same either way and cannot say a click took.
+  await expect(lineage.relatedNamed(provenance.root)).toBeVisible();
   for (const [choice, name] of [
-    ['Root circuit', provenance.root],
     ['Parent circuit', provenance.parent],
+    ['Root circuit', provenance.root],
   ] as const) {
-    await clickUntil(lineage.choice(choice), lineage.relatedNamed(name));
+    await lineage.choice(choice).click(NO_NAVIGATION);
+    await expect(lineage.relatedNamed(name), `"${choice}" does not list "${name}".`).toBeVisible();
     await expect(lineage.related, `"${choice}" lists more than "${name}".`).toHaveCount(1);
   }
 }
