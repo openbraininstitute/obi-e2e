@@ -81,7 +81,15 @@ export type ScanConfigCompleted = ScanConfigFiles & {
    * type: the virtual ones carry the names that tell them apart.
    */
   populationNames?: string[];
+  /** What the registered circuit came from, as its details page names them. */
+  provenance?: ScanConfigProvenance;
 };
+
+/**
+ * A derived circuit's root, the circuit at the top of its lineage, and its
+ * parent, the one it was derived from directly.
+ */
+export type ScanConfigProvenance = { root: string; parent: string };
 
 export type ScanConfigScope = 'public' | 'project';
 
@@ -382,7 +390,7 @@ function parseCompleted(
   fail: (message: string) => never
 ): ScanConfigCompleted {
   const files = parseFiles(value, at, fail);
-  const { within, populations, populationNames } = value as Record<string, unknown>;
+  const { within, populations, populationNames, provenance } = value as Record<string, unknown>;
 
   if (
     within !== undefined &&
@@ -410,12 +418,24 @@ function parseCompleted(
   ) {
     fail(`${at}.populationNames must list every population the circuit holds, by name`);
   }
+  const lineage = provenance as Record<string, unknown> | undefined;
+  if (
+    lineage !== undefined &&
+    (!lineage ||
+      typeof lineage !== 'object' ||
+      !['root', 'parent'].every(
+        (key) => typeof lineage[key] === 'string' && (lineage[key] as string).trim() !== ''
+      ))
+  ) {
+    fail(`${at}.provenance must name the circuit's "root" and its "parent"`);
+  }
 
   return {
     ...files,
     ...(within === undefined ? {} : { within: within as number }),
     ...(counts === undefined ? {} : { populations: counts as Record<string, number> }),
     ...(names === undefined ? {} : { populationNames: names as string[] }),
+    ...(lineage === undefined ? {} : { provenance: lineage as ScanConfigProvenance }),
   };
 }
 
@@ -496,4 +516,13 @@ export function cardCount(configuration: ScanConfigCase, label: string, coordina
     throw new Error(`"${configuration.name}": "${label}" reads "${shown}", which is no count.`);
   }
   return count;
+}
+
+/** What one coordinate of the case completes, the first by default. */
+export function completedRun(configuration: ScanConfigCase, coordinate = 0): ScanConfigCompleted {
+  const run = configuration.expect.completed?.[coordinate];
+  if (!run) {
+    throw new Error(`"${configuration.name}" names no run for coordinate ${coordinate + 1}.`);
+  }
+  return run;
 }

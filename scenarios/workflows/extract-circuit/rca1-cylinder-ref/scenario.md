@@ -11,6 +11,10 @@ and what the finished extraction registers. A circuit of one neuron is a
 synaptome, a circuit of scale "single". It gets no connectivity matrix: obi-one
 makes one only for a circuit of more than one neuron.
 
+Each circuit an extraction registers keeps its lineage: its parent is the
+circuit it was cut from, and its root is the parent's root, or the parent
+itself where that has none. The seed names both.
+
 User: credits
 Seed: seed.json
 
@@ -42,9 +46,7 @@ Precondition:
 Steps:
 
 1. Start the "Extract" workflow for "Circuit", from the public circuit the seed names
-2. Add a "By ID (biophysical)" neuron set holding the IDs the seed names
-3. Choose that neuron set as the "Neuron set" to extract
-4. Fill in the campaign name and description from the seed
+2. Add a "By ID (biophysical)" neuron set holding the IDs the seed names, choose it as the "Neuron set" to extract, and fill in the campaign name and description from the seed
 
 Expected:
 
@@ -105,3 +107,20 @@ Steps:
 Expected:
 
 - The download panel offers "Download full circuit", with the compressed circuit's size
+
+Steps:
+
+1. Close the download panel, and press "View details" on the circuit's card
+
+Expected:
+
+- Its Overview names the root circuit the seed says
+
+Steps:
+
+1. Open "Related artifacts", and choose "Root circuit", then "Parent circuit"
+
+Expected:
+
+- "Root circuit" lists the root circuit the seed names, and no other
+- "Parent circuit" lists the parent circuit the seed names, and no other

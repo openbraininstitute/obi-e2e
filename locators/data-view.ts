@@ -46,3 +46,33 @@ export function dataView(page: Page) {
     section: (name: string) => page.getByTestId(name),
   };
 }
+
+/**
+ * Where a circuit's details page says what it came from: the "Root circuit"
+ * among its Overview's details, and its "Related artifacts" tab, which lists
+ * its root or its parent, as one of two buttons chooses.
+ *
+ * core-web-app gives none of the tabs, the buttons or that table a test id
+ * yet, so they are found by their words. The Overview draws a detail as its
+ * label and its value in one box; the label's text is "Root circuit", and CSS
+ * writes it in capitals.
+ */
+export function circuitLineage(page: Page) {
+  const related = page
+    .getByRole('grid')
+    .getByRole('row')
+    .filter({ has: page.getByRole('gridcell') });
+  return {
+    tab: (name: 'Overview' | 'Related artifacts') => page.getByRole('link', { name, exact: true }),
+    root: page
+      .getByTestId('metadata-grid')
+      .getByText('Root circuit', { exact: true })
+      .locator('..'),
+    choice: (name: 'Root circuit' | 'Parent circuit') =>
+      page.getByRole('button', { name, exact: true }),
+    /** Every circuit the chosen relation lists: the header row holds no cell. */
+    related,
+    relatedNamed: (name: string) =>
+      related.filter({ has: page.getByRole('gridcell', { name, exact: true }) }),
+  };
+}

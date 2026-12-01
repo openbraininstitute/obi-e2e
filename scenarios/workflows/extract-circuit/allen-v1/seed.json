@@ -55,6 +55,10 @@
           },
           "populations": {
             "point_process": 20
+          },
+          "provenance": {
+            "root": "Allen-V1",
+            "parent": "Allen-V1"
           }
         }
       }
@@ -119,6 +123,10 @@
           "populations": {
             "biophysical": 520,
             "point_process": 1789
+          },
+          "provenance": {
+            "root": "Allen-V1",
+            "parent": "Allen-V1"
           }
         }
       }

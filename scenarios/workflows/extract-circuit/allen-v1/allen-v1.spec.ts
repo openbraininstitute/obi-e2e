@@ -1,5 +1,11 @@
+import { checkLineage } from '@fixtures/checks/lineage';
 import { clickUntil, NO_NAVIGATION } from '@fixtures/interactions';
-import { loadSeed, notDeployedHere, runsOnThisDeployment } from '@fixtures/scan-config';
+import {
+  loadSeed,
+  notDeployedHere,
+  runsOnThisDeployment,
+  completedRun,
+} from '@fixtures/scan-config';
 import { scanConfigWords } from '@fixtures/scan-config/activities';
 import { campaignTags, campaignTimeout, runCampaign } from '@fixtures/steps/campaign';
 import { chooseEntities, openWorkflowsHub, startWorkflow } from '@fixtures/steps/workflows';
@@ -80,6 +86,7 @@ test.describe('Circuit extraction from Allen-V1', () => {
         for (const absent of NON_VIRTUAL_TYPES.filter((type) => !(type in populations))) {
           await expect(nodes.ofType(absent)).toHaveCount(0);
         }
+        await checkLineage(page, completedRun(configuration));
       }
     );
   }

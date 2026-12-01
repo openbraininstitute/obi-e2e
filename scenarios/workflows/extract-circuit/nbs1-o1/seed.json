@@ -49,7 +49,11 @@
               "Number of neurons": "30'190"
             }
           },
-          "within": 240
+          "within": 240,
+          "provenance": {
+            "root": "nbS1",
+            "parent": "nbS1-O1"
+          }
         }
       }
     }

@@ -1,5 +1,12 @@
+import { checkLineage } from '@fixtures/checks/lineage';
 import { clickUntil, NO_NAVIGATION } from '@fixtures/interactions';
-import { cardCount, loadSeed, notDeployedHere, runsOnThisDeployment } from '@fixtures/scan-config';
+import {
+  cardCount,
+  loadSeed,
+  notDeployedHere,
+  runsOnThisDeployment,
+  completedRun,
+} from '@fixtures/scan-config';
 import { scanConfigWords } from '@fixtures/scan-config/activities';
 import { campaignTags, campaignTimeout, runCampaign } from '@fixtures/steps/campaign';
 import { chooseEntities, openWorkflowsHub, startWorkflow } from '@fixtures/steps/workflows';
@@ -81,6 +88,7 @@ test.describe('Circuit extraction from nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01', (
             await expect(nodes.named(name)).toHaveCount(1);
           }
         }
+        await checkLineage(page, completedRun(configuration));
       }
     );
   }

@@ -1,5 +1,11 @@
+import { checkLineage } from '@fixtures/checks/lineage';
 import { NO_NAVIGATION } from '@fixtures/interactions';
-import { loadSeed, notDeployedHere, runsOnThisDeployment } from '@fixtures/scan-config';
+import {
+  loadSeed,
+  notDeployedHere,
+  runsOnThisDeployment,
+  completedRun,
+} from '@fixtures/scan-config';
 import { scanConfigWords } from '@fixtures/scan-config/activities';
 import { campaignTags, campaignTimeout, runCampaign } from '@fixtures/steps/campaign';
 import { chooseEntities, openWorkflowsHub, startWorkflow } from '@fixtures/steps/workflows';
@@ -49,12 +55,20 @@ test.describe('Circuit extraction from nbS1-O1', () => {
         await runCampaign(page, fixture, configuration);
 
         // runCampaign leaves the card of the circuit the seed names open.
-        await scanConfigResults(page).preview.entity.download.click(NO_NAVIGATION);
+        const card = scanConfigResults(page).preview.entity;
+        await card.download.click(NO_NAVIGATION);
         const downloads = circuitDownloads(page);
         await expect(downloads.panel).toBeVisible();
         await expect(downloads.fullCircuit).toContainText('Download full circuit');
         await expect(downloads.fullCircuit).toContainText(FILE_SIZE);
         await expect(downloads.file(CONNECTIVITY_MATRIX)).toBeVisible();
+
+        // Last, because the details open in this tab and the campaign is left behind.
+        await downloads.close.click(NO_NAVIGATION);
+        await expect(downloads.panel).toBeHidden();
+        await card.viewDetails.click(NO_NAVIGATION);
+        await page.waitForURL(/\/data\/view\//);
+        await checkLineage(page, completedRun(configuration));
       }
     );
   }

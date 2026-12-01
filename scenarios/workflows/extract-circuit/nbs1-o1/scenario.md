@@ -16,6 +16,10 @@ The extraction takes about two hours, so the seed marks the case slow: it runs
 in the slow job, not the nightly one, and is given four hours, as its length
 may vary.
 
+Each circuit an extraction registers keeps its lineage: its parent is the
+circuit it was cut from, and its root is the parent's root, or the parent
+itself where that has none. The seed names both.
+
 User: credits
 Seed: seed.json
 
@@ -47,9 +51,7 @@ Precondition:
 Steps:
 
 1. Start the "Extract" workflow for "Circuit", from the public circuit the seed names
-2. Add a "Predefined (biophysical)" neuron set with the node set the seed names
-3. Choose that neuron set as the "Neuron set" to extract
-4. Fill in the campaign name and description from the seed
+2. Add a "Predefined (biophysical)" neuron set with the node set the seed names, choose it as the "Neuron set" to extract, and fill in the campaign name and description from the seed
 
 Expected:
 
@@ -110,3 +112,20 @@ Expected:
 
 - The download panel offers "Download full circuit", with the compressed circuit's size
 - It lists "connectivity_matrix.h5" under the connectivity matrices
+
+Steps:
+
+1. Close the download panel, and press "View details" on the circuit's card
+
+Expected:
+
+- Its Overview names the root circuit the seed says
+
+Steps:
+
+1. Open "Related artifacts", and choose "Root circuit", then "Parent circuit"
+
+Expected:
+
+- "Root circuit" lists the root circuit the seed names, and no other
+- "Parent circuit" lists the parent circuit the seed names, and no other

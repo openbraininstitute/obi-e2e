@@ -19,6 +19,10 @@ circuit's name with its coordinate's index, "-0" and "-1". The cost dialog
 prices both together. obi-one
 makes a connectivity matrix for every circuit of more than one neuron.
 
+Each circuit an extraction registers keeps its lineage: its parent is the
+circuit it was cut from, and its root is the parent's root, or the parent
+itself where that has none. The seed names both.
+
 User: credits
 Seed: seed.json
 
@@ -49,9 +53,8 @@ Precondition:
 
 Steps:
 
-1. Start the "Extract" workflow for "Circuit", from the public circuit the seed names
-2. Add a "By neuron property (biophysical)" neuron set filtering on the property values the seed names, sampled at each percentage it names, and choose it as the "Neuron set" to extract
-3. Fill in the campaign name and description from the seed
+1. Start the "Extract" workflow for "Circuit", from the public circuit the seed names, then add a "By neuron property (biophysical)" neuron set filtering on the property values the seed names, sampled at each percentage it names, and choose it as the "Neuron set" to extract
+2. Fill in the campaign name and description from the seed
 
 Expected:
 
@@ -120,3 +123,13 @@ Steps:
 Expected:
 
 - The table holds as many neurons as the card counts, and each one holds a value the seed's filter names, in that property's column
+- Its Overview names the root circuit the seed says
+
+Steps:
+
+1. Open "Related artifacts", and choose "Root circuit", then "Parent circuit"
+
+Expected:
+
+- "Root circuit" lists the root circuit the seed names, and no other
+- "Parent circuit" lists the parent circuit the seed names, and no other

@@ -1,3 +1,4 @@
+import { checkLineage } from '@fixtures/checks/lineage';
 import { clickUntil, NO_NAVIGATION } from '@fixtures/interactions';
 import {
   cardCount,
@@ -115,6 +116,7 @@ test.describe('Circuit extraction from rCA1-CYLINDER-REF-1PC-8PV-01', () => {
           for (const [property, values] of Object.entries(filteredValues(configuration))) {
             await expect(nodes.column(property)).toHaveText(Array(neurons).fill(oneOf(values)));
           }
+          await checkLineage(details, run);
           await details.close();
         }
       }

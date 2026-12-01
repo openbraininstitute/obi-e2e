@@ -339,7 +339,9 @@ export class ScanConfigDriver {
     const ids = scanConfigNeuronIds(field);
     await ids.edit.click(NO_NAVIGATION);
     await ids.editor.focus();
-    await this.page.keyboard.type(value.join(', '));
+    // Inserted in one event, not typed: under load the editor drops and reorders
+    // keystrokes, and twenty five-digit IDs once came out as fifteen.
+    await this.page.keyboard.insertText(value.join(', '));
     await ids.apply.click(NO_NAVIGATION);
     // The field's text runs together, "Neuron IDs1 IDClear Edit", so no word
     // boundary sits on either side of the count: a digit before it or an "s"

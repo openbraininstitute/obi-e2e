@@ -333,3 +333,29 @@ test('a list naming another number of coordinates than the grid holds is rejecte
     parseScanConfigFixture(fixtureWithCoordinates(2, [{ inputs: [], outputs: [] }]), 'bad.json')
   ).toThrow(/lists 1 coordinates; name one entry for each of the 2/);
 });
+
+test('a completed run can name the root and the parent of what it registered', () => {
+  const parsed = parseScanConfigFixture(
+    fixtureWithCompleted({
+      inputs: [],
+      outputs: [],
+      provenance: { root: 'nbS1', parent: 'nbS1-O1' },
+    }),
+    'ok.json'
+  );
+  expect(parsed.cases[0]?.expect.completed?.[0]?.provenance).toEqual({
+    root: 'nbS1',
+    parent: 'nbS1-O1',
+  });
+});
+
+test('a provenance missing its root or its parent is rejected', () => {
+  for (const provenance of [{ root: 'nbS1' }, { root: 'nbS1', parent: ' ' }, 'nbS1']) {
+    expect(() =>
+      parseScanConfigFixture(
+        fixtureWithCompleted({ inputs: [], outputs: [], provenance }),
+        'bad.json'
+      )
+    ).toThrow(/provenance must name the circuit's "root" and its "parent"/);
+  }
+});

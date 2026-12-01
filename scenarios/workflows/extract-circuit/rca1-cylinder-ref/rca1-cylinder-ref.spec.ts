@@ -1,6 +1,12 @@
+import { checkLineage } from '@fixtures/checks/lineage';
 import { entitySlug, ExtendedEntitiesTypeDict } from '@fixtures/entity-types';
 import { NO_NAVIGATION } from '@fixtures/interactions';
-import { loadSeed, notDeployedHere, runsOnThisDeployment } from '@fixtures/scan-config';
+import {
+  loadSeed,
+  notDeployedHere,
+  runsOnThisDeployment,
+  completedRun,
+} from '@fixtures/scan-config';
 import { scanConfigWords } from '@fixtures/scan-config/activities';
 import { campaignTags, campaignTimeout, runCampaign } from '@fixtures/steps/campaign';
 import { chooseEntities, openWorkflowsHub, startWorkflow } from '@fixtures/steps/workflows';
@@ -60,6 +66,13 @@ test.describe('Circuit extraction from rCA1-CYLINDER-REF', () => {
         await expect(downloads.panel).toBeVisible();
         await expect(downloads.fullCircuit).toContainText('Download full circuit');
         await expect(downloads.fullCircuit).toContainText(FILE_SIZE);
+
+        // Last, because the details open in this tab and the campaign is left behind.
+        await downloads.close.click(NO_NAVIGATION);
+        await expect(downloads.panel).toBeHidden();
+        await card.viewDetails.click(NO_NAVIGATION);
+        await page.waitForURL(/\/data\/view\//);
+        await checkLineage(page, completedRun(configuration));
       }
     );
   }

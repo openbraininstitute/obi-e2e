@@ -47,6 +47,10 @@
               "Scale": "Microcircuit",
               "Number of neurons": "302"
             }
+          },
+          "provenance": {
+            "root": "nbS1",
+            "parent": "nbS1-HEX0"
           }
         }
       }

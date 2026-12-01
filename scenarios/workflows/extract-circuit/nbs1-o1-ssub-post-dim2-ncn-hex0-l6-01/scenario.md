@@ -23,6 +23,10 @@ All three are of type virtual, so the seed names the populations each
 extraction keeps. With neither option, the pair keeps its own population
 alone, and the viewer draws no populations menu for a circuit of one.
 
+Each circuit an extraction registers keeps its lineage: its parent is the
+circuit it was cut from, and its root is the parent's root, or the parent
+itself where that has none. The seed names both.
+
 User: credits
 Seed: seed.json
 
@@ -54,8 +58,7 @@ Precondition:
 Steps:
 
 1. Start the "Extract" workflow for "Circuit", from the public circuit the seed names
-2. Add a "By ID (biophysical)" neuron set holding the IDs the seed names, and choose it as the "Neuron set" to extract
-3. Set "Include virtual populations" and "Create external population" as the seed says, and fill in the campaign name and description from it
+2. Add a "By ID (biophysical)" neuron set holding the IDs the seed names, choose it as the "Neuron set" to extract, set "Include virtual populations" and "Create external population" as the seed says, and fill in the campaign name and description from it
 
 Expected:
 
@@ -125,3 +128,13 @@ Expected:
 
 - The menu lists exactly the populations the seed names
 - Where the seed names one population, there is no menu, and the table holds as many nodes as the card counts neurons
+- Its Overview names the root circuit the seed says
+
+Steps:
+
+1. Open "Related artifacts", and choose "Root circuit", then "Parent circuit"
+
+Expected:
+
+- "Root circuit" lists the root circuit the seed names, and no other
+- "Parent circuit" lists the parent circuit the seed names, and no other

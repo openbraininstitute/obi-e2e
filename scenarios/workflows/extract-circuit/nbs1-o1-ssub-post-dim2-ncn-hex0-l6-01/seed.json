@@ -50,7 +50,11 @@
               "Number of neurons": "2"
             }
           },
-          "populationNames": ["S1nonbarrel_neurons", "VPM", "POm", "external_S1nonbarrel_neurons"]
+          "populationNames": ["S1nonbarrel_neurons", "VPM", "POm", "external_S1nonbarrel_neurons"],
+          "provenance": {
+            "root": "nbS1",
+            "parent": "nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01"
+          }
         }
       }
     },
@@ -94,7 +98,11 @@
               "Number of neurons": "2"
             }
           },
-          "populationNames": ["S1nonbarrel_neurons", "external_S1nonbarrel_neurons"]
+          "populationNames": ["S1nonbarrel_neurons", "external_S1nonbarrel_neurons"],
+          "provenance": {
+            "root": "nbS1",
+            "parent": "nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01"
+          }
         }
       }
     },
@@ -138,7 +146,11 @@
               "Number of neurons": "2"
             }
           },
-          "populationNames": ["S1nonbarrel_neurons", "VPM", "POm"]
+          "populationNames": ["S1nonbarrel_neurons", "VPM", "POm"],
+          "provenance": {
+            "root": "nbS1",
+            "parent": "nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01"
+          }
         }
       }
     },
@@ -182,7 +194,11 @@
               "Number of neurons": "2"
             }
           },
-          "populationNames": ["S1nonbarrel_neurons"]
+          "populationNames": ["S1nonbarrel_neurons"],
+          "provenance": {
+            "root": "nbS1",
+            "parent": "nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01"
+          }
         }
       }
     }

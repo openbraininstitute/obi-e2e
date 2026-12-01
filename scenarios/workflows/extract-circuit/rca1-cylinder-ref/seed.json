@@ -49,6 +49,10 @@
               "Number of synapses": "918",
               "Number of connections": "860"
             }
+          },
+          "provenance": {
+            "root": "rCA1",
+            "parent": "rCA1-CYLINDER-REF"
           }
         }
       }
