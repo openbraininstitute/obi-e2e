@@ -12,6 +12,9 @@ type Workspace = { labId: string; projectId: string };
 
 const APPEARS_TIMEOUT = 15_000;
 
+/** How long a search's results may take to load, under several runs at once. */
+const LISTING_LOADS_WITHIN = 90_000;
+
 /** How long the row named exactly as searched for may take to come after a partial match. */
 const EXACT_ROW_WITHIN = 5_000;
 
@@ -173,6 +176,12 @@ export async function searchEntity(
 
   await listing.search.fill(name);
   await expect(listing.resultCount).toBeVisible();
+  // The search refetches, and a row the old results still show sits under the
+  // loading overlay until the new ones arrive: picked then, the click never
+  // lands. Under load that took longer than a click's thirty seconds.
+  await expect(listing.loading, `The listing never finished loading "${name}".`).toBeHidden({
+    timeout: LISTING_LOADS_WITHIN,
+  });
 
   // The name's first row, unless one id was asked for: the search matches by
   // substring, and the id alone names the row then. What the search box finds

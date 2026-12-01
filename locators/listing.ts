@@ -48,6 +48,12 @@ export function entityListing(page: Page) {
         .or(page.getByRole('button', { name: `Filter ${column}` })),
     columnHeader: (column: string) => table.getByRole('columnheader', { name: startsWith(column) }),
     rows: table.getByRole('row'),
+    /**
+     * The grid's loading overlay, "Loading entities", drawn over the rows it
+     * is about to replace; a click on a row under it does not land.
+     * core-web-app's GridLoader gives it no test id, so it is found by its words.
+     */
+    loading: table.getByText(/^Loading \w+$/),
     cells: table.getByRole('gridcell'),
     resultCount: page.getByTestId('data-grid-result-count').or(page.getByText(/[\d,]+ results/)),
 
