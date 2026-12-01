@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import {
@@ -9,6 +10,7 @@ import {
   parseScanConfigFixture,
   type ScanConfigCase,
   seedFiles,
+  unreadCircuitExpectations,
 } from './index';
 
 test('every scan-config fixture has a valid envelope', () => {
@@ -436,4 +438,45 @@ test('a card value that is blank or no number is no count', () => {
     };
     expect(() => cardCount(configuration, 'Number of neurons')).toThrow(/which is no count/);
   }
+});
+
+/** The source of every spec in a seed's folder. */
+function specsBeside(seedFile: string): string[] {
+  const dir = path.dirname(seedFile);
+  return fs
+    .readdirSync(dir)
+    .filter((name) => name.endsWith('.spec.ts'))
+    .map((name) => fs.readFileSync(path.join(dir, name), 'utf8'));
+}
+
+test('every circuit expectation a seed names is read by a spec beside it', () => {
+  const unread = seedFiles().flatMap((file) =>
+    unreadCircuitExpectations(
+      loadSeed(path.dirname(file), path.basename(file)),
+      specsBeside(file)
+    ).map((entry) => `${path.relative(process.cwd(), file)}: ${entry}`)
+  );
+  expect(unread).toEqual([]);
+});
+
+test('a circuit expectation no spec reads is reported, case by case', () => {
+  const fixture = parseScanConfigFixture(
+    fixtureWithCompleted({
+      inputs: [],
+      outputs: [],
+      provenance: { root: 'nbS1', parent: 'nbS1-O1' },
+      populationNames: ['VPM'],
+    }),
+    'ok.json'
+  );
+  expect(unreadCircuitExpectations(fixture, ['await runCampaign(page, fixture, run);'])).toEqual([
+    'one: populationNames',
+    'one: provenance',
+  ]);
+  expect(
+    unreadCircuitExpectations(fixture, [
+      'expectedPopulationNames(configuration);',
+      'await checkLineage(page, run);',
+    ])
+  ).toEqual([]);
 });

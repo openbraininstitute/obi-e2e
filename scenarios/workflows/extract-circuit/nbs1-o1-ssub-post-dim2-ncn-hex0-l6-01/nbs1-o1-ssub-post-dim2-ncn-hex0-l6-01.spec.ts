@@ -6,6 +6,7 @@ import {
   notDeployedHere,
   runsOnThisDeployment,
   completedRun,
+  expectedPopulationNames,
 } from '@fixtures/scan-config';
 import { scanConfigWords } from '@fixtures/scan-config/activities';
 import { campaignTags, campaignTimeout, runCampaign } from '@fixtures/steps/campaign';
@@ -51,8 +52,7 @@ test.describe('Circuit extraction from nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01', (
         await runCampaign(page, fixture, configuration);
 
         const run = completedRun(configuration);
-        const names = run.populationNames;
-        if (!names) throw new Error(`"${configuration.name}" names no populations to look for.`);
+        const names = expectedPopulationNames(configuration);
 
         // runCampaign leaves the card of the circuit the seed names open.
         const card = scanConfigResults(page).preview.entity;

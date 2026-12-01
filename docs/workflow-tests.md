@@ -133,6 +133,16 @@ These are optional, and a seed that leaves them out is checked as before.
 - **`completed.provenance`** is `{ "root": …, "parent": … }`, the circuits a
   derived circuit's details page says it came from.
 
+The first three are read by the shared campaign steps, so they work in any
+workflow. The last three describe a circuit, and the shared steps never read
+them: they are checked on the circuit's own pages, which a spec opens at the
+point that suits it. A spec reads them through `expectedPopulations`,
+`expectedPopulationNames` and `checkLineage`. A seed that names one of them
+needs a spec beside it calling its reader, and a unit test walking every seed
+fails when none does, so a field is never accepted and left unchecked. Any
+workflow that registers a circuit can use them, a build as well as an
+extraction.
+
 The circuit extraction specs under `scenarios/workflows/extract-circuit/` use
 all of them, and read a count from a card with `cardCount` and one
 coordinate's entry with `completedRun`.

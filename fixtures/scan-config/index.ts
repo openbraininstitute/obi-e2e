@@ -535,3 +535,60 @@ export function completedRun(configuration: ScanConfigCase, coordinate = 0): Sca
   }
   return run;
 }
+
+/**
+ * The function a spec reads each circuit expectation through. The shared
+ * campaign steps read none of them: they check the circuit's own pages, which
+ * a spec opens at the point that suits it. So a seed naming one needs a spec
+ * beside it that calls its reader, or it would be accepted and never checked.
+ */
+export const CIRCUIT_EXPECTATION_READERS = {
+  populations: 'expectedPopulations',
+  populationNames: 'expectedPopulationNames',
+  provenance: 'checkLineage',
+} as const;
+
+type CircuitExpectation = keyof typeof CIRCUIT_EXPECTATION_READERS;
+
+/** The nodes per population type the seed says a coordinate's circuit holds. */
+export function expectedPopulations(
+  configuration: ScanConfigCase,
+  coordinate = 0
+): Record<string, number> {
+  const { populations } = completedRun(configuration, coordinate);
+  if (!populations) throw new Error(`"${configuration.name}" names no populations to count.`);
+  return populations;
+}
+
+/** Every population, by name, the seed says a coordinate's circuit holds. */
+export function expectedPopulationNames(configuration: ScanConfigCase, coordinate = 0): string[] {
+  const { populationNames } = completedRun(configuration, coordinate);
+  if (!populationNames) {
+    throw new Error(`"${configuration.name}" names no populations to look for.`);
+  }
+  return populationNames;
+}
+
+/**
+ * Each circuit expectation a seed names that none of `specSources` reads, as
+ * `<case>: <field>`. Empty when every one is read.
+ */
+export function unreadCircuitExpectations(
+  fixture: ScanConfigFixture,
+  specSources: string[]
+): string[] {
+  const named = new Map<CircuitExpectation, string[]>();
+  for (const configuration of fixture.cases) {
+    for (const run of configuration.expect.completed ?? []) {
+      for (const field of Object.keys(CIRCUIT_EXPECTATION_READERS) as CircuitExpectation[]) {
+        if (run[field] === undefined) continue;
+        named.set(field, [...(named.get(field) ?? []), configuration.name]);
+      }
+    }
+  }
+  return [...named].flatMap(([field, cases]) =>
+    specSources.some((source) => source.includes(`${CIRCUIT_EXPECTATION_READERS[field]}(`))
+      ? []
+      : [...new Set(cases)].map((name) => `${name}: ${field}`)
+  );
+}
