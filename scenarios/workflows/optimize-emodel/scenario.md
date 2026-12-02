@@ -47,7 +47,7 @@ Steps:
 Expected:
 
 - The form opens, with nothing to browse for first
-- "Generate optimization(s)" is disabled
+- "Generate optimization(s)" is disabled, or asks for the campaign's name and description and waits for both
 
 ## Optimize an e-model against extracted e-features and launch it
 
@@ -76,7 +76,7 @@ Expected:
 
 Steps:
 
-1. Press "Generate optimization(s)"
+1. Press "Generate optimization(s)", and confirm the campaign's name and description when asked
 
 Expected:
 

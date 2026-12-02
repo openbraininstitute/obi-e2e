@@ -29,7 +29,7 @@ Steps:
 
 Expected:
 
-- "Generate simulation(s)" is disabled
+- "Generate simulation(s)" is disabled, or asks for the campaign's name and description and waits for both
 
 ## Generate a simulation campaign and launch it
 
@@ -50,7 +50,7 @@ Expected:
 
 Steps:
 
-1. Press "Generate simulation(s)"
+1. Press "Generate simulation(s)", and confirm the campaign's name and description when asked
 
 Expected:
 

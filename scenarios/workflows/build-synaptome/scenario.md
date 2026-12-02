@@ -25,7 +25,7 @@ Steps:
 
 Expected:
 
-- "Generate build(s)" is disabled
+- "Generate build(s)" is disabled, or asks for the campaign's name and description and waits for both
 
 ## A project with no credits can still generate a campaign
 
@@ -51,7 +51,7 @@ Expected:
 
 Steps:
 
-1. Press "Generate build(s)"
+1. Press "Generate build(s)", and confirm the campaign's name and description when asked
 
 Expected:
 
@@ -82,7 +82,7 @@ Expected:
 
 Steps:
 
-1. Press "Generate build(s)"
+1. Press "Generate build(s)", and confirm the campaign's name and description when asked
 
 Expected:
 
