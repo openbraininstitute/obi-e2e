@@ -34,7 +34,7 @@ Steps:
 
 Expected:
 
-- "Generate extraction(s)" is disabled
+- "Generate extraction(s)" is disabled, or asks for the campaign's name and description and waits for both
 
 ## Generate an extraction campaign and launch it
 
@@ -55,7 +55,7 @@ Expected:
 
 Steps:
 
-1. Press "Generate extraction(s)"
+1. Press "Generate extraction(s)", and confirm the campaign's name and description when asked
 
 Expected:
 

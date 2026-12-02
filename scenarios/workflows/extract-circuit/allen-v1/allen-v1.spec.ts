@@ -1,3 +1,4 @@
+import { expectWillNotGenerate } from '@fixtures/checks/campaign-form';
 import { checkLineage } from '@fixtures/checks/lineage';
 import { clickUntil, NO_NAVIGATION } from '@fixtures/interactions';
 import {
@@ -42,7 +43,7 @@ test.describe('Circuit extraction from Allen-V1', () => {
   test('The form will not launch until it is complete', { tag: CREDITS }, async ({ page }) => {
     await openEditor(page);
     await expect(scanConfigEditor(page).submit).toHaveText(words.generate);
-    await expect(scanConfigEditor(page).submit).toBeDisabled();
+    await expectWillNotGenerate(page);
   });
 
   for (const configuration of fixture.cases) {
