@@ -437,6 +437,9 @@ export function scanConfigSectionTypes(field: Locator) {
   return {
     search: field.getByRole('combobox'),
     held: (label: string): Locator => field.getByTitle(label, { exact: true }),
+    // The placeholder the control shows when its one call to obi-one failed.
+    // It carries no test id, and shows only while the search is empty.
+    notLoaded: field.getByText('Section types could not be loaded'),
   };
 }
 
