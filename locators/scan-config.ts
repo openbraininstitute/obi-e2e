@@ -38,6 +38,17 @@ export function scanConfigEditor(page: Page) {
 
     submit: page.getByTestId('scan-config-submit'),
 
+    /**
+     * The dialog Generate opens since core-web-app #2106, asking for the
+     * campaign's name and description. Its button sends the campaign, and reads
+     * `aria-disabled` until both are given.
+     */
+    campaignInfo: {
+      name: page.getByTestId('scan-config-campaign-info-name'),
+      description: page.getByTestId('scan-config-campaign-info-description'),
+      submit: page.getByTestId('scan-config-campaign-info-submit'),
+    },
+
     rootElement: (key: string): Locator => page.getByTestId(`scan-config-root-element-${key}`),
 
     addEntry: (rootElement: string): Locator =>

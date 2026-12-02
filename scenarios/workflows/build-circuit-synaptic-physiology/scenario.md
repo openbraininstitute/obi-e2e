@@ -31,7 +31,7 @@ Steps:
 
 Expected:
 
-- "Generate build(s)" is disabled
+- "Generate build(s)" is disabled, or asks for the campaign's name and description and waits for both
 
 ## Generate a build campaign and launch it
 
@@ -52,7 +52,7 @@ Expected:
 
 Steps:
 
-1. Press "Generate build(s)"
+1. Press "Generate build(s)", and confirm the campaign's name and description when asked
 
 Expected:
 
