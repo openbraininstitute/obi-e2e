@@ -1,8 +1,14 @@
+import { expectWillNotGenerate } from '@fixtures/checks/campaign-form';
 import { NO_NAVIGATION } from '@fixtures/interactions';
 import { loadSeed, notDeployedHere, runsOnThisDeployment } from '@fixtures/scan-config';
 import { scanConfigWords } from '@fixtures/scan-config/activities';
 import { addLocationsFromViewer, ScanConfigDriver } from '@fixtures/scan-config/driver';
-import { campaignTags, campaignTimeout, runCampaign } from '@fixtures/steps/campaign';
+import {
+  campaignTags,
+  campaignTimeout,
+  pressGenerate,
+  runCampaign,
+} from '@fixtures/steps/campaign';
 import { pretendNoCredits } from '@fixtures/steps/credits';
 import { enableFeature } from '@fixtures/steps/feature-flags';
 import { chooseEntities, openWorkflowsHub, startWorkflow } from '@fixtures/steps/workflows';
@@ -55,7 +61,7 @@ test.describe('Synaptome build', () => {
     await openEditor(page);
 
     await expect(scanConfigEditor(page).submit).toHaveText(words.generate);
-    await expect(scanConfigEditor(page).submit).toBeDisabled();
+    await expectWillNotGenerate(page);
   });
 
   test(
@@ -75,7 +81,7 @@ test.describe('Synaptome build', () => {
       await expect(editor.submit).toHaveText(words.generate);
       await expect(editor.submit).toBeEnabled();
 
-      await editor.submit.click(NO_NAVIGATION);
+      await pressGenerate(page, editor.submit);
 
       await expect(lowCredits(page).notice).toBeHidden();
 

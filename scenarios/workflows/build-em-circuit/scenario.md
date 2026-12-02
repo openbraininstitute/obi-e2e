@@ -46,7 +46,7 @@ Expected:
 
 Steps:
 
-1. Press "Generate build(s)"
+1. Press "Generate build(s)", and confirm the campaign's name and description when asked
 
 Expected:
 
