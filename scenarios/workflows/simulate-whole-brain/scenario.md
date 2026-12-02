@@ -44,7 +44,7 @@ Steps:
 
 Expected:
 
-- "Generate simulation(s)" is disabled
+- "Generate simulation(s)" is disabled, or asks for the campaign's name and description and waits for both
 
 ## Configure a whole brain simulation without generating it
 

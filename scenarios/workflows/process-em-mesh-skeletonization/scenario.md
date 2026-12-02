@@ -36,7 +36,7 @@ Steps:
 
 Expected:
 
-- "Generate skeletonization(s)" is disabled
+- "Generate skeletonization(s)" is disabled, or asks for the campaign's name and description and waits for both
 
 ## Generate a skeletonization campaign and launch it
 
@@ -57,7 +57,7 @@ Expected:
 
 Steps:
 
-1. Press "Generate skeletonization(s)"
+1. Press "Generate skeletonization(s)", and confirm the campaign's name and description when asked
 
 Expected:
 

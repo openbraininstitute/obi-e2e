@@ -532,7 +532,7 @@ async function confirmCost(
  */
 async function generateCampaign(page: Page, submit: Locator): Promise<string> {
   const generated = callSent(page, GENERATES_THE_CAMPAIGN, COUNTS_THE_GRID);
-  await submit.click(NO_NAVIGATION);
+  await pressGenerate(page, submit);
   const outcome = await generated;
 
   if (outcome === null || !('dropped' in outcome) || !COUNTS_THE_GRID.test(outcome.request.url())) {
@@ -556,7 +556,7 @@ async function generateCampaign(page: Page, submit: Locator): Promise<string> {
   }
 
   const again = callSent(page, GENERATES_THE_CAMPAIGN, COUNTS_THE_GRID);
-  await submit.click(NO_NAVIGATION);
+  await pressGenerate(page, submit);
   return campaignId(
     await expectAccepted(
       page,
@@ -564,6 +564,44 @@ async function generateCampaign(page: Page, submit: Locator): Promise<string> {
       `Generating the campaign a second time, after the browser dropped the grid count (${outcome.dropped}),`
     )
   );
+}
+
+/**
+ * Presses Generate, and confirms the campaign's name when the app asks for it.
+ *
+ * Since core-web-app #2106 Generate opens a dialog holding the name and
+ * description the Info block was filled with, and only the dialog's own button
+ * sends the campaign. A build from before it (production, until its next
+ * release) sends on the first press. The two are told apart by what happens
+ * first, the dialog or the request, so neither build waits on a guess; the
+ * request side can go once every deployment has the dialog.
+ *
+ * A dialog the seed left without a name keeps its button `aria-disabled`, and
+ * the click fails there, naming the button.
+ */
+export async function pressGenerate(page: Page, submit: Locator): Promise<void> {
+  const confirm = scanConfigEditor(page).campaignInfo.submit;
+
+  const sent = page
+    .waitForRequest(
+      (request) =>
+        request.method() === 'POST' &&
+        (GENERATES_THE_CAMPAIGN.test(request.url()) || COUNTS_THE_GRID.test(request.url())),
+      { timeout: CALL_TIMEOUT }
+    )
+    .then(
+      () => false,
+      () => false
+    );
+
+  await submit.click(NO_NAVIGATION);
+
+  const asked = confirm.waitFor({ state: 'visible', timeout: CALL_TIMEOUT }).then(
+    () => true,
+    () => false
+  );
+
+  if (await Promise.race([asked, sent])) await confirm.click(NO_NAVIGATION);
 }
 
 /** The ID a generating call answers with: a JSON string, the bare UUID. */

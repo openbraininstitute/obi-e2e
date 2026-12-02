@@ -1,3 +1,4 @@
+import { expectWillNotGenerate } from '@fixtures/checks/campaign-form';
 import { loadSeed, notDeployedHere, runsOnThisDeployment } from '@fixtures/scan-config';
 import { scanConfigWords } from '@fixtures/scan-config/activities';
 import {
@@ -42,7 +43,7 @@ test.describe('Circuit synaptic physiology build', () => {
     await openEditor(page);
 
     await expect(scanConfigEditor(page).submit).toHaveText(words.generate);
-    await expect(scanConfigEditor(page).submit).toBeDisabled();
+    await expectWillNotGenerate(page);
   });
 
   for (const configuration of fixture.cases) {

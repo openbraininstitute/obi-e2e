@@ -37,7 +37,7 @@ Steps:
 
 Expected:
 
-- "Generate simulation(s)" is disabled
+- "Generate simulation(s)" is disabled, or asks for the campaign's name and description and waits for both
 
 ## Drive the front leg taste neurons and record the courtship neurons
 
@@ -58,7 +58,7 @@ Expected:
 
 Steps:
 
-1. Press "Generate simulation(s)"
+1. Press "Generate simulation(s)", and confirm the campaign's name and description when asked
 
 Expected:
 
