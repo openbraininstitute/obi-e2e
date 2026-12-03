@@ -564,16 +564,18 @@ export async function scanConfigOptions(control: Locator) {
     /**
      * What this dropdown holds besides the value that was asked for.
      *
-     * Scoped to the dropdown the picked option sits in — antd portals each one
-     * into its own child of `<body>` — so a list that was open a moment ago is
-     * out of reach.
+     * Scoped to this control's own options where it names them, so a list that
+     * was open a moment ago is out of reach. That holds when the picked option
+     * itself is out of view, as in a long list scrolled back to its top. A
+     * control that names no list is scoped to the dropdown the picked option
+     * sits in instead: antd portals each one into its own child of `<body>`.
      */
-    chosenBesides: (value: string, picked: Locator): Locator =>
-      picked
-        .locator('xpath=ancestor::*[parent::body]')
-        .locator(
-          `[data-selected="true"]:not([data-testid="scan-config-option-${cssEscape(value)}"])`
-        ),
+    chosenBesides: (value: string, picked: Locator): Locator => {
+      const besides = `[data-selected="true"]:not([data-testid="scan-config-option-${cssEscape(value)}"])`;
+      return ownedByThisControl
+        ? ownedByThisControl.and(page.locator(besides))
+        : picked.locator('xpath=ancestor::*[parent::body]').locator(besides);
+    },
   };
 }
 

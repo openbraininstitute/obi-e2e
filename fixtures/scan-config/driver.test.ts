@@ -341,3 +341,88 @@ describe('combining neuron sets', () => {
     expect(String(error)).toContain('initialize.combined_with[0]: the driver sets "union" only');
   });
 });
+
+/**
+ * A list too long to render whole, as obi-one's node sets for a large circuit.
+ *
+ * Like antd's virtual list, it renders only the first options until the search
+ * box narrows it, and the app has already chosen the first one by itself, as a
+ * field that takes several values does when it is empty.
+ */
+function aLongList(): string {
+  return `
+    <div id="scan-config-middle-content">
+      <button data-testid="scan-config-root-element-initialize">Initialization</button>
+      <div data-scan-config-block="block_single" data-testid="scan-config-block-initialize">
+        <div
+          data-testid="scan-config-field-node_set"
+          data-scan-config-block-element-container-of="entity_property_dropdown"
+        >
+          <div
+            data-testid="scan-config-control"
+            data-scan-config-options="long"
+            data-scan-config-block-element="entity_property_dropdown__multiple"
+          >
+            <span id="held"><span data-testid="scan-config-held_mosaic">Mosaic</span></span>
+            <input role="combobox" id="search" />
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="list" style="display: none"></div>
+    <script>
+      (() => {
+        const all = ['Mosaic', 'All', 'Excitatory', 'Inhibitory', 'hex0'];
+        const shown = 3;
+        const control = document.querySelector('[data-testid="scan-config-control"]');
+        const list = document.getElementById('list');
+        const search = document.getElementById('search');
+        const held = document.getElementById('held');
+        const isHeld = (name) =>
+          held.querySelector('[data-testid="scan-config-held_' + name.toLowerCase().replace(/(\\d+)/g, '-$1') + '"]');
+        const render = () => {
+          const query = search.value;
+          const matching = all.filter((name) => name.includes(query)).slice(0, shown);
+          list.innerHTML = '';
+          for (const name of matching) {
+            const option = document.createElement('span');
+            option.dataset.testid = 'scan-config-option-' + name;
+            option.dataset.scanConfigOptionOf = 'long';
+            option.dataset.selected = isHeld(name) ? 'true' : 'false';
+            option.textContent = name;
+            option.addEventListener('click', () => {
+              const tag = isHeld(name);
+              if (tag) tag.remove();
+              else {
+                const added = document.createElement('span');
+                added.dataset.testid = 'scan-config-held_' + name.toLowerCase().replace(/(\\d+)/g, '-$1');
+                added.textContent = name;
+                held.appendChild(added);
+              }
+              render();
+            });
+            list.appendChild(option);
+          }
+        };
+        control.addEventListener('click', () => {
+          list.style.display = 'block';
+          render();
+        });
+        search.addEventListener('input', render);
+      })();
+    </script>`;
+}
+
+describe('picking from a list too long to render whole', () => {
+  test('searches for the option, and drops what the app chose by itself', async () => {
+    await page.setContent(aLongList());
+    await new ScanConfigDriver(page).apply({
+      name: 'one node set',
+      config: { initialize: { type: 'Initialize', node_set: 'hex0' } },
+      expect: { coordinateCount: 1 },
+    });
+    const control = scanConfigControl(scanConfigField(scanConfigEditor(page).block(), 'node_set'));
+    expect(await scanConfigHeld(control, 'hex0').count()).toBe(1);
+    expect(await scanConfigHeld(control, 'Mosaic').count()).toBe(0);
+  }, 30_000);
+});
