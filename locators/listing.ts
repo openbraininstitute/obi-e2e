@@ -2,6 +2,8 @@
 
 import type { Page } from '@playwright/test';
 
+import { untilTestId } from './helpers';
+
 function startsWith(name: string): RegExp {
   return new RegExp(`^${name.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 }
@@ -50,10 +52,12 @@ export function entityListing(page: Page) {
     rows: table.getByRole('row'),
     /**
      * The grid's loading overlay, "Loading entities", drawn over the rows it
-     * is about to replace; a click on a row under it does not land.
-     * core-web-app's GridLoader gives it no test id, so it is found by its words.
+     * is about to replace; a click on a row under it does not land. Its test id
+     * is from core-web-app #2188, and its words stand in until it ships.
      */
-    loading: table.getByText(/^Loading \w+$/),
+    loading: table
+      .getByTestId('data-grid-loading')
+      .or(untilTestId(table.getByText(/^Loading \w+$/), 'data-grid-loading')),
     cells: table.getByRole('gridcell'),
     resultCount: page.getByTestId('data-grid-result-count').or(page.getByText(/[\d,]+ results/)),
 

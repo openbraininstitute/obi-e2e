@@ -222,9 +222,9 @@ function coordinateStatus(page: Page, index: number): Locator {
 /**
  * Selects one coordinate, so the results tab shows its files.
  *
- * A coordinate marks its selection with a colour alone, so its own output is
- * what says the click took: the entity its seed entry names a card for, or
- * else its first output besides the task log. That needs a name no other
+ * Its own output is what says the click took: the entity its seed entry names
+ * a card for, or else its first output besides the task log. Where the page
+ * marks the selected card, that mark is waited for as well. That needs a name no other
  * coordinate's outputs share, which scanned values give their registrations.
  */
 export async function showCoordinate(
@@ -241,7 +241,17 @@ export async function showCoordinate(
     );
   }
   const results = scanConfigResults(page);
-  await clickUntil(results.coordinates.nth(index), results.file(own));
+  const card = results.coordinates.nth(index);
+  // A deployment with core-web-app #2188 marks the selected card with
+  // `aria-current`; one from before shows the selection by colour alone.
+  const marks = (await results.coordinates.and(page.locator('[aria-current="true"]')).count()) > 0;
+  await clickUntil(card, results.file(own));
+  if (marks) {
+    await expect(card, `Coordinate ${index + 1} never became the one shown.`).toHaveAttribute(
+      'aria-current',
+      'true'
+    );
+  }
 }
 
 /**

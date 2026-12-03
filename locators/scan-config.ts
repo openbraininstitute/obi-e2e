@@ -8,7 +8,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { kebabCase } from 'es-toolkit';
 
-import { escapeRegExp } from './helpers';
+import { escapeRegExp, untilTestId } from './helpers';
 import { nodesTable } from './viewer';
 
 /** Both attribute names: older deployments use the second, newer ones the first. */
@@ -107,14 +107,20 @@ export function scanConfigResults(page: Page) {
 
     costConfirm: page.getByTestId('scan-config-cost-confirm'),
     /**
-     * The dialog's total, such as "5 credits". core-web-app gives it no test id yet.
-     * The last of the amounts: each coordinate's row prints one above it.
+     * The dialog's total, such as "5 credits" (core-web-app #2188). The fallback
+     * takes the last of the amounts the dialog prints, since each coordinate's
+     * row prints one above it.
      */
-    costTotal: page
-      .getByRole('dialog')
-      .filter({ has: page.getByTestId('scan-config-cost-confirm') })
-      .getByText(/^[\d,.]+ credits$/)
-      .last(),
+    costTotal: page.getByTestId('scan-config-cost-total').or(
+      untilTestId(
+        page
+          .getByRole('dialog')
+          .filter({ has: page.getByTestId('scan-config-cost-confirm') })
+          .getByText(/^[\d,.]+ credits$/)
+          .last(),
+        'scan-config-cost-total'
+      )
+    ),
     costCancel: page.getByTestId('scan-config-cost-cancel'),
 
     inputs: page.getByTestId('scan-config-inputs'),
@@ -447,7 +453,9 @@ export function scanConfigSectionTypes(field: Locator) {
 }
 
 /**
- * The neuron IDs field: a list of IDs typed into a code editor.
+ * The neuron IDs field: a list of IDs typed into a code editor. Found by its
+ * test ids (core-web-app #2188), falling back to its labels until every
+ * deployment has them.
  *
  * It reads "No IDs" until Edit opens the editor, and Apply takes what was typed
  * back into the field, which then reads "1 ID" or "3 IDs". The editor's text
@@ -455,10 +463,25 @@ export function scanConfigSectionTypes(field: Locator) {
  * focused instead, and keys go to whatever has focus.
  */
 export function scanConfigNeuronIds(field: Locator) {
+  // The editor's id is on its wrapper; the keys go to the textbox inside it.
+  const editorBox = field.getByRole('textbox', { name: 'Editor content' });
   return {
-    edit: field.getByRole('button', { name: /^Edit/ }),
-    editor: field.getByRole('textbox', { name: 'Editor content' }),
-    apply: field.getByRole('button', { name: 'Apply' }),
+    edit: field
+      .getByTestId('scan-config-neuron-ids-edit')
+      .or(untilTestId(field.getByRole('button', { name: /^Edit/ }), 'scan-config-neuron-ids-edit')),
+    editor: field
+      .getByTestId('scan-config-neuron-ids-editor')
+      .getByRole('textbox', { name: 'Editor content' })
+      .or(untilTestId(editorBox, 'scan-config-neuron-ids-editor')),
+    apply: field
+      .getByTestId('scan-config-neuron-ids-apply')
+      .or(
+        untilTestId(field.getByRole('button', { name: 'Apply' }), 'scan-config-neuron-ids-apply')
+      ),
+    /** What the field reads it holds, "20 IDs"; the whole field before the id. */
+    count: field
+      .getByTestId('scan-config-neuron-ids-count')
+      .or(untilTestId(field, 'scan-config-neuron-ids-count')),
   };
 }
 
@@ -476,21 +499,27 @@ export function neuronIdCount(count: number): RegExp {
  * The "Combine with" field of a combined neuron set: rows added one by one,
  * each an operator and the neuron set it applies.
  *
- * core-web-app gives a row no test id yet. A row is headed "Operation 1",
- * "Operation 2", and holds the reference control; the divs around the rows
- * hold both too, and come first in the page, so the last match is the row.
- * The operator shows its choice as a title, "Union" by default.
+ * A row is `scan-config-combination-operation-<n>` (core-web-app #2188). Until
+ * every deployment has it, it falls back to the box headed "Operation N" that
+ * holds the reference control; the divs around the rows hold both too and come
+ * first in the page, so the last such box is the row. The operator shows its
+ * choice as a title, "Union" by default, on both.
  */
 export function scanConfigCombination(field: Locator) {
   const page = field.page();
   return {
     add: field.getByRole('button', { name: /^Add operation/ }),
     operation: (index: number): Locator =>
-      field
-        .locator('div')
-        .filter({ has: page.getByText(`Operation ${index}`, { exact: true }) })
-        .filter({ has: page.getByTestId('scan-config-control') })
-        .last(),
+      field.getByTestId(`scan-config-combination-operation-${index}`).or(
+        untilTestId(
+          field
+            .locator('div')
+            .filter({ has: page.getByText(`Operation ${index}`, { exact: true }) })
+            .filter({ has: page.getByTestId('scan-config-control') })
+            .last(),
+          'scan-config-combination-operation-*'
+        )
+      ),
     operator: (row: Locator, label: string): Locator => row.getByTitle(label, { exact: true }),
   };
 }

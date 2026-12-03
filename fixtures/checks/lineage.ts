@@ -36,15 +36,20 @@ export async function checkLineage(page: Page, run: ScanConfigCompleted): Promis
   }, 'The "Related artifacts" tab never opened.').toPass({ timeout: 45_000 });
 
   // The list opens on "Root circuit" and is fetched in the browser, so once it
-  // shows, the page answers clicks. Each choice is then pressed outright: where
-  // the root and the parent are one circuit, as for a circuit with no root of
-  // its own, the list reads the same either way and cannot say a click took.
+  // shows, the page answers clicks. Each choice is then pressed outright, and a
+  // deployment with the test ids marks the tab shown with `aria-current`: the
+  // one proof a click took where the root and the parent are one circuit, as
+  // for a circuit with no root of its own, and the list reads the same either way.
   await expect(lineage.relatedNamed(provenance.root)).toBeVisible();
+  const marks = (await lineage.marksChoice.count()) > 0;
   for (const [choice, name] of [
     ['Parent circuit', provenance.parent],
     ['Root circuit', provenance.root],
   ] as const) {
     await lineage.choice(choice).click(NO_NAVIGATION);
+    if (marks) {
+      await expect(lineage.chosen(choice), `"${choice}" never became the tab shown.`).toBeVisible();
+    }
     await expect(lineage.relatedNamed(name), `"${choice}" does not list "${name}".`).toBeVisible();
     await expect(lineage.related, `"${choice}" lists more than "${name}".`).toHaveCount(1);
   }

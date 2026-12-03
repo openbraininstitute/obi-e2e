@@ -14,3 +14,25 @@ export const by = {
 export function escapeRegExp(text: string): string {
   return text.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
+
+/**
+ * `fallback`, only on a page where no element carries the test id yet: a
+ * deployment from before the id shipped. Staging and production lag the app,
+ * so a locator by test id alone would fail there.
+ *
+ * Pair it with the test id: `page.getByTestId(id).or(untilTestId(fallback, id))`.
+ * The fallback then matches nothing once the id is on the page, so the two
+ * halves of the `or` never both match, even where the fallback finds another
+ * element than the id marks, an ancestor or a descendant. A trailing `*`
+ * matches ids by their start, for ids carrying a name: `populations-menu-row-*`.
+ *
+ * Drop the fallback once every deployment has the id.
+ */
+export function untilTestId(fallback: Locator, testId: string): Locator {
+  const quoted = JSON.stringify(testId.endsWith('*') ? testId.slice(0, -1) : testId);
+  const carried = testId.endsWith('*')
+    ? `//*[starts-with(@data-testid, ${quoted})]`
+    : `//*[@data-testid = ${quoted}]`;
+  // Absolute inside the predicate: whether the id is anywhere on the page.
+  return fallback.locator(`xpath=self::*[not(${carried})]`);
+}

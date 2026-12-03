@@ -349,7 +349,7 @@ export class ScanConfigDriver {
     await this.page.keyboard.insertText(value.join(', '));
     await ids.apply.click(NO_NAVIGATION);
     await expect(
-      field,
+      ids.count,
       `${at}: the field does not hold the ${value.length} IDs typed`
     ).toContainText(neuronIdCount(value.length));
   }
