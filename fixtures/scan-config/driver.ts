@@ -48,6 +48,13 @@ const MULTIPLE_VALUE_CONTROL = '[data-scan-config-block-element$="__multiple"]';
 const OPENS_WITHIN = 5_000;
 
 /**
+ * How long one section type may take to pick. A swallowed click costs a retry
+ * or two; past this the list is not coming, and the rest of the test's clock
+ * would be spent typing into it.
+ */
+const PICKS_WITHIN = 45_000;
+
+/**
  * How long the scene beside the form is given to finish drawing.
  *
  * Editing a block redraws the scene, so the wait belongs before each add
@@ -489,7 +496,23 @@ export class ScanConfigDriver {
         await picker.search.pressSequentially(label);
         await picker.search.press('Enter');
         await expect(held).toBeVisible({ timeout: OPENS_WITHIN });
-      }, `${at}: "${label}" could not be picked. The morphology may have no such sections.`).toPass();
+      }, `${at}: "${label}" could not be picked. The morphology may have no such sections.`)
+        .toPass({
+          timeout: PICKS_WITHIN,
+        })
+        .catch(async (error: unknown) => {
+          // The app asks obi-one for the list once and never again (its queries
+          // do not retry), so one lost call leaves "No data" until a reload:
+          // on 2 Dec this step retried for 18 minutes against an empty list.
+          await picker.search.fill('').catch(() => {});
+          if (await picker.notLoaded.isVisible()) {
+            throw new Error(
+              `${at}: the app could not load the morphology's section types from obi-one, ` +
+                `and it does not ask again, so "${label}" can never be picked on this page.`
+            );
+          }
+          throw error;
+        });
     }
 
     // The list stays open after a pick and covers the fields below.
