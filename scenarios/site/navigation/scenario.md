@@ -1,73 +1,123 @@
 # Site navigation
 
-The top menu on every public page. Two of its entries open a submenu; the rest
-are links.
+The header of every public page: "Features", "Pricing", the "Find out more"
+menu, and the way into the platform.
 
 User: visitor
 Page: /
 
-## The top menu offers the same entries everywhere
+## The header offers the same entries everywhere
+
+For each: public page: the home page, "About OBI", "Our story", "Mission", "Team", "Features", "Pricing", "News", "Contact", "Privacy", "Terms" and "Financing policy"
 
 Steps:
 
-1. Open the home page
+1. Open the page
 
 Expected:
 
-- There is an "About" menu
-- There is a "The Platform" menu
-- There is a "News" link
-- There is a "Contact" link
-- There is a "Login" link
+- The header has a "Features" link
+- The header has a "Pricing" link
+- The header has a "Find out more" menu
+- The header has an "Enter the platform" entry
 
-## The About menu reaches each of its pages
+## Find out more lists the pages the header does not
 
 Precondition:
 
-1. On the home page
+1. On the "Features" page, in a desktop window
 
 Steps:
 
-1. Open the "About" menu
-2. Follow each entry in turn, coming back to the home page after each one
+1. Open "Find out more"
 
 Expected:
 
-- "About OBI" opens the page headed "About"
-- "Our story" opens the page headed "The Real Digital Brain Story"
-- "Mission" opens the page headed "Mission"
-- "Team" opens the page headed "Team"
+- There are six entries
+- They are "About OBI", "Our story", "Mission", "Team", "News" and "Contact"
 
-## The Platform menu reaches each of its pages
+## On a phone, Find out more lists Features and Pricing too
 
 Precondition:
 
-1. On the home page
+1. On the "Features" page, in a phone-sized window
 
 Steps:
 
-1. Open the "The Platform" menu
-2. Follow each entry in turn, coming back to the home page after each one
+1. Look at the header
+2. Open "Find out more"
 
 Expected:
 
-- "Features" opens the page headed "Features"
-- "Showcases" opens the page headed "Showcases"
-- "Pricing" opens the page headed "Pricing"
+- The header shows "Find out more" and "Enter the platform", but no "Features" or "Pricing" link
+- Leaving aside "Home", which only some deployments list yet, the menu has eight entries
+- They are "About OBI", "Our story", "Mission", "Team", "Features", "Pricing", "News" and "Contact"
 
-## Login asks the visitor to sign in
+## Find out more reaches each of its pages
+
+For each: entry of "Find out more"
 
 Precondition:
 
-1. On the home page
+1. On the "Features" page
 
 Steps:
 
-1. Click "Login"
+1. Open "Find out more"
+2. Click the entry
 
 Expected:
 
-- The sign-in page says "Log in or sign up"
-- It offers to sign in with GitHub
-- It offers to sign in with Google
-- It offers to sign in with Microsoft
+- "About OBI" opens the "About" page
+- "Our story" opens "The Real Digital Brain Story"
+- "Mission" opens the "Mission" page
+- "Team" opens the "Team" page
+- "News" opens the "News" page
+- "Contact" opens the "Contact" page
+
+## The header links reach Features and Pricing
+
+Precondition:
+
+1. On the "About" page
+
+Steps:
+
+1. Click "Features"
+2. Click "Pricing"
+
+Expected:
+
+- "Features" opens the "Features" page
+- "Pricing" opens the "Pricing" page
+
+## The logo brings the visitor back to the home page
+
+Precondition:
+
+1. On the "About" page
+
+Steps:
+
+1. Click the "Open Brain Institute" logo
+
+Expected:
+
+- The home page opens
+
+## Enter the platform asks the visitor to sign in
+
+For each: page: the home page and "Features"
+
+Precondition:
+
+1. On the page
+
+Steps:
+
+1. Click "Enter the platform"
+
+Expected:
+
+- The sign-in page opens, reading "Log in or sign up"
+- The sign-in page offers GitHub, Google and Microsoft

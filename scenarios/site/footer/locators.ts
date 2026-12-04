@@ -1,34 +1,29 @@
+import type { SitePageName } from '@locators/site-pages';
 import type { Page } from '@playwright/test';
 
 /** Every link in the footer, in the order it lists them. */
 export const FOOTER_LINKS = [
   'About OBI',
-  'Our story',
-  'Mission',
   'Team',
-  'Gallery',
+  'Features',
   'Pricing',
   'News',
   'Contact',
-  'Login',
-  'Terms and conditions',
+  'Privacy',
+  'Terms',
   'Financing policy',
-  'Privacy policy',
-] as const;
+] as const satisfies readonly SitePageName[];
 
 const FOOTER_LINK_IDS: Record<(typeof FOOTER_LINKS)[number], string> = {
   'About OBI': 'about',
-  'Our story': 'the-real-digital-brain-story',
-  Mission: 'mission',
   Team: 'team',
-  Gallery: 'gallery',
+  Features: 'features',
   Pricing: 'pricing',
   News: 'news',
   Contact: 'contact',
-  Login: 'app-virtual-lab',
-  'Terms and conditions': 'terms',
+  Privacy: 'privacy',
+  Terms: 'terms',
   'Financing policy': 'financing',
-  'Privacy policy': 'privacy',
 };
 
 /** The social accounts, and where each one goes. */
@@ -39,28 +34,29 @@ export const SOCIAL_ACCOUNTS = {
   Bluesky: 'https://bsky.app/profile/openbraininst.bsky.social',
 } as const;
 
-const SOCIAL_IDS: Record<string, string> = {
-  [SOCIAL_ACCOUNTS.LinkedIn]: 'linkedin',
-  [SOCIAL_ACCOUNTS.X]: 'x',
-  [SOCIAL_ACCOUNTS.YouTube]: 'youtube',
-  [SOCIAL_ACCOUNTS.Bluesky]: 'bluesky',
+const SOCIAL_IDS: Record<keyof typeof SOCIAL_ACCOUNTS, string> = {
+  LinkedIn: 'linkedin',
+  X: 'x',
+  YouTube: 'youtube',
+  Bluesky: 'bluesky',
 };
 
 export function siteFooter(page: Page) {
   const footer = page.getByTestId('site-footer');
 
   return {
-    name: footer.getByRole('heading', {
-      name: 'Open Brain Institute',
-      exact: true,
-    }),
-    copyright: footer.getByText('Copyright © 2026 - Open Brain Institute'),
+    footer,
+    name: footer.getByRole('link', { name: 'Open Brain Institute', exact: true }),
+    copyright: footer.getByText(`© ${new Date().getFullYear()}`, { exact: true }),
+    links: footer.getByTestId(/^footer-link-/),
     link: (label: (typeof FOOTER_LINKS)[number]) =>
       footer.getByTestId(`footer-link-${FOOTER_LINK_IDS[label]}`),
-    social: (url: string) => footer.getByTestId(`footer-social-${SOCIAL_IDS[url]}`),
-    newsletterHeading: footer.getByRole('heading', {
-      name: 'Subscribe to our newsletter',
-    }),
+    socials: footer.getByTestId(/^footer-social-/),
+    social: (account: keyof typeof SOCIAL_ACCOUNTS) =>
+      footer.getByTestId(`footer-social-${SOCIAL_IDS[account]}`),
+    // A disclosure: the form sits folded under its summary until the visitor opens it.
+    subscribeForUpdates: footer.getByText('Subscribe for updates', { exact: true }),
+    newsletterHeading: footer.getByRole('heading', { name: 'Subscribe to our newsletter' }),
     email: footer.getByTestId('footer-newsletter-email'),
     privacy: footer.getByTestId('footer-privacy-checkbox'),
     subscribe: footer.getByTestId('footer-newsletter-submit'),

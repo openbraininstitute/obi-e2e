@@ -15,7 +15,7 @@ Steps:
 Expected:
 
 - The "Contact" headline is showing
-- There is a "Need Help? Get in Touch!" button
+- It reads "We're here to support your journey in neuroscience. Reach out for assistance, inquiries, or collaboration opportunities."
 
 ## Both contact addresses are offered
 
@@ -30,5 +30,5 @@ Steps:
 Expected:
 
 - There are two of them
-- One writes to the support address
-- One writes to the general enquiry address
+- "Need some support?" writes to "support@openbraininstitute.org"
+- "You have a general inquiry?" writes to "info@openbraininstitute.org"

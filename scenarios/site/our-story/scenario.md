@@ -16,7 +16,6 @@ Expected:
 
 - The "The Real Digital Brain Story" headline is showing
 - There is a "Discover the Real Digital Brain Story" button
-- The hero image has loaded
 
 ## The story is told in numbered chapters
 
@@ -31,6 +30,7 @@ Steps:
 Expected:
 
 - The first chapter is "01. A Two-Decade Odyssey to Recreate the Brain"
-- There are twenty-three chapters
-- They are numbered in order, from "01" to "23"
+- The last chapter is "14. Hosting Virtual Labs for All"
+- There are fourteen chapters
+- They are numbered in order, from "01" to "14"
 - Every chapter has a title after its number

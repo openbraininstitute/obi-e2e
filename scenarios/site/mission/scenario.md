@@ -16,7 +16,7 @@ Expected:
 
 - The "Mission" headline is showing
 - The headline under it says the mission is to empower researchers and organizations
-- The hero image has loaded
+- There is a "Discover our mission" button
 
 ## The page names the four things a virtual lab is for
 

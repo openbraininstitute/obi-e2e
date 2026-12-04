@@ -17,5 +17,12 @@ export function pricingLocators(page: Page) {
     card,
     planCards: page.getByTestId(/^pricing-plan-(free|pro|enterprise|education)$/),
     contactUs: (plan: Plan) => page.getByTestId(`pricing-plan-${plan.toLowerCase()}-contact`),
+
+    // The price reads "CHF 25/ Monthly", the amount and its period in two parts.
+    amount: (plan: Plan) => card(plan).getByText(/^CHF\s*[\d'.,]+$/),
+    paidPer: (plan: Plan) => card(plan).getByText(/^\/\s*(Monthly|Yearly)$/),
+    period: (plan: Plan, label: 'Switch to year subscription' | 'Switch to month subscription') =>
+      card(plan).getByRole('button', { name: label }),
+    startFree: card('Free').getByRole('link', { name: 'Start free' }),
   };
 }
