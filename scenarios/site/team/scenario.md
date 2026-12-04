@@ -1,7 +1,7 @@
 # Team page
 
-Who runs the institute, grouped into the board, the executive board, and
-everyone else.
+Who runs the institute: the board and the executive board, each member
+pictured, and everyone else in one group photo.
 
 User: visitor
 Page: /team
@@ -45,6 +45,6 @@ Steps:
 
 Expected:
 
-- The founder "Henry Markram" is pictured
-- More than twenty people are pictured
-- Every picture is captioned with the name of the person in it
+- The founder "Henry Markram" is pictured, as "President"
+- Every member's picture is captioned with the name of the person in it
+- "The team" is one group photo of the whole team

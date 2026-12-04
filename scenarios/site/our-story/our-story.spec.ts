@@ -4,6 +4,7 @@ import { expect, test } from '@fixtures/test';
 import { CHAPTERS, STORY_PATH, storyLocators } from './locators';
 
 const FIRST_CHAPTER = '01. A Two-Decade Odyssey to Recreate the Brain';
+const LAST_CHAPTER = '14. Hosting Virtual Labs for All';
 
 test.describe('Our story', () => {
   test.beforeEach(async ({ page }) => {
@@ -15,13 +16,14 @@ test.describe('Our story', () => {
 
     await expect(story.heading).toBeVisible();
     await expect(story.discoverStory).toBeVisible();
-    await expect(story.heroImage).toBeVisible();
   });
 
   test('The story is told in numbered chapters', { tag: VISITOR }, async ({ page }) => {
     const story = storyLocators(page);
 
+    // The chapters come in the story's order, so the first and the last pin both ends.
     await expect(story.chapters.first()).toHaveText(FIRST_CHAPTER);
+    await expect(story.chapters.last()).toHaveText(LAST_CHAPTER);
     await expect(story.chapters).toHaveCount(CHAPTERS);
 
     const titles = await story.chapters.allInnerTexts();

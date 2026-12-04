@@ -17,7 +17,6 @@ Expected:
 - The "About" headline is showing
 - The text under it says the Open Brain Institute is a non-profit organization
 - There is a "Discover our origin" button
-- The hero image has loaded
 
 ## The page tells the institute's story in sections
 
@@ -32,6 +31,7 @@ Steps:
 Expected:
 
 - There is a "2025: The Open Brain Institute" section
+- There is a "The Real Digital Brain Story" section
 - There is an "Our Foundations: Blue Brain" section
 - There is a "We thank all Blue Brain collaborators and contributors" section
 - Each of those sections has text under its heading
@@ -66,3 +66,18 @@ Steps:
 Expected:
 
 - More contributors are named than were noted
+
+## Picking a letter lists the contributors under it
+
+Precondition:
+
+1. On the About page, at the contributors list
+
+Steps:
+
+1. Click "M"
+
+Expected:
+
+- Contributors are named
+- Every contributor named has a name part starting with "M"

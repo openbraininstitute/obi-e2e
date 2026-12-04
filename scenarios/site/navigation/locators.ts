@@ -1,51 +1,72 @@
+import type { SitePageName } from '@locators/site-pages';
 import type { Page } from '@playwright/test';
 
-/** A submenu entry, and the page it opens. */
-export type Entry = { label: string; path: string; heading: string };
+/**
+ * What "Find out more" lists in a desktop window, in order. It leaves out what
+ * the header and footer already link to.
+ */
+export const MENU_ENTRIES = [
+  'About OBI',
+  'Our story',
+  'Mission',
+  'Team',
+  'News',
+  'Contact',
+] as const satisfies readonly SitePageName[];
 
-export const ABOUT_MENU: readonly Entry[] = [
-  { label: 'About OBI', path: '/about', heading: 'About' },
-  {
-    label: 'Our story',
-    path: '/the-real-digital-brain-story',
-    heading: 'The Real Digital Brain Story',
-  },
-  { label: 'Mission', path: '/mission', heading: 'Mission' },
-  { label: 'Team', path: '/team', heading: 'Team' },
-];
+/**
+ * What it lists in a phone-sized window, where the header drops its two links.
+ *
+ * A "Home" entry heads the list on some deployments and not others (a phone
+ * style that has reached a branch preview but not main.preview yet), so it is
+ * left out here and by `phoneEntries`, which match either deployment.
+ */
+export const PHONE_MENU_ENTRIES = [
+  'About OBI',
+  'Our story',
+  'Mission',
+  'Team',
+  'Features',
+  'Pricing',
+  'News',
+  'Contact',
+] as const;
 
-/** The identity providers the sign-in page offers, by the broker each uses. */
-export const SIGN_IN_PROVIDERS = ['github', 'google', 'microsoft'] as const;
+/** A phone-sized window, where the header folds "Features" and "Pricing" into the menu. */
+export const PHONE = { width: 390, height: 844 } as const;
 
-export const PLATFORM_MENU: readonly Entry[] = [
-  { label: 'Features', path: '/features', heading: 'Features' },
-  { label: 'Showcases', path: '/showcases', heading: 'Showcases' },
-  { label: 'Pricing', path: '/pricing', heading: 'Pricing' },
-];
-
-const ENTRY_IDS: Record<string, string> = {
-  'About OBI': 'about',
-  'Our story': 'the-real-digital-brain-story',
-  Mission: 'mission',
-  Team: 'team',
-  Features: 'features',
-  Showcases: 'showcases',
-  Pricing: 'pricing',
-};
-
-export function siteMenu(page: Page) {
-  const header = page.getByTestId('site-header');
-  const menu = (slug: 'about' | 'pricing') => header.getByTestId(`header-desktop-menu-${slug}`);
+/**
+ * The header, on the page at `path`.
+ *
+ * The home page draws a header of its own: no test id, and "Enter the platform"
+ * is a button there rather than a link. It has no footer either, so its header
+ * links are the only ones of their name and the page itself is their scope.
+ * Elsewhere the header is `site-header`, and a footer below repeats its links.
+ */
+export function siteHeader(page: Page, path: string) {
+  const header = path === '/' ? page.locator('body') : page.getByTestId('site-header');
 
   return {
-    about: menu('about'),
-    aboutButton: header.getByTestId('header-desktop-menu-about-toggle'),
-    platform: menu('pricing'),
-    platformButton: header.getByTestId('header-desktop-menu-pricing-toggle'),
-    entry: (_within: 'About' | 'The Platform', label: string) =>
-      header.getByTestId(`header-desktop-link-${ENTRY_IDS[label]}`),
-    news: header.getByTestId('header-desktop-link-news'),
-    contact: header.getByTestId('header-desktop-link-contact'),
-    login: header.getByTestId('header-desktop-link-app-virtual-lab'),
+    // The header links carry no test ids yet; their names are their only words.
+    features: header.getByRole('link', { name: 'Features', exact: true }),
+    pricing: header.getByRole('link', { name: 'Pricing', exact: true }),
+    findOutMore: header.getByRole('button', { name: 'Find out more' }),
+    // One or the other, never both: a link on inner pages, a button on the home page.
+    enterPlatform: header
+      .getByTestId('header-go-to-platform')
+      .or(header.getByRole('button', { name: 'Enter the platform' })),
+    logo: header.getByRole('link', { name: /^Open Brain Institute( homepage)?$/ }),
+  };
+}
+
+/** The open "Find out more" menu. Its entries are links with the menu item role. */
+export function findOutMoreMenu(page: Page) {
+  const menu = page.getByRole('menu');
+
+  return {
+    menu,
+    entries: menu.getByRole('menuitem'),
+    phoneEntries: menu.getByRole('menuitem').filter({ hasNotText: /^Home$/ }),
+    entry: (name: string) => menu.getByRole('menuitem', { name, exact: true }),
   };
 }
