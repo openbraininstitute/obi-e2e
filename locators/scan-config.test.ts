@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { type Browser, chromium, type Page } from '@playwright/test';
 
 import {
+  neuronIdCount,
   scanConfigControl,
   scanConfigEditor,
   scanConfigField,
@@ -189,5 +190,23 @@ describe('the options one control offers', () => {
 
     const option = await optionFor('delay_distribution', 'Distribution 1');
     expect(await option.count()).toBe(0);
+  });
+});
+
+/** The neuron IDs field's text as the app renders it: the label, the count, the buttons. */
+function idsField(count: string): string {
+  return `Neuron IDs${count}Clear Edit Copy`;
+}
+
+describe('the count the neuron IDs field reads', () => {
+  test('matches its own count, singular or plural', () => {
+    expect(neuronIdCount(1).test(idsField('1 ID'))).toBe(true);
+    expect(neuronIdCount(2).test(idsField('2 IDs'))).toBe(true);
+  });
+
+  test('does not match a count it is part of', () => {
+    expect(neuronIdCount(2).test(idsField('12 IDs'))).toBe(false);
+    expect(neuronIdCount(1).test(idsField('1 IDs'))).toBe(false);
+    expect(neuronIdCount(1).test(idsField('11 ID'))).toBe(false);
   });
 });

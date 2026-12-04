@@ -1,0 +1,59 @@
+{
+  "name": "Circuit extraction from nbS1-HEX0",
+  "activity": "extract",
+  "env": ["staging", "production"],
+  "workflow": {
+    "label": "Circuit",
+    "type": "circuit-extraction-campaign"
+  },
+  "schemaName": "CircuitExtractionScanConfig",
+  "selection": {
+    "mode": "single",
+    "scope": "public",
+    "entities": ["nbS1-HEX0"]
+  },
+  "cases": [
+    {
+      "name": "a 1% sample of the biophysical neurons",
+      "config": {
+        "info": {
+          "type": "Info",
+          "campaign_name": "E2E sampled extraction",
+          "campaign_description": "Extracts a 1% sample of the biophysical neurons of nbS1-HEX0."
+        },
+        "neuron_sets": {
+          "target": {
+            "type": "BiophysicalPopulationNeuronSet",
+            "$variant": "Single population (biophysical)",
+            "sample_percentage": 1
+          }
+        },
+        "initialize": {
+          "type": "CircuitExtractionScanConfig.Initialize",
+          "neuron_set": {
+            "block_dict_name": "neuron_sets",
+            "block_name": "target"
+          }
+        }
+      },
+      "expect": {
+        "coordinateCount": 1,
+        "cost": 50,
+        "completed": {
+          "inputs": ["Circuit directory", "Launch Config", "OBI-ONE Config"],
+          "outputs": ["Task Log", "nbS1-HEX0__E2E-sampled-extraction"],
+          "views": {
+            "nbS1-HEX0__E2E-sampled-extraction": {
+              "Scale": "Microcircuit",
+              "Number of neurons": "302"
+            }
+          },
+          "provenance": {
+            "root": "nbS1",
+            "parent": "nbS1-HEX0"
+          }
+        }
+      }
+    }
+  ]
+}

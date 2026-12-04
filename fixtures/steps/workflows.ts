@@ -12,6 +12,12 @@ type Workspace = { labId: string; projectId: string };
 
 const APPEARS_TIMEOUT = 15_000;
 
+/** How long a search's results may take to load, under several runs at once. */
+const LISTING_LOADS_WITHIN = 90_000;
+
+/** How long the row named exactly as searched for may take to come after a partial match. */
+const EXACT_ROW_WITHIN = 5_000;
+
 async function appears(locator: Locator): Promise<boolean> {
   return locator
     .waitFor({ state: 'visible', timeout: APPEARS_TIMEOUT })
@@ -170,6 +176,12 @@ export async function searchEntity(
 
   await listing.search.fill(name);
   await expect(listing.resultCount).toBeVisible();
+  // The search refetches, and a row the old results still show sits under the
+  // loading overlay until the new ones arrive: picked then, the click never
+  // lands. Under load that took longer than a click's thirty seconds.
+  await expect(listing.loading, `The listing never finished loading "${name}".`).toBeHidden({
+    timeout: LISTING_LOADS_WITHIN,
+  });
 
   // The name's first row, unless one id was asked for: the search matches by
   // substring, and the id alone names the row then. What the search box finds
@@ -180,7 +192,20 @@ export async function searchEntity(
       ? listing.rows.and(page.locator(`[row-id="${rowId}"]`))
       : listing.rows.filter({ hasText: name })
   ).first();
-  return (await appears(row)) ? row : null;
+  if (!(await appears(row))) return null;
+  if (rowId) return row;
+
+  // A name can start others: "nbS1" finds "nbS1-HEX0" and "nbS1-O1" too, in no
+  // set order. The row named exactly so wins when the listing holds one. It is
+  // given a moment, since a row matching the start can show while the listing
+  // is still narrowing; a name nothing matches exactly costs that moment.
+  // The first: every build of one circuit registers its copy under the same name.
+  const exact = listing.rows.and(page.getByTestId(`data-grid-row-${name}`)).first();
+  const named = await exact
+    .waitFor({ state: 'visible', timeout: EXACT_ROW_WITHIN })
+    .then(() => true)
+    .catch(() => false);
+  return named ? exact : row;
 }
 
 /** Picks the row `searchEntity` found for `name`. Returns a reason when it offers nothing to pick. */
