@@ -97,7 +97,7 @@ Expected:
 - The coordinate leaves "created"
 - The coordinate reaches "done"
 - Its inputs are exactly: "Launch Config" and "OBI-ONE Config"
-- Its outputs are exactly: "Task Log" and "Skeletonized morphology (…)", the morphology's own name in the brackets
+- Its outputs are exactly: "Task Log" and "Skeletonized morphology"
 
 Steps:
 

@@ -10,20 +10,6 @@ import { kebabCase } from 'es-toolkit';
 
 import { nodesTable } from './viewer';
 
-/**
- * A seed names a file exactly, or by its start with a trailing `*`: the
- * recording array obi-one registers is named after the circuit's id, and a
- * skeletonized morphology after its mesh's id, both different on every
- * deployment.
- */
-export const PREFIX = '*';
-
-export function fileSelector(name: string): string {
-  return name.endsWith(PREFIX)
-    ? `[data-file-name^="${name.slice(0, -PREFIX.length)}"]`
-    : `[data-file-name="${name}"]`;
-}
-
 /** Both attribute names: older deployments use the second, newer ones the first. */
 export const UI_ELEMENT_ATTRIBUTES = [
   'data-scan-config-block-element-container-of',
@@ -124,7 +110,7 @@ export function scanConfigResults(page: Page) {
     inputs: page.getByTestId('scan-config-inputs'),
     outputs: page.getByTestId('scan-config-outputs'),
 
-    file: (name: string): Locator => page.locator(fileSelector(name)),
+    file: (name: string): Locator => page.locator(`[data-file-name="${name}"]`),
 
     fileView: view,
 
