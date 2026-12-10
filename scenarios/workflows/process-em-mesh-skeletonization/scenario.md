@@ -3,17 +3,20 @@
 The EM mesh skeletonization workflow, under Process data on the Workflows page.
 obi-one describes the form, and the seed fills it in: the mesh is ticked in the
 browse table and arrives in the form already chosen, so the seed sets only the
-campaign details, the two voxel sizes and the spine option.
+campaign details, the voxel size and the spine option.
 
 The mesh is public rather than the project's own, so the browse step opens the
 "Public" tab and ticks the row there.
 
-Both voxel sizes are in micrometres, and the seed writes them in rather than
-leaving obi-one's own defaults. The raw spine meshes are turned off, so the run
-does not carry them as well.
+The voxel size is in micrometres, and the seed writes it in rather than
+leaving obi-one's own default. The spines are removed from the skeleton, so
+the morphology carries the neuron alone.
 
-One mesh at this resolution reconstructs in about five minutes, so the test
-follows the run to the end and reads the morphology it registered.
+One mesh at this resolution took 18 minutes on staging on 2026-12-10, since
+obi-one moved to Ultraliser 3.0.6 (it took about five before). The test follows
+the run to the end and reads the morphology it registered, and gives the run
+30 minutes. It stays in the regular job: obi-one prices it by the mesh's surface
+area, about 1,400 credits, which the slow job's shared budget cannot spare.
 
 The seed also says which deployments the workflow runs on, so no line here does.
 
