@@ -15,7 +15,7 @@ const fixture = loadSeed(import.meta.dir);
 const skeletonization = loadSeed(import.meta.dir, 'skeletonization.json');
 
 /** What the skeletonization lists its morphology as, once it has run. */
-const SKELETONIZED_MORPHOLOGY = 'Skeletonized morphology';
+const SKELETONIZED_MORPHOLOGY = 'Skeletonized morphology (*';
 
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 

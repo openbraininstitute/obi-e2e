@@ -1,6 +1,6 @@
 /** Checks the files a campaign shows, before and after it runs. */
 
-import { scanConfigResults } from '@locators/scan-config';
+import { fileSelector, PREFIX, scanConfigResults } from '@locators/scan-config';
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { NO_NAVIGATION } from '../interactions';
@@ -14,19 +14,6 @@ const LOG_FILE = 'Task Log';
  * visualization for twenty seconds.
  */
 const FILES_SETTLE_WITHIN = 60_000;
-
-/**
- * A seed names a file exactly, or by its start with a trailing `*`: the
- * recording array obi-one registers is named after the circuit's id, which
- * differs on every deployment.
- */
-const PREFIX = '*';
-
-function fileSelector(name: string): string {
-  return name.endsWith(PREFIX)
-    ? `[data-file-name^="${name.slice(0, -PREFIX.length)}"]`
-    : `[data-file-name="${name}"]`;
-}
 
 /**
  * Opens every shut group in a panel.
@@ -164,9 +151,9 @@ async function checkView(page: Page, shown: ScanConfigView): Promise<void> {
 
   const entity = results.preview.entity;
 
-  // The file is labelled by what it is — "Skeletonized morphology" — while the
-  // card heads itself with the entity's own name, so the two rarely match. The
-  // outputs list has already asserted the label; the properties are the rest.
+  // The file is labelled by what it is — "Skeletonized morphology (…)" — while
+  // the card heads itself with the entity's own name, so the two rarely match.
+  // The outputs list has already asserted the label; the properties are the rest.
   await expect(entity.card).toBeVisible();
   await expect(entity.viewDetails).toBeVisible();
   await expect(entity.download).toBeVisible();

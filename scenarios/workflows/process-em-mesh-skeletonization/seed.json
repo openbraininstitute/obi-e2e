@@ -35,10 +35,10 @@
         },
         "completed": {
           "inputs": ["Launch Config", "OBI-ONE Config"],
-          "outputs": ["Task Log", "Skeletonized morphology"],
+          "outputs": ["Task Log", "Skeletonized morphology (*"],
           "within": 30,
           "views": {
-            "Skeletonized morphology": {
+            "Skeletonized morphology (*": {
               "Brain Region": "Temporal lobe",
               "Species": "Homo sapiens",
               "Lifecycle status": "Active"
