@@ -25,6 +25,17 @@ import { type Browser, chromium, type Page } from '@playwright/test';
 import { ScanConfigDriver } from './driver';
 import type { ScanConfigCase } from './index';
 
+/**
+ * What `run` threw, or null when it did not. Caught rather than handed to
+ * `rejects`, which under Bun waits seconds past the throw.
+ */
+async function failureOf(run: Promise<unknown>): Promise<unknown> {
+  return run.then(
+    () => null,
+    (thrown: unknown) => thrown
+  );
+}
+
 let browser: Browser;
 let page: Page;
 
@@ -180,6 +191,7 @@ describe('the value a control is asked for', () => {
     expect(await held(markup, 'Neuron set 1')).toBe(0);
   });
 });
+
 /**
  * The neuron IDs field.
  *
@@ -219,6 +231,7 @@ function aNeuronIdsField(): string {
       })();
     </script>`;
 }
+
 function neuronIdsCase(ids: unknown): ScanConfigCase {
   return {
     name: 'neuron ids',
@@ -226,20 +239,24 @@ function neuronIdsCase(ids: unknown): ScanConfigCase {
     expect: { coordinateCount: 1 },
   };
 }
+
 function theNeuronIdsField() {
   return scanConfigField(scanConfigEditor(page).block(), 'neuron_ids');
 }
+
 describe('typing neuron IDs', () => {
   test('applies one ID and the field reads "1 ID"', async () => {
     await page.setContent(aNeuronIdsField());
     await new ScanConfigDriver(page).apply(neuronIdsCase([0]));
     expect(await theNeuronIdsField().innerText()).toContain('1 ID');
   });
+
   test('applies several IDs and the field reads how many', async () => {
     await page.setContent(aNeuronIdsField());
     await new ScanConfigDriver(page).apply(neuronIdsCase([0, 5, 12]));
     expect(await theNeuronIdsField().innerText()).toContain('3 IDs');
   });
+
   test('refuses IDs that are not whole, are negative, or repeat', async () => {
     for (const [ids, reason] of [
       [[0.5], 'needs a list of neuron IDs'],
@@ -247,22 +264,14 @@ describe('typing neuron IDs', () => {
       [[3, 3], 'names a neuron ID twice'],
     ] as const) {
       await page.setContent(aNeuronIdsField());
-      // Caught rather than handed to `rejects`, which under Bun waits seconds past the throw.
-      const error = await new ScanConfigDriver(page)
-        .apply(neuronIdsCase(ids))
-        .then(() => null)
-        .catch((thrown: unknown) => thrown);
+      const error = await failureOf(new ScanConfigDriver(page).apply(neuronIdsCase(ids)));
       expect(String(error)).toContain(`initialize.neuron_ids: ${reason}`);
     }
   });
 
   test('refuses a list that holds no IDs, naming the field', async () => {
     await page.setContent(aNeuronIdsField());
-    // Caught rather than handed to `rejects`, which under Bun waits seconds past the throw.
-    const error = await new ScanConfigDriver(page)
-      .apply(neuronIdsCase([]))
-      .then(() => null)
-      .catch((thrown: unknown) => thrown);
+    const error = await failureOf(new ScanConfigDriver(page).apply(neuronIdsCase([])));
     expect(String(error)).toContain('initialize.neuron_ids: needs a list of neuron IDs');
   });
 });
@@ -334,10 +343,9 @@ describe('combining neuron sets', () => {
 
   test('stops at an operator other than union, naming the entry', async () => {
     await page.setContent(aCombinationField());
-    const error = await new ScanConfigDriver(page)
-      .apply(combinationCase([['Neuron set 1', 'diff']]))
-      .then(() => null)
-      .catch((thrown: unknown) => thrown);
+    const error = await failureOf(
+      new ScanConfigDriver(page).apply(combinationCase([['Neuron set 1', 'diff']]))
+    );
     expect(String(error)).toContain('initialize.combined_with[0]: the driver sets "union" only');
   });
 });

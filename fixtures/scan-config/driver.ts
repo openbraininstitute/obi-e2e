@@ -4,6 +4,7 @@ import { entityName, type EntityTypeName } from '@api/entities';
 import { EntityTypeDict } from '@fixtures/entity-types';
 import {
   type MechanismModel,
+  neuronIdCount,
   scanConfigAmplitudes,
   scanConfigCombination,
   scanConfigControl,
@@ -12,7 +13,6 @@ import {
   scanConfigETypePicker,
   scanConfigField,
   scanConfigHeld,
-  neuronIdCount,
   scanConfigModelPicker,
   scanConfigNeuronIds,
   scanConfigOptionalNumber,
@@ -360,6 +360,7 @@ export class ScanConfigDriver {
       `${at}: the field does not hold the ${value.length} IDs typed`
     ).toContainText(neuronIdCount(value.length));
   }
+
   /**
    * Adds one "Combine with" row per entry, `[<neuron set>, "union"]`, and picks
    * its neuron set. The operator is left at "Union", its default, and checked:

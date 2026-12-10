@@ -1,19 +1,19 @@
 import { expectWillNotGenerate } from '@fixtures/checks/campaign-form';
-import { checkLineage } from '@fixtures/checks/lineage';
+import { checkCircuitDownloads } from '@fixtures/checks/circuit-downloads';
+import { checkProvenance } from '@fixtures/checks/provenance';
 import { entitySlug, ExtendedEntitiesTypeDict } from '@fixtures/entity-types';
-import { NO_NAVIGATION } from '@fixtures/interactions';
 import {
+  completedRun,
   loadSeed,
   notDeployedHere,
   runsOnThisDeployment,
-  completedRun,
 } from '@fixtures/scan-config';
 import { scanConfigWords } from '@fixtures/scan-config/activities';
 import { campaignTags, campaignTimeout, runCampaign } from '@fixtures/steps/campaign';
+import { openCircuitDetails } from '@fixtures/steps/circuit-details';
 import { chooseEntities, openWorkflowsHub, startWorkflow } from '@fixtures/steps/workflows';
 import { CREDITS } from '@fixtures/tags';
 import { expect, test } from '@fixtures/test';
-import { FILE_SIZE, circuitDownloads } from '@locators/circuit-downloads';
 import { scanConfigEditor, scanConfigResults } from '@locators/scan-config';
 import type { Page } from '@playwright/test';
 
@@ -59,18 +59,11 @@ test.describe('Circuit extraction from rCA1-CYLINDER-REF', () => {
         const card = scanConfigResults(page).preview.entity;
         await expect(card.viewDetails).toHaveAttribute('href', SYNAPTOME_PAGE);
 
-        await card.download.click(NO_NAVIGATION);
-        const downloads = circuitDownloads(page);
-        await expect(downloads.panel).toBeVisible();
-        await expect(downloads.fullCircuit).toContainText('Download full circuit');
-        await expect(downloads.fullCircuit).toContainText(FILE_SIZE);
+        await checkCircuitDownloads(page, { connectivityMatrix: false });
 
         // Last, because the details open in this tab and the campaign is left behind.
-        await downloads.close.click(NO_NAVIGATION);
-        await expect(downloads.panel).toBeHidden();
-        await card.viewDetails.click(NO_NAVIGATION);
-        await page.waitForURL(/\/data\/view\//);
-        await checkLineage(page, completedRun(configuration));
+        await openCircuitDetails(page);
+        await checkProvenance(page, completedRun(configuration));
       }
     );
   }

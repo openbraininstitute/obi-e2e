@@ -498,6 +498,7 @@ export function scanConfigNeuronIds(field: Locator) {
 export function neuronIdCount(count: number): RegExp {
   return new RegExp(`(?<!\\d)${count} ${count === 1 ? 'ID' : 'IDs'}(?!s)`);
 }
+
 /**
  * The "Combine with" field of a combined neuron set: rows added one by one,
  * each an operator and the neuron set it applies.

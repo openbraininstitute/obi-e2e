@@ -6,7 +6,8 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { NO_NAVIGATION } from '../interactions';
 import type { ScanConfigCase, ScanConfigCompleted, ScanConfigView } from '../scan-config';
 
-const LOG_FILE = 'Task Log';
+/** The file every run logs to. */
+export const LOG_FILE = 'Task Log';
 
 /**
  * How long a file list may take to settle once the run has finished. The

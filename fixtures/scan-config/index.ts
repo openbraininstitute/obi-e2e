@@ -86,7 +86,7 @@ export type ScanConfigCompleted = ScanConfigFiles & {
 };
 
 /**
- * A derived circuit's root, the circuit at the top of its lineage, and its
+ * A derived circuit's root, the circuit its ancestry starts from, and its
  * parent, the one it was derived from directly.
  */
 export type ScanConfigProvenance = { root: string; parent: string };
@@ -425,13 +425,13 @@ function parseCompleted(
   ) {
     fail(`${at}.populationNames must list every population the circuit holds, by name`);
   }
-  const lineage = provenance as Record<string, unknown> | undefined;
+  const given = provenance as Record<string, unknown> | undefined;
   if (
-    lineage !== undefined &&
-    (!lineage ||
-      typeof lineage !== 'object' ||
+    given !== undefined &&
+    (!given ||
+      typeof given !== 'object' ||
       !['root', 'parent'].every(
-        (key) => typeof lineage[key] === 'string' && (lineage[key] as string).trim() !== ''
+        (key) => typeof given[key] === 'string' && (given[key] as string).trim() !== ''
       ))
   ) {
     fail(`${at}.provenance must name the circuit's "root" and its "parent"`);
@@ -442,7 +442,7 @@ function parseCompleted(
     ...(within === undefined ? {} : { within: within as number }),
     ...(counts === undefined ? {} : { populations: counts as Record<string, number> }),
     ...(names === undefined ? {} : { populationNames: names as string[] }),
-    ...(lineage === undefined ? {} : { provenance: lineage as ScanConfigProvenance }),
+    ...(given === undefined ? {} : { provenance: given as ScanConfigProvenance }),
   };
 }
 
@@ -545,7 +545,7 @@ export function completedRun(configuration: ScanConfigCase, coordinate = 0): Sca
 export const CIRCUIT_EXPECTATION_READERS = {
   populations: 'expectedPopulations',
   populationNames: 'expectedPopulationNames',
-  provenance: 'checkLineage',
+  provenance: 'checkProvenance',
 } as const;
 
 type CircuitExpectation = keyof typeof CIRCUIT_EXPECTATION_READERS;

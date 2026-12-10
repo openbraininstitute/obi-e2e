@@ -7,7 +7,7 @@ import { lowCredits } from '@locators/workflows';
 import { expect, type Locator, type Page, type Request, type Response } from '@playwright/test';
 import { Result } from 'better-result';
 
-import { checkCompletedOutput, checkGeneratedFiles } from '../checks/campaign-output';
+import { checkCompletedOutput, checkGeneratedFiles, LOG_FILE } from '../checks/campaign-output';
 import { clickUntil, NO_NAVIGATION } from '../interactions';
 import { CAMPAIGN_REOPENED, notePageProblem, pageProblems } from '../run/page-problems';
 import type { ScanConfigCase, ScanConfigCompleted, ScanConfigFixture } from '../scan-config';
@@ -234,7 +234,7 @@ export async function showCoordinate(
 ): Promise<void> {
   const own =
     Object.keys(run.views ?? {})[0] ??
-    run.outputs.find((name) => name !== 'Task Log' && !name.endsWith('*'));
+    run.outputs.find((name) => name !== LOG_FILE && !name.endsWith('*'));
   if (!own) {
     throw new Error(
       `Coordinate ${index + 1} names no output of its own to tell it from the others by.`

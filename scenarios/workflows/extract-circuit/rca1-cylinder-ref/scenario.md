@@ -11,7 +11,7 @@ and what the finished extraction registers. A circuit of one neuron is a
 synaptome, a circuit of scale "single". It gets no connectivity matrix: obi-one
 makes one only for a circuit of more than one neuron.
 
-Each circuit an extraction registers keeps its lineage: its parent is the
+Each circuit an extraction registers keeps its provenance: its parent is the
 circuit it was cut from, and its root is the parent's root, or the parent
 itself where that has none. The seed names both.
 

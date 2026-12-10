@@ -1,5 +1,5 @@
 /** Checks what a derived circuit's details page says it came from. */
-import { circuitLineage } from '@locators/data-view';
+import { circuitProvenance } from '@locators/data-view';
 import { escapeRegExp } from '@locators/helpers';
 import { expect, type Page } from '@playwright/test';
 
@@ -14,14 +14,14 @@ const NAVIGATES_WITHIN = 5_000;
  * "Related artifacts" tab, where each of "Root circuit" and "Parent circuit"
  * lists that one circuit and no other. Leaves the page on that tab.
  */
-export async function checkLineage(page: Page, run: ScanConfigCompleted): Promise<void> {
+export async function checkProvenance(page: Page, run: ScanConfigCompleted): Promise<void> {
   const provenance = run.provenance;
   if (!provenance) throw new Error('The seed names no provenance for this circuit to check.');
-  const lineage = circuitLineage(page);
+  const details = circuitProvenance(page);
 
   // The label and the value run together in the text: "Root circuitnbS1",
   // never "…nbS1-O1". CSS writes the label in capitals, the text does not.
-  await expect(lineage.root).toHaveText(
+  await expect(details.root).toHaveText(
     new RegExp(`^Root circuit\\s*${escapeRegExp(provenance.root)}$`)
   );
 
@@ -30,7 +30,7 @@ export async function checkLineage(page: Page, run: ScanConfigCompleted): Promis
   // already followed would start the navigation over.
   await expect(async () => {
     if (!page.url().includes('/related-artifacts')) {
-      await lineage.tab('Related artifacts').click({ ...NO_NAVIGATION, timeout: NAVIGATES_WITHIN });
+      await details.tab('Related artifacts').click({ ...NO_NAVIGATION, timeout: NAVIGATES_WITHIN });
     }
     await expect(page).toHaveURL(/\/related-artifacts/, { timeout: NAVIGATES_WITHIN });
   }, 'The "Related artifacts" tab never opened.').toPass({ timeout: 45_000 });
@@ -40,17 +40,17 @@ export async function checkLineage(page: Page, run: ScanConfigCompleted): Promis
   // deployment with the test ids marks the tab shown with `aria-current`: the
   // one proof a click took where the root and the parent are one circuit, as
   // for a circuit with no root of its own, and the list reads the same either way.
-  await expect(lineage.relatedNamed(provenance.root)).toBeVisible();
-  const marks = (await lineage.marksChoice.count()) > 0;
+  await expect(details.relatedNamed(provenance.root)).toBeVisible();
+  const marks = (await details.marksChoice.count()) > 0;
   for (const [choice, name] of [
     ['Parent circuit', provenance.parent],
     ['Root circuit', provenance.root],
   ] as const) {
-    await lineage.choice(choice).click(NO_NAVIGATION);
+    await details.choice(choice).click(NO_NAVIGATION);
     if (marks) {
-      await expect(lineage.chosen(choice), `"${choice}" never became the tab shown.`).toBeVisible();
+      await expect(details.chosen(choice), `"${choice}" never became the tab shown.`).toBeVisible();
     }
-    await expect(lineage.relatedNamed(name), `"${choice}" does not list "${name}".`).toBeVisible();
-    await expect(lineage.related, `"${choice}" lists more than "${name}".`).toHaveCount(1);
+    await expect(details.relatedNamed(name), `"${choice}" does not list "${name}".`).toBeVisible();
+    await expect(details.related, `"${choice}" lists more than "${name}".`).toHaveCount(1);
   }
 }

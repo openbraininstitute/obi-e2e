@@ -12,7 +12,7 @@ biophysical population is 302 neurons: a circuit of scale "microcircuit", which
 the app reads as "Microcircuit". obi-one makes a connectivity matrix for every
 circuit of more than one neuron.
 
-Each circuit an extraction registers keeps its lineage: its parent is the
+Each circuit an extraction registers keeps its provenance: its parent is the
 circuit it was cut from, and its root is the parent's root, or the parent
 itself where that has none. The seed names both.
 

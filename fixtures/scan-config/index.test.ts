@@ -476,7 +476,7 @@ test('a circuit expectation no spec reads is reported, case by case', () => {
   expect(
     unreadCircuitExpectations(fixture, [
       'expectedPopulationNames(configuration);',
-      'await checkLineage(page, run);',
+      'await checkProvenance(page, run);',
     ])
   ).toEqual([]);
 });

@@ -16,7 +16,7 @@ The extraction takes about two hours, so the seed marks the case slow: it runs
 in the slow job, not the nightly one, and is given four hours, as its length
 may vary.
 
-Each circuit an extraction registers keeps its lineage: its parent is the
+Each circuit an extraction registers keeps its provenance: its parent is the
 circuit it was cut from, and its root is the parent's root, or the parent
 itself where that has none. The seed names both.
 

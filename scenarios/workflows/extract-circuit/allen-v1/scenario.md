@@ -20,7 +20,7 @@ point neurons, but only the 520 biophysical neurons of the combined circuit.
 The nodes table counts each population. obi-one makes a connectivity matrix
 only for a circuit whose neurons connect, which both do.
 
-Each circuit an extraction registers keeps its lineage: its parent is the
+Each circuit an extraction registers keeps its provenance: its parent is the
 circuit it was cut from, and its root is the parent's root, or the parent
 itself where that has none. The seed names both.
 

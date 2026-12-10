@@ -1,21 +1,22 @@
 import { expectWillNotGenerate } from '@fixtures/checks/campaign-form';
-import { checkLineage } from '@fixtures/checks/lineage';
+import { checkCircuitDownloads } from '@fixtures/checks/circuit-downloads';
+import { checkProvenance } from '@fixtures/checks/provenance';
 import { clickUntil, NO_NAVIGATION } from '@fixtures/interactions';
 import {
+  completedRun,
+  expectedPopulations,
   loadSeed,
   notDeployedHere,
   runsOnThisDeployment,
-  completedRun,
-  expectedPopulations,
 } from '@fixtures/scan-config';
 import { scanConfigWords } from '@fixtures/scan-config/activities';
 import { campaignTags, campaignTimeout, runCampaign } from '@fixtures/steps/campaign';
+import { openCircuitDetails } from '@fixtures/steps/circuit-details';
 import { chooseEntities, openWorkflowsHub, startWorkflow } from '@fixtures/steps/workflows';
 import { CREDITS } from '@fixtures/tags';
 import { expect, test } from '@fixtures/test';
-import { CONNECTIVITY_MATRIX, FILE_SIZE, circuitDownloads } from '@locators/circuit-downloads';
 import { detailsNodesTable } from '@locators/details-nodes-table';
-import { scanConfigEditor, scanConfigResults } from '@locators/scan-config';
+import { scanConfigEditor } from '@locators/scan-config';
 import type { Page } from '@playwright/test';
 
 const fixture = loadSeed(import.meta.dir);
@@ -55,22 +56,13 @@ test.describe('Circuit extraction from Allen-V1', () => {
         await runCampaign(page, fixture, configuration);
 
         // runCampaign leaves the card of the circuit the seed names open.
-        const card = scanConfigResults(page).preview.entity;
-        await card.download.click(NO_NAVIGATION);
-        const downloads = circuitDownloads(page);
-        await expect(downloads.panel).toBeVisible();
-        await expect(downloads.fullCircuit).toContainText('Download full circuit');
-        await expect(downloads.fullCircuit).toContainText(FILE_SIZE);
-        await expect(downloads.file(CONNECTIVITY_MATRIX)).toBeVisible();
-        await downloads.close.click(NO_NAVIGATION);
-        await expect(downloads.panel).toBeHidden();
+        await checkCircuitDownloads(page, { connectivityMatrix: true });
 
         // Last, because the details open in this tab and the campaign is left behind.
-        await card.viewDetails.click(NO_NAVIGATION);
-        await page.waitForURL(/\/data\/view\//);
+        await openCircuitDetails(page);
         const nodes = detailsNodesTable(page);
         await clickUntil(nodes.show, nodes.grid);
-        await clickUntil(nodes.populations, nodes.menu);
+        await clickUntil(nodes.menuTrigger, nodes.menu);
         // Each type the seed names is there once, holding as many nodes as it
         // says; a non-virtual type it does not name is not there at all.
         const populations = expectedPopulations(configuration);
@@ -82,7 +74,7 @@ test.describe('Circuit extraction from Allen-V1', () => {
         for (const absent of NON_VIRTUAL_TYPES.filter((type) => !(type in populations))) {
           await expect(nodes.ofType(absent)).toHaveCount(0);
         }
-        await checkLineage(page, completedRun(configuration));
+        await checkProvenance(page, completedRun(configuration));
       }
     );
   }

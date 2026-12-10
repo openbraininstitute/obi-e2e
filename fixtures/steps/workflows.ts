@@ -18,9 +18,9 @@ const LISTING_LOADS_WITHIN = 90_000;
 /** How long the row named exactly as searched for may take to come after a partial match. */
 const EXACT_ROW_WITHIN = 5_000;
 
-async function appears(locator: Locator): Promise<boolean> {
+async function appears(locator: Locator, timeout = APPEARS_TIMEOUT): Promise<boolean> {
   return locator
-    .waitFor({ state: 'visible', timeout: APPEARS_TIMEOUT })
+    .waitFor({ state: 'visible', timeout })
     .then(() => true)
     .catch(() => false);
 }
@@ -201,11 +201,7 @@ export async function searchEntity(
   // is still narrowing; a name nothing matches exactly costs that moment.
   // The first: every build of one circuit registers its copy under the same name.
   const exact = listing.rows.and(page.getByTestId(`data-grid-row-${name}`)).first();
-  const named = await exact
-    .waitFor({ state: 'visible', timeout: EXACT_ROW_WITHIN })
-    .then(() => true)
-    .catch(() => false);
-  return named ? exact : row;
+  return (await appears(exact, EXACT_ROW_WITHIN)) ? exact : row;
 }
 
 /** Picks the row `searchEntity` found for `name`. Returns a reason when it offers nothing to pick. */

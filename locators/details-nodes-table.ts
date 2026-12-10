@@ -36,12 +36,11 @@ export function detailsNodesTable(page: Page) {
    * with no positions replaces with "no positions".
    */
   const ofType = (type: string): Locator =>
-    menu
-      .getByTestId(/^populations-menu-row-/)
+    rows
       .and(menu.locator(`[data-population-type="${cssEscape(type)}"]`))
       .or(
         untilTestId(
-          menu.getByRole('listitem').filter({ has: page.getByText(type, { exact: true }) }),
+          rows.filter({ has: page.getByText(type, { exact: true }) }),
           'populations-menu-row-*'
         )
       );
@@ -56,12 +55,14 @@ export function detailsNodesTable(page: Page) {
         )
       ),
     grid,
-    column: (property: string): Locator => grid.locator(`[role="gridcell"][col-id="${property}"]`),
+    column: (property: string): Locator =>
+      grid.locator(`[role="gridcell"][col-id="${cssEscape(property)}"]`),
     /** How many nodes the chosen population holds: "20 nodes". */
     count: page
       .getByTestId('circuit-nodes-count')
       .or(untilTestId(page.getByText(/^[\d,]+ nodes$/), 'circuit-nodes-count')),
-    populations: page.getByTestId('populations-menu-trigger'),
+    /** The button that opens the populations menu. */
+    menuTrigger: page.getByTestId('populations-menu-trigger'),
     menu,
     ofType,
     rows,
@@ -70,16 +71,14 @@ export function detailsNodesTable(page: Page) {
      * labelled "Show <name>", also where the population has no positions to draw.
      */
     named: (name: string): Locator =>
-      menu
-        .getByTestId(`populations-menu-row-${name}`)
-        .or(
-          untilTestId(
-            menu
-              .getByRole('listitem')
-              .filter({ has: page.getByRole('checkbox', { name: `Show ${name}`, exact: true }) }),
-            'populations-menu-row-*'
-          )
-        ),
+      menu.getByTestId(`populations-menu-row-${name}`).or(
+        untilTestId(
+          rows.filter({
+            has: page.getByRole('checkbox', { name: `Show ${name}`, exact: true }),
+          }),
+          'populations-menu-row-*'
+        )
+      ),
     /**
      * The button that puts a population in the table. The fallback takes the
      * first of its row's buttons: the checkbox before it is an input, and

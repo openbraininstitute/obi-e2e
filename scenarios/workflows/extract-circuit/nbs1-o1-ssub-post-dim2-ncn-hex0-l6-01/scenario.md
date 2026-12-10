@@ -23,7 +23,7 @@ All three are of type virtual, so the seed names the populations each
 extraction keeps. With neither option, the pair keeps its own population
 alone, and the viewer draws no populations menu for a circuit of one.
 
-Each circuit an extraction registers keeps its lineage: its parent is the
+Each circuit an extraction registers keeps its provenance: its parent is the
 circuit it was cut from, and its root is the parent's root, or the parent
 itself where that has none. The seed names both.
 

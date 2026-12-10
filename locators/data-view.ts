@@ -59,7 +59,7 @@ export function dataView(page: Page) {
  * and its value in one box; the label's text is "Root circuit", and CSS writes
  * it in capitals.
  */
-export function circuitLineage(page: Page) {
+export function circuitProvenance(page: Page) {
   const grid = page
     .getByTestId('related-circuits-grid')
     .or(untilTestId(page.getByRole('grid'), 'related-circuits-grid'));
