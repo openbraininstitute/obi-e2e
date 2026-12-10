@@ -13,7 +13,7 @@ test.describe('Mission page', () => {
 
     await expect(mission.heading).toBeVisible();
     await expect(mission.headline).toBeVisible();
-    await expect(mission.heroImage).toBeVisible();
+    await expect(mission.discoverMission).toBeVisible();
   });
 
   test(
