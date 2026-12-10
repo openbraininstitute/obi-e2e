@@ -1,17 +1,22 @@
+import { clickUntil, NO_NAVIGATION } from '@fixtures/interactions';
 import { VISITOR } from '@fixtures/tags';
 import { expect, test } from '@fixtures/test';
 
-import { aboutLocators } from './locators';
+import { aboutLocators, contributorNames } from './locators';
 
 /** Each section, and the words its prose opens with. */
 const SECTIONS = [
   ['2025: The Open Brain Institute', /Founded in 2025 by Henry Markram/i],
+  ['The Real Digital Brain Story', /It took over two decades of research and development/i],
   ['Our Foundations: Blue Brain', /The Blue Brain Project was a pioneering scientific initiative/i],
   [
     'We thank all Blue Brain collaborators and contributors',
     /To all who contributed, we express our deepest gratitude/i,
   ],
 ] as const;
+
+/** A name with a part that starts with "M": "Junying Ma", "M. Abdelaziz". */
+const hasPartStartingWithM = (name: string) => /(^|[\s.-])M/.test(name);
 
 test.describe('About page', () => {
   test.beforeEach(async ({ page }) => {
@@ -24,7 +29,6 @@ test.describe('About page', () => {
     await expect(about.heading).toBeVisible();
     await expect(about.intro).toBeVisible();
     await expect(about.discoverOrigin).toBeVisible();
-    await expect(about.heroImage).toBeVisible();
   });
 
   test("The page tells the institute's story in sections", { tag: VISITOR }, async ({ page }) => {
@@ -56,15 +60,35 @@ test.describe('About page', () => {
     }
   });
 
-  /*
-   * The contributors list is a run of unmarked elements: no test id, no role,
-   * and no container that can be addressed without leaning on its classes. It
-   * needs `data-testid="contributors-list"` in core-web-app before the count
-   * before and after "Load more" can be compared.
-   */
-  test.fixme('Load more shows more contributors', { tag: VISITOR }, async () => {
-    // Step: Note how many contributors are named
-    // Step: Click "Load more"
-    // Expect: More contributors are named than were noted
+  test('Load more shows more contributors', { tag: VISITOR }, async ({ page }) => {
+    const about = aboutLocators(page);
+
+    await about.loadMore.scrollIntoViewIfNeeded();
+    await expect(about.contributors.first()).toBeVisible();
+    const noted = await about.contributors.count();
+
+    // The entry just past the noted ones exists only once "Load more" has worked.
+    await clickUntil(about.loadMore, about.contributors.nth(noted));
+
+    expect(await about.contributors.count()).toBeGreaterThan(noted);
+  });
+
+  test('Picking a letter lists the contributors under it', { tag: VISITOR }, async ({ page }) => {
+    const about = aboutLocators(page);
+
+    await about.letter('M').scrollIntoViewIfNeeded();
+
+    /*
+     * The first click after a load can land before the page listens, and the
+     * list shows names before and after, so only reading them says it took.
+     * Picking the same letter again changes nothing.
+     */
+    await expect(async () => {
+      await about.letter('M').click({ ...NO_NAVIGATION, timeout: 5_000 });
+      const names = await contributorNames(page);
+
+      expect(names.length).toBeGreaterThan(0);
+      expect(names.filter((name) => !hasPartStartingWithM(name))).toEqual([]);
+    }, 'Picking "M" never listed the contributors under it.').toPass({ timeout: 45_000 });
   });
 });

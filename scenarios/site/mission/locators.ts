@@ -10,7 +10,7 @@ export function missionLocators(page: Page) {
       name: /Our mission is to empower researchers and organizations/i,
       level: 1,
     }),
-    heroImage: page.getByTestId('landing-mission-hero-image'),
+    discoverMission: page.getByTestId('landing-mission-hero-next'),
     purpose: (name: string) =>
       page.getByTestId(`mission-purpose-${PURPOSES.indexOf(name as (typeof PURPOSES)[number])}`),
     statement: page.getByTestId('mission-statement-download'),

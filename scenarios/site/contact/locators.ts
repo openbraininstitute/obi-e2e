@@ -1,15 +1,20 @@
 import type { Page } from '@playwright/test';
 
-export const SUPPORT_ADDRESS = 'mailto:support@openbraininstitute.org';
-export const GENERAL_ADDRESS = 'mailto:info@openbraininstitute.org';
+/** Each way to get in touch: what it asks, and the address it writes to. */
+export const ADDRESSES = {
+  support: { prompt: 'Need some support?', address: 'support@openbraininstitute.org' },
+  general: { prompt: 'You have a general inquiry?', address: 'info@openbraininstitute.org' },
+} as const;
 
 export function contactLocators(page: Page) {
   return {
     heading: page.getByTestId('landing-contact-hero-heading'),
-    getInTouch: page.getByTestId('landing-contact-hero-next'),
+    intro: page.getByText(
+      "We're here to support your journey in neuroscience. Reach out for assistance, inquiries, or collaboration opportunities.",
+      { exact: true }
+    ),
 
-    mailLinks: page.getByTestId(/contact-email-(support|general)/),
-    support: page.getByTestId('contact-email-support'),
-    general: page.getByTestId('contact-email-general'),
+    mailLinks: page.getByTestId(/^contact-email-/),
+    mailLink: (kind: keyof typeof ADDRESSES) => page.getByTestId(`contact-email-${kind}`),
   };
 }

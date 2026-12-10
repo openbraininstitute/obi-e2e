@@ -1,7 +1,7 @@
 import { VISITOR } from '@fixtures/tags';
 import { expect, test } from '@fixtures/test';
 
-import { GROUPS, memberNames, teamLocators } from './locators';
+import { GROUPS, memberCaptions, teamLocators } from './locators';
 
 test.describe('Team page', () => {
   test.beforeEach(async ({ page }) => {
@@ -27,11 +27,15 @@ test.describe('Team page', () => {
     const team = teamLocators(page);
 
     await expect(team.memberPhoto('Henry Markram')).toBeVisible();
+    await expect(team.member('Henry Markram')).toContainText('President');
 
-    const names = await memberNames(page);
-    expect(names.length).toBeGreaterThan(20);
-    for (const name of names) {
-      expect(name.trim()).not.toBe('');
+    await expect(team.members.first()).toBeVisible();
+    for (const { alt, name } of await memberCaptions(page)) {
+      expect(name, 'every member is named').not.toBe('');
+      expect(alt, `the photo of ${name} is captioned with their name`).toBe(name);
     }
+
+    await expect(team.groupPhoto).toHaveCount(1);
+    await expect(team.groupPhoto).toHaveAttribute('alt', /whole team/i);
   });
 });

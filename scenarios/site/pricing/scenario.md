@@ -51,6 +51,39 @@ Expected:
 - Its price is given in "CHF"
 - It offers a "Monthly" and a "Yearly" price
 
+## The Pro plan can be paid by the year
+
+Precondition:
+
+1. On the Pricing page, at the "Pro" plan
+
+Steps:
+
+1. Note its price
+2. Click "Switch to year subscription"
+
+Expected:
+
+- The price was "/ Monthly", with free credits "/ month"
+- The price is now "/ Yearly", with free credits "/ year"
+- The price differs from the one noted
+- The switch now offers "Switch to month subscription"
+
+## The Free plan starts with 100 free credits
+
+Precondition:
+
+1. On the Pricing page, at the "Free" plan
+
+Steps:
+
+1. Look at the "Free" plan
+
+Expected:
+
+- It reads "100 free initial credits"
+- It offers a "Start free" link into the platform
+
 ## Enterprise and Education are quoted on request
 
 Precondition:
