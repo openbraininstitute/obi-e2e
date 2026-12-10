@@ -125,8 +125,8 @@ These are optional, and a seed that leaves them out is checked as before.
   object is the first coordinate only, which is how the older scan seeds still
   read.
 - **`completed.populations`** maps a population type to the nodes the
-  circuit's nodes table counts for it: `{ "biophysical": 520,
-"point_process": 1789 }`.
+  circuit's nodes table counts for it, for example
+  `{ "biophysical": 520, "point_process": 1789 }`.
 - **`completed.populationNames`** lists every node population the circuit
   holds, by name. Virtual populations all share one type, so their names are
   what tell them apart.

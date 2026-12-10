@@ -1,36 +1,36 @@
 # Circuit extraction from Allen-V1
 
 The "Circuit" workflow, under "Extract" on the Workflows page. It cuts a
-sub-circuit out of the public circuit "Allen-V1". obi-one describes the form, and the
-seed fills it in: one configuration per extraction target, each a neuron set
-that the extraction then targets. The target has to be chosen: left
-alone, the form extracts all biophysical neurons.
+sub-circuit out of the public circuit "Allen-V1". obi-one describes the form,
+and the seed fills it in: one configuration per extraction target, each a neuron
+set that the extraction then targets. The target has to be chosen: left alone,
+the form extracts all biophysical neurons.
 
-The seed names the circuit, the target, the cost the launch is estimated at,
-and what the finished extraction registers. "Allen-V1" is a hybrid circuit:
+The seed names the circuit, the target, the cost the launch is estimated at, and
+what the finished extraction registers. "Allen-V1" is a hybrid circuit:
 biophysical neurons, point neurons, and virtual populations feeding them. One
 configuration picks twenty point neurons, with 10 connections of one synapse
 each between them: a circuit of scale "small", which the app reads as "Small
 Microcircuit". The other combines a 1% sample of the biophysical neurons with a
 1% sample of the point neurons, 520 and 1,789 of them: a "Microcircuit".
 
-The card counts the neurons of the circuit's default population: the
-biophysical one, or the point one where there is none. So it counts the twenty
-point neurons, but only the 520 biophysical neurons of the combined circuit.
-The nodes table counts each population. obi-one makes a connectivity matrix
-only for a circuit whose neurons connect, which both do.
+The card counts the neurons of the circuit's default population: the biophysical
+one, or the point one where there is none. So it counts the twenty point
+neurons, but only the 520 biophysical neurons of the combined circuit. The nodes
+table counts each population. obi-one makes a connectivity matrix only for a
+circuit whose neurons connect, which both do.
 
 Each circuit an extraction registers keeps its provenance: its parent is the
-circuit it was cut from, and its root is the parent's root, or the parent
-itself where that has none. The seed names both.
+circuit it was cut from, and its root is the parent's root, or the parent itself
+where that has none. The seed names both.
 
 User: credits
 Seed: seed.json
 
 ## The form will not launch until it is complete
 
-The campaign name and description are what it waits for: once both are
-filled in, it generates whichever neuron set is targeted, the default too.
+The campaign name and description are what it waits for: once both are filled
+in, it generates whichever neuron set is targeted, the default too.
 
 Precondition:
 
@@ -54,7 +54,10 @@ Precondition:
 
 Steps:
 
-1. Start the "Extract" workflow for "Circuit", from the public circuit the seed names, then add the neuron sets the seed names, choose the one it targets as the "Neuron set" to extract, and fill in the campaign name and description from the seed
+1. Start the "Extract" workflow for "Circuit", from the public circuit the seed names
+2. Add the neuron sets the seed names
+3. Choose the one it targets as the "Neuron set" to extract
+4. Fill in the campaign name and description from the seed
 
 Expected:
 
@@ -118,7 +121,10 @@ Expected:
 
 Steps:
 
-1. Close the download panel, press "View details" on the circuit's card, then "Show nodes table", and open the populations menu
+1. Close the download panel
+2. Press "View details" on the circuit's card
+3. Press "Show nodes table"
+4. Open the populations menu
 
 Expected:
 
@@ -136,7 +142,9 @@ Expected:
 
 Steps:
 
-1. Open "Related artifacts", and choose "Parent circuit", then "Root circuit"
+1. Open "Related artifacts"
+2. Choose "Parent circuit"
+3. Choose "Root circuit"
 
 Expected:
 

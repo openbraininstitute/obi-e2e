@@ -1,28 +1,28 @@
 # Circuit extraction from nbS1-HEX0
 
 The "Circuit" workflow, under "Extract" on the Workflows page. It cuts a
-sub-circuit out of the public circuit "nbS1-HEX0". obi-one describes the form, and the
-seed fills it in: one configuration per extraction target, each a neuron set
-that the extraction then targets. The target has to be chosen: left
-alone, the form extracts all biophysical neurons.
+sub-circuit out of the public circuit "nbS1-HEX0". obi-one describes the form,
+and the seed fills it in: one configuration per extraction target, each a neuron
+set that the extraction then targets. The target has to be chosen: left alone,
+the form extracts all biophysical neurons.
 
-The seed names the circuit, the target, the cost the launch is estimated at,
-and what the finished extraction registers. A 1% sample of the circuit's
-biophysical population is 302 neurons: a circuit of scale "microcircuit", which
-the app reads as "Microcircuit". obi-one makes a connectivity matrix for every
-circuit of more than one neuron.
+The seed names the circuit, the target, the cost the launch is estimated at, and
+what the finished extraction registers. A 1% sample of the circuit's biophysical
+population is 302 neurons: a circuit of scale "microcircuit", which the app
+reads as "Microcircuit". obi-one makes a connectivity matrix for every circuit
+of more than one neuron.
 
 Each circuit an extraction registers keeps its provenance: its parent is the
-circuit it was cut from, and its root is the parent's root, or the parent
-itself where that has none. The seed names both.
+circuit it was cut from, and its root is the parent's root, or the parent itself
+where that has none. The seed names both.
 
 User: credits
 Seed: seed.json
 
 ## The form will not launch until it is complete
 
-The campaign name and description are what it waits for: once both are
-filled in, it generates whichever neuron set is targeted, the default too.
+The campaign name and description are what it waits for: once both are filled
+in, it generates whichever neuron set is targeted, the default too.
 
 Precondition:
 
@@ -47,7 +47,9 @@ Precondition:
 Steps:
 
 1. Start the "Extract" workflow for "Circuit", from the public circuit the seed names
-2. Add a "Single population (biophysical)" neuron set sampling the percentage the seed names, choose it as the "Neuron set" to extract, and fill in the campaign name and description from the seed
+2. Add a "Single population (biophysical)" neuron set sampling the percentage the seed names
+3. Choose it as the "Neuron set" to extract
+4. Fill in the campaign name and description from the seed
 
 Expected:
 
@@ -111,7 +113,8 @@ Expected:
 
 Steps:
 
-1. Close the download panel, and press "View details" on the circuit's card
+1. Close the download panel
+2. Press "View details" on the circuit's card
 
 Expected:
 
@@ -119,7 +122,9 @@ Expected:
 
 Steps:
 
-1. Open "Related artifacts", and choose "Parent circuit", then "Root circuit"
+1. Open "Related artifacts"
+2. Choose "Parent circuit"
+3. Choose "Root circuit"
 
 Expected:
 
