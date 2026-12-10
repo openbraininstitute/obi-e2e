@@ -31,10 +31,12 @@ export async function checkService(service: Service): Promise<ServiceStatus> {
     return { service, healthy: false, problem: describe(health.error as RequestError) };
   }
 
+  // Logbook also sends its version on every reply; it fills in until /version ships.
+  const fromBody = service.versionUrl ? await readVersion(service.versionUrl) : undefined;
   return {
     service,
     healthy: true,
-    version: service.versionUrl ? await readVersion(service.versionUrl) : undefined,
+    version: fromBody ?? health.value.headers.get('x-server-version') ?? undefined,
   };
 }
 
