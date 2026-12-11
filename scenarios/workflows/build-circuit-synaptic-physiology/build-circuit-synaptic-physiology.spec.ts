@@ -25,10 +25,10 @@ test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 test.describe.configure({ timeout: campaignTimeout(fixture) });
 
 /** Starts the workflow and picks the circuit, leaving the form open. */
-async function openEditor(page: Page): Promise<void> {
+async function openEditor(page: Page, selection = fixture.selection): Promise<void> {
   await startWorkflow(page, fixture.activity, fixture.workflow);
 
-  const missing = await chooseEntities(page, fixture.selection);
+  const missing = await chooseEntities(page, selection);
   test.skip(missing !== null, missing ?? '');
 
   await expect(page).toHaveURL(new RegExp(`/configure/${fixture.workflow.type}/`));
@@ -51,7 +51,7 @@ test.describe('Circuit synaptic physiology build', () => {
       `Generate a build campaign and launch it: ${configuration.name}`,
       { tag: campaignTags(configuration) },
       async ({ page }) => {
-        await openEditor(page);
+        await openEditor(page, configuration.selection);
         await runCampaign(page, fixture, configuration);
       }
     );
@@ -63,7 +63,7 @@ test.describe('Circuit synaptic physiology build', () => {
     async ({ page, workspace }) => {
       const [build] = fixture.cases;
       const [run] = simulation.cases;
-      const [circuit] = simulation.selection.mode === 'single' ? simulation.selection.entities : [];
+      const [circuit] = run?.selection.mode === 'single' ? run.selection.entities : [];
       if (!build || !run || !circuit) {
         throw new Error('The seed and simulation.json each need a configuration, and a circuit.');
       }
@@ -71,14 +71,14 @@ test.describe('Circuit synaptic physiology build', () => {
       // The build comes first, so the clock covers both runs.
       test.setTimeout(campaignTimeout(fixture) + campaignTimeout(simulation));
 
-      await openEditor(page);
+      await openEditor(page, build.selection);
       await runForItsOutput(page, fixture, build);
       const circuitId = await registeredId(page, circuit);
 
       await openWorkflowsHub(page, workspace);
       await startWorkflow(page, simulation.activity, simulation.workflow);
 
-      const missing = await chooseEntities(page, simulation.selection, circuitId);
+      const missing = await chooseEntities(page, run.selection, circuitId);
       expect(
         missing,
         'The build registered the circuit, but Simulate does not offer it.'

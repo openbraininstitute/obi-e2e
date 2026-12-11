@@ -6,6 +6,7 @@ import { campaignTags, campaignTimeout, replayHeaders } from './campaign';
 function caseWith(options: { followed?: boolean; slow?: boolean } = {}): ScanConfigCase {
   return {
     name: 'one',
+    selection: { mode: 'none' },
     ...(options.slow ? { slow: true } : {}),
     config: { info: {} },
     expect: {

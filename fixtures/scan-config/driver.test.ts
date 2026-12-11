@@ -50,6 +50,7 @@ afterAll(async () => {
 
 const pickLineSource: ScanConfigCase = {
   name: 'one enum field',
+  selection: { mode: 'none' },
   config: {
     initialize: {
       type: 'CreateExtracellularRecordingArrayScanConfig.Initialize',
@@ -235,6 +236,7 @@ function aNeuronIdsField(): string {
 function neuronIdsCase(ids: unknown): ScanConfigCase {
   return {
     name: 'neuron ids',
+    selection: { mode: 'none' },
     config: { initialize: { type: 'Initialize', neuron_ids: ids } },
     expect: { coordinateCount: 1 },
   };
@@ -328,6 +330,7 @@ function aCombinationField(): string {
 function combinationCase(value: unknown): ScanConfigCase {
   return {
     name: 'combined',
+    selection: { mode: 'none' },
     config: { initialize: { type: 'Initialize', combined_with: value } },
     expect: { coordinateCount: 1 },
   };
@@ -426,6 +429,7 @@ describe('picking from a list too long to render whole', () => {
     await page.setContent(aLongList());
     await new ScanConfigDriver(page).apply({
       name: 'one node set',
+      selection: { mode: 'none' },
       config: { initialize: { type: 'Initialize', node_set: 'hex0' } },
       expect: { coordinateCount: 1 },
     });

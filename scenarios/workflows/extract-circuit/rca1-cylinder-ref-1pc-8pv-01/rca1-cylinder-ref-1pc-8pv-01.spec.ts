@@ -54,9 +54,9 @@ test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 test.describe.configure({ timeout: campaignTimeout(fixture) });
 
 /** Starts the workflow and picks the parent circuit, leaving the form open. */
-async function openEditor(page: Page): Promise<void> {
+async function openEditor(page: Page, selection = fixture.selection): Promise<void> {
   await startWorkflow(page, fixture.activity, fixture.workflow);
-  const missing = await chooseEntities(page, fixture.selection);
+  const missing = await chooseEntities(page, selection);
   test.skip(missing !== null, missing ?? '');
   await expect(page).toHaveURL(new RegExp(`/configure/${fixture.workflow.type}/`));
 }
@@ -77,7 +77,7 @@ test.describe('Circuit extraction from rCA1-CYLINDER-REF-1PC-8PV-01', () => {
       `Generate an extraction campaign and launch it: ${configuration.name}`,
       { tag: campaignTags(configuration) },
       async ({ page }) => {
-        await openEditor(page);
+        await openEditor(page, configuration.selection);
         await runCampaign(page, fixture, configuration);
 
         // Each coordinate in turn: its card, its downloads, then its nodes table.
