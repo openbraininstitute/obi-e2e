@@ -28,7 +28,7 @@ import {
 import { morphologyLocations, morphologyViewer, sceneLoading } from '@locators/viewer';
 import { expect, type Locator, type Page } from '@playwright/test';
 
-import { clickUntil, NO_NAVIGATION } from '../interactions';
+import { clickUntil, NO_NAVIGATION, untilResponsive } from '../interactions';
 import type { ScanConfigCase } from './index';
 import { ScanConfigUiElement } from './ui-elements';
 
@@ -132,6 +132,13 @@ export class ScanConfigDriver {
       sceneLoading(this.page),
       'The scene never finished drawing, so the page never answered again.'
     ).toBeHidden({ timeout: SCENE_DRAWS_WITHIN });
+    /*
+     * The veil leaving means the data arrived, not that it is painted: the
+     * scene then paints on the main thread, and on CI that froze the page past
+     * the 60 s below with the button on screen (nbS1, 2026-12-11). Five quick
+     * frames say the thread is free; on an idle page they cost ~80 ms.
+     */
+    await untilResponsive(this.page, SCENE_DRAWS_WITHIN);
 
     await expect(async () => {
       await add.scrollIntoViewIfNeeded({ timeout: 5_000 });
