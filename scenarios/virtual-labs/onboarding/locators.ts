@@ -3,7 +3,6 @@ import type { Page } from '@playwright/test';
 
 export function onboardingLocators(page: Page) {
   return {
-    homeHeading: by.testId(page, 'home-hero-heading'),
     virtualLabsLink: by.testId(page, 'virtual-labs-link'),
     profileButton: by.testId(page, 'user-profile-button'),
     // The first-run wizard carries no test ids yet. Its country field is the

@@ -14,18 +14,17 @@
   },
   "cases": [
     {
-      "name": "one public mesh, without the raw spines",
+      "name": "one public mesh, its spines removed from the skeleton",
       "config": {
         "info": {
           "type": "Info",
           "campaign_name": "E2E EM mesh skeletonization",
-          "campaign_description": "One public EM cell mesh, reconstructed without the raw spine meshes."
+          "campaign_description": "One public EM cell mesh, its spines removed from the skeleton."
         },
         "initialize": {
           "type": "SkeletonizationScanConfig.Initialize",
           "neuron_voxel_size": 0.1,
-          "spines_voxel_size": 0.1,
-          "write_raw_spines": false
+          "remove_spines_from_skeleton": true
         }
       },
       "expect": {
@@ -37,6 +36,7 @@
         "completed": {
           "inputs": ["Launch Config", "OBI-ONE Config"],
           "outputs": ["Task Log", "Skeletonized morphology"],
+          "within": 30,
           "views": {
             "Skeletonized morphology": {
               "Brain Region": "Temporal lobe",

@@ -1,9 +1,8 @@
 import { VISITOR } from '@fixtures/tags';
 import { expect, test } from '@fixtures/test';
+import { homeLocators, SECTIONS } from '@locators/home';
 import { SIGN_IN_URL, signInPage } from '@locators/sign-in';
 import type { Page } from '@playwright/test';
-
-import { homeLocators, SECTIONS } from './locators';
 
 /** A screen shows when its headline is wholly inside the window. */
 const SHOWING = { ratio: 1 } as const;
