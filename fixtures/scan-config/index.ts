@@ -38,9 +38,25 @@ export type ScanConfigCase = {
   config: Record<string, unknown>;
   expect: {
     coordinateCount: number;
+    /**
+     * Credits the cost dialog totals before the launch is confirmed, as a
+     * whole number the dialog prints. Left out, the cost is confirmed unread.
+     */
+    cost?: number;
+    /**
+     * Words the notice must hold when the service refuses the launch, as it
+     * does for an extraction too large to run. The campaign then never starts,
+     * so a refused case names nothing it completed.
+     */
+    refused?: string;
     generated?: ScanConfigFiles;
-    /** Left out when the run is too long to sit through: it only has to start. */
-    completed?: ScanConfigCompleted;
+    /**
+     * What each coordinate holds once its run finished, in the order the
+     * results tab lists them, which is the order of the scanned values. A seed
+     * may give one object instead of a list: the first coordinate's. Left out
+     * when the run is too long to sit through: it only has to start.
+     */
+    completed?: ScanConfigCompleted[];
   };
 };
 
@@ -55,7 +71,25 @@ export type ScanConfigCompleted = ScanConfigFiles & {
    * legible. A case that has been timed says so here instead.
    */
   within?: number;
+  /**
+   * The nodes the registered circuit holds, by population type, as its nodes
+   * table counts them: `{ "biophysical": 520, "point_process": 1789 }`.
+   */
+  populations?: Record<string, number>;
+  /**
+   * Every node population the registered circuit holds, by name, whatever its
+   * type: the virtual ones carry the names that tell them apart.
+   */
+  populationNames?: string[];
+  /** What the registered circuit came from, as its details page names them. */
+  provenance?: ScanConfigProvenance;
 };
+
+/**
+ * A derived circuit's root, the circuit its ancestry starts from, and its
+ * parent, the one it was derived from directly.
+ */
+export type ScanConfigProvenance = { root: string; parent: string };
 
 export type ScanConfigScope = 'public' | 'project';
 
@@ -209,6 +243,15 @@ export function parseScanConfigFixture(value: unknown, source: string): ScanConf
     fail('config moved inside cases: give each configuration its own entry');
   }
 
+  const confirmsCost = workflow.confirmsCost !== false;
+  const parsedCases = (cases as unknown[]).map((entry, index) =>
+    parseCase(object(entry, `cases[${index}]`), `cases[${index}]`, fail, text, object)
+  );
+  const priced = parsedCases.findIndex((entry) => entry.expect.cost !== undefined);
+  if (!confirmsCost && priced >= 0) {
+    fail(`cases[${priced}].expect.cost names a cost, but this workflow shows no cost to confirm`);
+  }
+
   return {
     name: text(root.name, 'name'),
     activity: activity as ScanConfigActivity,
@@ -216,7 +259,7 @@ export function parseScanConfigFixture(value: unknown, source: string): ScanConf
     workflow: {
       label: text(workflow.label, 'workflow.label'),
       type: text(workflow.type, 'workflow.type'),
-      confirmsCost: workflow.confirmsCost !== false,
+      confirmsCost,
     },
     schemaName: text(root.schemaName, 'schemaName'),
     selection: {
@@ -230,9 +273,7 @@ export function parseScanConfigFixture(value: unknown, source: string): ScanConf
     ...(root.requires === undefined
       ? {}
       : { requires: parseRequires(object(root.requires, 'requires'), fail) }),
-    cases: (cases as unknown[]).map((entry, index) =>
-      parseCase(object(entry, `cases[${index}]`), `cases[${index}]`, fail, text, object)
-    ),
+    cases: parsedCases,
   };
 }
 
@@ -264,6 +305,10 @@ function parseCase(
     fail(`${at}.expect.coordinateCount must be a positive integer`);
   }
 
+  const cost = expected.cost;
+  if (cost !== undefined && (!Number.isInteger(cost) || (cost as number) < 0)) {
+    fail(`${at}.expect.cost must be the whole number of credits the launch is estimated at`);
+  }
   const slow = entry.slow;
   if (slow !== undefined && typeof slow !== 'boolean') {
     fail(`${at}.slow must be true or false`);
@@ -277,6 +322,19 @@ function parseCase(
   if (launch === false && expected.completed !== undefined) {
     fail(`${at} cannot expect a completed run when it never launches one`);
   }
+  if (launch === false && cost !== undefined) {
+    fail(`${at} cannot expect a launch cost when it never launches`);
+  }
+  const refused = expected.refused;
+  if (refused !== undefined && (typeof refused !== 'string' || refused.trim() === '')) {
+    fail(`${at}.expect.refused must be the words the refusal notice holds`);
+  }
+  if (refused !== undefined && launch === false) {
+    fail(`${at} cannot expect a refused launch when it never launches`);
+  }
+  if (refused !== undefined && expected.completed !== undefined) {
+    fail(`${at} cannot expect a completed run when its launch is refused`);
+  }
 
   return {
     name: text(entry.name, `${at}.name`),
@@ -285,12 +343,21 @@ function parseCase(
     config,
     expect: {
       coordinateCount: coordinateCount as number,
+      ...(cost === undefined ? {} : { cost: cost as number }),
+      ...(refused === undefined ? {} : { refused: refused as string }),
       ...(expected.generated === undefined
         ? {}
         : { generated: parseFiles(expected.generated, `${at}.expect.generated`, fail) }),
       ...(expected.completed === undefined
         ? {}
-        : { completed: parseCompleted(expected.completed, `${at}.expect.completed`, fail) }),
+        : {
+            completed: parseCompletedList(
+              expected.completed,
+              coordinateCount as number,
+              `${at}.expect.completed`,
+              fail
+            ),
+          }),
     },
   };
 }
@@ -307,6 +374,22 @@ function parseRequires(
   return { featureFlag: flag as string };
 }
 
+/** One coordinate's finished run, or a list of them, one per coordinate. */
+function parseCompletedList(
+  value: unknown,
+  coordinateCount: number,
+  at: string,
+  fail: (message: string) => never
+): ScanConfigCompleted[] {
+  if (!Array.isArray(value)) return [parseCompleted(value, at, fail)];
+  if (value.length !== coordinateCount) {
+    fail(
+      `${at} lists ${value.length} coordinates; name one entry for each of the ${coordinateCount}`
+    );
+  }
+  return value.map((entry, index) => parseCompleted(entry, `${at}[${index}]`, fail));
+}
+
 /** The files a finished run holds, and the minutes it is given to finish. */
 function parseCompleted(
   value: unknown,
@@ -314,14 +397,53 @@ function parseCompleted(
   fail: (message: string) => never
 ): ScanConfigCompleted {
   const files = parseFiles(value, at, fail);
-  const within = (value as Record<string, unknown>).within;
+  const { within, populations, populationNames, provenance } = value as Record<string, unknown>;
 
-  if (within === undefined) return files;
-  if (typeof within !== 'number' || !Number.isFinite(within) || within <= 0) {
+  if (
+    within !== undefined &&
+    (typeof within !== 'number' || !Number.isFinite(within) || within <= 0)
+  ) {
     fail(`${at}.within must be the number of minutes the run may take`);
   }
+  const counts = populations as Record<string, unknown> | undefined;
+  if (
+    counts !== undefined &&
+    (!counts ||
+      typeof counts !== 'object' ||
+      Array.isArray(counts) ||
+      Object.keys(counts).length === 0 ||
+      !Object.values(counts).every((count) => Number.isInteger(count) && (count as number) > 0))
+  ) {
+    fail(`${at}.populations must map each population type to the nodes it holds`);
+  }
+  const names = populationNames as unknown[] | undefined;
+  if (
+    names !== undefined &&
+    (!Array.isArray(names) ||
+      names.length === 0 ||
+      !names.every((name) => typeof name === 'string' && name.trim() !== ''))
+  ) {
+    fail(`${at}.populationNames must list every population the circuit holds, by name`);
+  }
+  const given = provenance as Record<string, unknown> | undefined;
+  if (
+    given !== undefined &&
+    (!given ||
+      typeof given !== 'object' ||
+      !['root', 'parent'].every(
+        (key) => typeof given[key] === 'string' && (given[key] as string).trim() !== ''
+      ))
+  ) {
+    fail(`${at}.provenance must name the circuit's "root" and its "parent"`);
+  }
 
-  return { ...files, within: within as number };
+  return {
+    ...files,
+    ...(within === undefined ? {} : { within: within as number }),
+    ...(counts === undefined ? {} : { populations: counts as Record<string, number> }),
+    ...(names === undefined ? {} : { populationNames: names as string[] }),
+    ...(given === undefined ? {} : { provenance: given as ScanConfigProvenance }),
+  };
 }
 
 function parseFiles(value: unknown, at: string, fail: (message: string) => never): ScanConfigFiles {
@@ -381,4 +503,92 @@ function parseFileNames(value: unknown, at: string, fail: (message: string) => n
     }
   }
   return value as string[];
+}
+
+/**
+ * A count the seed says the card of the entity a coordinate's finished run
+ * registered reads, such as its "Number of neurons", as a number. The card groups digits
+ * as "30'190", so the apostrophes and commas are dropped before reading it.
+ */
+export function cardCount(configuration: ScanConfigCase, label: string, coordinate = 0): number {
+  const cards = Object.values(configuration.expect.completed?.[coordinate]?.views ?? {}).filter(
+    (view): view is Record<string, string> => !Array.isArray(view)
+  );
+  const shown = cards.find((card) => label in card)?.[label];
+  if (shown === undefined) {
+    throw new Error(`"${configuration.name}" names no "${label}" on a card it completes.`);
+  }
+  const digits = shown.replaceAll(/['’,]/g, '');
+  const count = Number(digits);
+  // A blank value reads as 0 to Number(), so only digits make a count.
+  if (!/^\d+$/.test(digits)) {
+    throw new Error(`"${configuration.name}": "${label}" reads "${shown}", which is no count.`);
+  }
+  return count;
+}
+
+/** What one coordinate of the case completes, the first by default. */
+export function completedRun(configuration: ScanConfigCase, coordinate = 0): ScanConfigCompleted {
+  const run = configuration.expect.completed?.[coordinate];
+  if (!run) {
+    throw new Error(`"${configuration.name}" names no run for coordinate ${coordinate + 1}.`);
+  }
+  return run;
+}
+
+/**
+ * The function a spec reads each circuit expectation through. The shared
+ * campaign steps read none of them: they check the circuit's own pages, which
+ * a spec opens at the point that suits it. So a seed naming one needs a spec
+ * beside it that calls its reader, or it would be accepted and never checked.
+ */
+export const CIRCUIT_EXPECTATION_READERS = {
+  populations: 'expectedPopulations',
+  populationNames: 'expectedPopulationNames',
+  provenance: 'checkProvenance',
+} as const;
+
+type CircuitExpectation = keyof typeof CIRCUIT_EXPECTATION_READERS;
+
+/** The nodes per population type the seed says a coordinate's circuit holds. */
+export function expectedPopulations(
+  configuration: ScanConfigCase,
+  coordinate = 0
+): Record<string, number> {
+  const { populations } = completedRun(configuration, coordinate);
+  if (!populations) throw new Error(`"${configuration.name}" names no populations to count.`);
+  return populations;
+}
+
+/** Every population, by name, the seed says a coordinate's circuit holds. */
+export function expectedPopulationNames(configuration: ScanConfigCase, coordinate = 0): string[] {
+  const { populationNames } = completedRun(configuration, coordinate);
+  if (!populationNames) {
+    throw new Error(`"${configuration.name}" names no populations to look for.`);
+  }
+  return populationNames;
+}
+
+/**
+ * Each circuit expectation a seed names that none of `specSources` reads, as
+ * `<case>: <field>`. Empty when every one is read.
+ */
+export function unreadCircuitExpectations(
+  fixture: ScanConfigFixture,
+  specSources: string[]
+): string[] {
+  const named = new Map<CircuitExpectation, string[]>();
+  for (const configuration of fixture.cases) {
+    for (const run of configuration.expect.completed ?? []) {
+      for (const field of Object.keys(CIRCUIT_EXPECTATION_READERS) as CircuitExpectation[]) {
+        if (run[field] === undefined) continue;
+        named.set(field, [...(named.get(field) ?? []), configuration.name]);
+      }
+    }
+  }
+  return [...named].flatMap(([field, cases]) =>
+    specSources.some((source) => source.includes(`${CIRCUIT_EXPECTATION_READERS[field]}(`))
+      ? []
+      : [...new Set(cases)].map((name) => `${name}: ${field}`)
+  );
 }

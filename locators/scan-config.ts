@@ -8,6 +8,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { kebabCase } from 'es-toolkit';
 
+import { escapeRegExp, untilTestId } from './helpers';
 import { nodesTable } from './viewer';
 
 /** Both attribute names: older deployments use the second, newer ones the first. */
@@ -105,6 +106,21 @@ export function scanConfigResults(page: Page) {
     launch: results.getByTestId('scan-config-launch'),
 
     costConfirm: page.getByTestId('scan-config-cost-confirm'),
+    /**
+     * The dialog's total, such as "5 credits" (core-web-app #2188). The fallback
+     * takes the last of the amounts the dialog prints, since each coordinate's
+     * row prints one above it.
+     */
+    costTotal: page.getByTestId('scan-config-cost-total').or(
+      untilTestId(
+        page
+          .getByRole('dialog')
+          .filter({ has: page.getByTestId('scan-config-cost-confirm') })
+          .getByText(/^[\d,.]+ credits$/)
+          .last(),
+        'scan-config-cost-total'
+      )
+    ),
     costCancel: page.getByTestId('scan-config-cost-cancel'),
 
     inputs: page.getByTestId('scan-config-inputs'),
@@ -235,10 +251,6 @@ export function scanConfigPropertyFilter(field: Locator) {
       }),
     value: (value: string): Locator => field.getByRole('button', { name: value, exact: true }),
   };
-}
-
-function escapeRegExp(text: string): string {
-  return text.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /** A number that can be left unset: its value, and the button back to unset. */
@@ -443,6 +455,79 @@ export function scanConfigSectionTypes(field: Locator) {
   };
 }
 
+/**
+ * The neuron IDs field: a list of IDs typed into a code editor. Found by its
+ * test ids (core-web-app #2188), falling back to its labels until every
+ * deployment has them.
+ *
+ * It reads "No IDs" until Edit opens the editor, and Apply takes what was typed
+ * back into the field, which then reads "1 ID" or "3 IDs". The editor's text
+ * layer sits over its input, so a pointer click on the box is intercepted: it is
+ * focused instead, and keys go to whatever has focus.
+ */
+export function scanConfigNeuronIds(field: Locator) {
+  // The editor's id is on its wrapper; the keys go to the textbox inside it.
+  const editorBox = field.getByRole('textbox', { name: 'Editor content' });
+  return {
+    edit: field
+      .getByTestId('scan-config-neuron-ids-edit')
+      .or(untilTestId(field.getByRole('button', { name: /^Edit/ }), 'scan-config-neuron-ids-edit')),
+    editor: field
+      .getByTestId('scan-config-neuron-ids-editor')
+      .getByRole('textbox', { name: 'Editor content' })
+      .or(untilTestId(editorBox, 'scan-config-neuron-ids-editor')),
+    apply: field
+      .getByTestId('scan-config-neuron-ids-apply')
+      .or(
+        untilTestId(field.getByRole('button', { name: 'Apply' }), 'scan-config-neuron-ids-apply')
+      ),
+    /** What the field reads it holds, "20 IDs"; the whole field before the id. */
+    count: field
+      .getByTestId('scan-config-neuron-ids-count')
+      .or(untilTestId(field, 'scan-config-neuron-ids-count')),
+  };
+}
+
+/**
+ * What the neuron IDs field reads once it holds `count` IDs: "1 ID", "20 IDs".
+ *
+ * The field's text runs together, "Neuron IDs1 IDClear Edit", so no word
+ * boundary sits on either side of the count: a digit before it or an "s"
+ * after it is what would make it another count.
+ */
+export function neuronIdCount(count: number): RegExp {
+  return new RegExp(`(?<!\\d)${count} ${count === 1 ? 'ID' : 'IDs'}(?!s)`);
+}
+
+/**
+ * The "Combine with" field of a combined neuron set: rows added one by one,
+ * each an operator and the neuron set it applies.
+ *
+ * A row is `scan-config-combination-operation-<n>` (core-web-app #2188). Until
+ * every deployment has it, it falls back to the box headed "Operation N" that
+ * holds the reference control; the divs around the rows hold both too and come
+ * first in the page, so the last such box is the row. The operator shows its
+ * choice as a title, "Union" by default, on both.
+ */
+export function scanConfigCombination(field: Locator) {
+  const page = field.page();
+  return {
+    add: field.getByRole('button', { name: /^Add operation/ }),
+    operation: (index: number): Locator =>
+      field.getByTestId(`scan-config-combination-operation-${index}`).or(
+        untilTestId(
+          field
+            .locator('div')
+            .filter({ has: page.getByText(`Operation ${index}`, { exact: true }) })
+            .filter({ has: page.getByTestId('scan-config-control') })
+            .last(),
+          'scan-config-combination-operation-*'
+        )
+      ),
+    operator: (row: Locator, label: string): Locator => row.getByTitle(label, { exact: true }),
+  };
+}
+
 /** Quotes a value so it can sit inside an attribute selector. */
 export function cssEscape(value: string): string {
   return value.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
@@ -480,16 +565,18 @@ export async function scanConfigOptions(control: Locator) {
     /**
      * What this dropdown holds besides the value that was asked for.
      *
-     * Scoped to the dropdown the picked option sits in — antd portals each one
-     * into its own child of `<body>` — so a list that was open a moment ago is
-     * out of reach.
+     * Scoped to this control's own options where it names them, so a list that
+     * was open a moment ago is out of reach. That holds when the picked option
+     * itself is out of view, as in a long list scrolled back to its top. A
+     * control that names no list is scoped to the dropdown the picked option
+     * sits in instead: antd portals each one into its own child of `<body>`.
      */
-    chosenBesides: (value: string, picked: Locator): Locator =>
-      picked
-        .locator('xpath=ancestor::*[parent::body]')
-        .locator(
-          `[data-selected="true"]:not([data-testid="scan-config-option-${cssEscape(value)}"])`
-        ),
+    chosenBesides: (value: string, picked: Locator): Locator => {
+      const besides = `[data-selected="true"]:not([data-testid="scan-config-option-${cssEscape(value)}"])`;
+      return ownedByThisControl
+        ? ownedByThisControl.and(page.locator(besides))
+        : picked.locator('xpath=ancestor::*[parent::body]').locator(besides);
+    },
   };
 }
 

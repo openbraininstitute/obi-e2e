@@ -4,7 +4,9 @@ import { entityName, type EntityTypeName } from '@api/entities';
 import { EntityTypeDict } from '@fixtures/entity-types';
 import {
   type MechanismModel,
+  neuronIdCount,
   scanConfigAmplitudes,
+  scanConfigCombination,
   scanConfigControl,
   scanConfigEditor,
   scanConfigEModelMechanisms,
@@ -12,6 +14,7 @@ import {
   scanConfigField,
   scanConfigHeld,
   scanConfigModelPicker,
+  scanConfigNeuronIds,
   scanConfigOptionalNumber,
   scanConfigOptions,
   scanConfigPropertyFilter,
@@ -45,9 +48,9 @@ const MULTIPLE_VALUE_CONTROL = '[data-scan-config-block-element$="__multiple"]';
 const OPENS_WITHIN = 5_000;
 
 /**
- * How long one section type may take to pick. A swallowed click costs a retry
- * or two; past this the list is not coming, and the rest of the test's clock
- * would be spent typing into it.
+ * How long one value may take to pick from a list: a section type, or an option
+ * of a dropdown. A swallowed click costs a retry or two; past this the list is
+ * not coming, and the rest of the test's clock would be spent typing into it.
  */
 const PICKS_WITHIN = 45_000;
 
@@ -302,6 +305,12 @@ export class ScanConfigDriver {
       case ScanConfigUiElement.NeuronPropertyFilter:
         await this.setPropertyFilter(field, value, at);
         return;
+      case ScanConfigUiElement.NeuronIds:
+        await this.setNeuronIds(field, value, at);
+        return;
+      case ScanConfigUiElement.NeuronSetCombination:
+        await this.setCombination(field, value, at);
+        return;
 
       // What the browse step already chose arrives filled in, and a fixture that
       // names nothing leaves it that way.
@@ -318,6 +327,68 @@ export class ScanConfigDriver {
           `${at}: the editor rendered ui_element "${uiElement ?? 'none'}", which this driver ` +
             'does not know how to set. Add a case rather than skipping it.'
         );
+    }
+  }
+
+  /**
+   * Types the neuron IDs into the field's editor and applies them.
+   *
+   * The field then reads how many it holds, which is what proves the editor
+   * took them: a list the editor could not read leaves "No IDs" or a lower count.
+   */
+  private async setNeuronIds(field: Locator, value: unknown, at: string): Promise<void> {
+    if (
+      !Array.isArray(value) ||
+      value.length === 0 ||
+      !value.every((id) => Number.isInteger(id) && id >= 0)
+    ) {
+      throw new Error(`${at}: needs a list of neuron IDs, such as [0] for the first neuron`);
+    }
+    // The field counts each ID once, so a repeated one would read as a wrong count.
+    if (new Set(value).size !== value.length) {
+      throw new Error(`${at}: names a neuron ID twice`);
+    }
+    const ids = scanConfigNeuronIds(field);
+    await ids.edit.click(NO_NAVIGATION);
+    await ids.editor.focus();
+    // Inserted in one event, not typed: under load the editor drops and reorders
+    // keystrokes, and twenty five-digit IDs once came out as fifteen.
+    await this.page.keyboard.insertText(value.join(', '));
+    await ids.apply.click(NO_NAVIGATION);
+    await expect(
+      ids.count,
+      `${at}: the field does not hold the ${value.length} IDs typed`
+    ).toContainText(neuronIdCount(value.length));
+  }
+
+  /**
+   * Adds one "Combine with" row per entry, `[<neuron set>, "union"]`, and picks
+   * its neuron set. The operator is left at "Union", its default, and checked:
+   * the dropdown draws its other choices with nothing but classes to tell them
+   * apart, so a seed asking for another one is stopped rather than guessed at.
+   */
+  private async setCombination(field: Locator, value: unknown, at: string): Promise<void> {
+    if (!Array.isArray(value) || value.length === 0) {
+      throw new Error(`${at}: needs [[<neuron set>, "union"], …], one entry per operation`);
+    }
+    const combination = scanConfigCombination(field);
+    for (const [index, entry] of value.entries()) {
+      const where = `${at}[${index}]`;
+      if (!Array.isArray(entry) || entry.length !== 2) {
+        throw new Error(`${where}: needs [<neuron set>, "union"]`);
+      }
+      const [neuronSet, operation] = entry as [unknown, unknown];
+      if (operation !== 'union') {
+        throw new Error(
+          `${where}: the driver sets "union" only, the operator's default; ` +
+            `"${String(operation)}" needs a test id on the dropdown's choices first`
+        );
+      }
+      await combination.add.click(NO_NAVIGATION);
+      const row = combination.operation(index + 1);
+      await expect(row, `${where}: pressing "Add operation" added no row.`).toBeVisible();
+      await expect(combination.operator(row, 'Union')).toBeVisible();
+      await this.setSelection(row, neuronSet, where);
     }
   }
 
@@ -903,6 +974,8 @@ export class ScanConfigDriver {
     let wanted = options.option(option);
 
     const held = scanConfigHeld(control, option);
+    // The list's search box, where the control has one.
+    const search = control.getByRole('combobox');
 
     await expect(async () => {
       // A field arrives filled in when it has one thing to reference, and a list
@@ -914,12 +987,27 @@ export class ScanConfigDriver {
 
       options = await scanConfigOptions(control);
       wanted = options.option(option);
+
+      // A long list renders only the options in view, so one further down is
+      // not on the page to click: typing it into the list's search brings it up.
+      if (!(await wanted.isVisible()) && (await search.count()) > 0) {
+        await search.pressSequentially(option);
+      }
       await expect(wanted).toBeVisible({ timeout: OPENS_WITHIN });
       await wanted.click({ ...NO_NAVIGATION, timeout: OPENS_WITHIN });
 
       await expect(held).toHaveCount(1, { timeout: OPENS_WITHIN });
-    }, `${at}: "${option}" could not be picked from the control.`).toPass();
+    }, `${at}: "${option}" could not be picked from the control.`).toPass({
+      // Bounded: without a limit, a value the list never offers held a slow
+      // case's page for its whole four hours.
+      timeout: PICKS_WITHIN,
+    });
 
+    // A search filters out what else the list holds, the option the app chose
+    // by itself among it; cleared, the list shows it again to be dropped.
+    if ((await search.count()) > 0 && (await search.inputValue()) !== '') {
+      await search.fill('');
+    }
     await this.keepOnly(field, options.chosenBesides(option, wanted));
 
     await expect(control).not.toHaveText(/^Select /);
