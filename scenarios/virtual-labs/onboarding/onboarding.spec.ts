@@ -3,6 +3,7 @@ import { RUN_ID } from '@fixtures/run/env';
 import { trackOnboardingLab, trackOnboardingProject } from '@fixtures/run/onboarding-workspace';
 import { ONBOARDING } from '@fixtures/tags';
 import { expect, test } from '@fixtures/test';
+import { homeLocators } from '@locators/home';
 
 import { onboardingLocators } from './locators';
 
@@ -119,7 +120,7 @@ test.describe('Onboarding user', () => {
       test.slow();
 
       await page.goto('/');
-      await expect(locators.homeHeading).toBeVisible();
+      for (const line of homeLocators(page).headlineLines) await expect(line).toBeVisible();
 
       // The auth setup has already completed the real Keycloak sign-in for this project.
       await page.goto('/app/log-in');
