@@ -25,6 +25,12 @@ export type ScanConfigFixture = {
 
 export type ScanConfigCase = {
   name: string;
+  /**
+   * What this case picks: the seed's own selection, or, when the case names an
+   * `entity`, that one entity in its place. A seed can then run one workflow on
+   * several circuits, each case with the results its own circuit gives.
+   */
+  selection: ScanConfigSelection;
   /** A run too long for the nightly suite. It runs in the slow job instead. */
   slow?: boolean;
   /**
@@ -243,9 +249,25 @@ export function parseScanConfigFixture(value: unknown, source: string): ScanConf
     fail('config moved inside cases: give each configuration its own entry');
   }
 
+  const seedSelection = {
+    mode,
+    ...(mode === 'none' ? {} : { entities: entities as string[] }),
+    ...(scope === undefined ? {} : { scope: scope as ScanConfigScope }),
+    ...(selection.prerequisite === undefined
+      ? {}
+      : { prerequisite: text(selection.prerequisite, 'selection.prerequisite') }),
+  } as ScanConfigSelection;
+
   const confirmsCost = workflow.confirmsCost !== false;
   const parsedCases = (cases as unknown[]).map((entry, index) =>
-    parseCase(object(entry, `cases[${index}]`), `cases[${index}]`, fail, text, object)
+    parseCase(
+      object(entry, `cases[${index}]`),
+      `cases[${index}]`,
+      seedSelection,
+      fail,
+      text,
+      object
+    )
   );
   const priced = parsedCases.findIndex((entry) => entry.expect.cost !== undefined);
   if (!confirmsCost && priced >= 0) {
@@ -262,14 +284,7 @@ export function parseScanConfigFixture(value: unknown, source: string): ScanConf
       confirmsCost,
     },
     schemaName: text(root.schemaName, 'schemaName'),
-    selection: {
-      mode,
-      ...(mode === 'none' ? {} : { entities: entities as string[] }),
-      ...(scope === undefined ? {} : { scope: scope as ScanConfigScope }),
-      ...(selection.prerequisite === undefined
-        ? {}
-        : { prerequisite: text(selection.prerequisite, 'selection.prerequisite') }),
-    } as ScanConfigSelection,
+    selection: seedSelection,
     ...(root.requires === undefined
       ? {}
       : { requires: parseRequires(object(root.requires, 'requires'), fail) }),
@@ -280,9 +295,29 @@ export function parseScanConfigFixture(value: unknown, source: string): ScanConf
 type TextReader = (value: unknown, at: string) => string;
 type ObjectReader = (value: unknown, at: string) => Record<string, unknown>;
 
+/** The seed's selection, or the one entity a case picks in its place. */
+function caseSelection(
+  entity: unknown,
+  seed: ScanConfigSelection,
+  at: string,
+  fail: (message: string) => never,
+  text: TextReader
+): ScanConfigSelection {
+  if (entity === undefined) return seed;
+  // A multiple pick takes a list, and a case that wants a different list is a seed of its own.
+  if (seed.mode !== 'single') {
+    fail(`${at}.entity replaces a single pick, but selection.mode is "${seed.mode}"`);
+  }
+  return {
+    ...(seed as Extract<ScanConfigSelection, { mode: 'single' }>),
+    entities: [text(entity, `${at}.entity`)],
+  };
+}
+
 function parseCase(
   entry: Record<string, unknown>,
   at: string,
+  seedSelection: ScanConfigSelection,
   fail: (message: string) => never,
   text: TextReader,
   object: ObjectReader
@@ -338,6 +373,7 @@ function parseCase(
 
   return {
     name: text(entry.name, `${at}.name`),
+    selection: caseSelection(entry.entity, seedSelection, at, fail, text),
     ...(slow === true ? { slow: true } : {}),
     ...(launch === false ? { launch: false } : {}),
     config,

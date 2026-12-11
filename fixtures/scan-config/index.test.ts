@@ -48,6 +48,52 @@ test('a single selection takes exactly one entity', () => {
   expect(() => parseScanConfigFixture(fixture, 'bad.json')).toThrow(/exactly one entity/);
 });
 
+/** One workflow over several circuits: each case may pick its own. */
+function seedWithCases(selection: unknown, cases: unknown[]) {
+  return {
+    name: 'one workflow, several circuits',
+    activity: 'extract',
+    env: ['staging'],
+    workflow: { label: 'Circuit', type: 'circuit-extraction-campaign' },
+    schemaName: 'CircuitExtractionScanConfig',
+    selection,
+    cases,
+  };
+}
+
+const oneCase = { config: { info: {} }, expect: { coordinateCount: 1 } };
+
+test('a case picks the entity it names, and the others the seed one', () => {
+  const fixture = parseScanConfigFixture(
+    seedWithCases({ mode: 'single', scope: 'public', entities: ['nbS1'] }, [
+      { name: 'the seed circuit', ...oneCase },
+      { name: 'another circuit', entity: 'nbS1-O1', ...oneCase },
+    ]),
+    'seed.json'
+  );
+
+  expect(fixture.cases.map((entry) => entry.selection)).toEqual([
+    { mode: 'single', scope: 'public', entities: ['nbS1'] },
+    { mode: 'single', scope: 'public', entities: ['nbS1-O1'] },
+  ]);
+  // The form-only test still opens on the seed's own pick.
+  expect(fixture.selection).toEqual({ mode: 'single', scope: 'public', entities: ['nbS1'] });
+});
+
+test('a case names its own entity only in place of a single pick', () => {
+  for (const selection of [{ mode: 'none' }, { mode: 'multiple', entities: ['a', 'b'] }]) {
+    const fixture = seedWithCases(selection, [{ name: 'one', entity: 'c', ...oneCase }]);
+    expect(() => parseScanConfigFixture(fixture, 'bad.json')).toThrow(/entity replaces a single/);
+  }
+});
+
+test('a blank case entity is rejected', () => {
+  const fixture = seedWithCases({ mode: 'single', entities: ['a'] }, [
+    { name: 'one', entity: ' ', ...oneCase },
+  ]);
+  expect(() => parseScanConfigFixture(fixture, 'bad.json')).toThrow(/cases\[0\]\.entity/);
+});
+
 test('a coordinate count below one is rejected', () => {
   const fixture = {
     name: 'no coordinates',
@@ -430,6 +476,7 @@ test('a card value that is blank or no number is no count', () => {
   for (const shown of ['', '—']) {
     const configuration: ScanConfigCase = {
       name: 'one',
+      selection: { mode: 'none' },
       config: { info: {} },
       expect: {
         coordinateCount: 1,

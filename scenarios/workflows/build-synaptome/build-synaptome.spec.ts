@@ -28,10 +28,10 @@ test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 test.describe.configure({ timeout: campaignTimeout(fixture) });
 
 /** Starts the workflow and picks the ME-model, leaving the form open. */
-async function openEditor(page: Page): Promise<void> {
+async function openEditor(page: Page, selection = fixture.selection): Promise<void> {
   await startWorkflow(page, fixture.activity, fixture.workflow);
 
-  const missing = await chooseEntities(page, fixture.selection);
+  const missing = await chooseEntities(page, selection);
   test.skip(missing !== null, missing ?? '');
 
   await expect(page).toHaveURL(new RegExp(`/configure/${fixture.workflow.type}/`));
@@ -95,7 +95,7 @@ test.describe('Synaptome build', () => {
       `Generate a build campaign and launch it: ${configuration.name}`,
       { tag: campaignTags(configuration) },
       async ({ page }) => {
-        await openEditor(page);
+        await openEditor(page, configuration.selection);
         await runCampaign(page, fixture, configuration);
       }
     );

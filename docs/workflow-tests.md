@@ -69,6 +69,24 @@ rather than halfway through a browser run.
 the editor rather than chosen by the seed, so the driver remembers the name each
 entry was given and resolves references through it.
 
+**One workflow, several circuits.** A case may name its own `entity`, which
+it picks in place of the seed's one. "Extract 10 neurons from nbS1, nbS1-O1 and
+nbS1-HEX0" is then one seed with three cases, each with the results its own
+circuit gives, and three campaigns. This only replaces a `single` pick, the
+same one the app offers: the app cannot scan over circuits inside one campaign.
+
+```json
+"selection": { "mode": "single", "scope": "public", "entities": ["nbS1"] },
+"cases": [
+  { "name": "10 neurons of nbS1", "config": { … }, "expect": { … } },
+  { "name": "10 neurons of nbS1-O1", "entity": "nbS1-O1", "config": { … }, "expect": { … } }
+]
+```
+
+A spec picks with `chooseEntities(page, configuration.selection)`, never
+`fixture.selection`, inside its case loop: the seed's own pick is for the test
+that only opens the form.
+
 For the file format, see [tools/casebook/README.md](../tools/casebook/README.md).
 
 ## What a test does
