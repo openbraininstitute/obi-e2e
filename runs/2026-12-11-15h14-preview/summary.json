@@ -1,0 +1,764 @@
+{
+  "passed": 310,
+  "failed": 56,
+  "flaky": 1,
+  "skipped": 21,
+  "durationMs": 1200786,
+  "environment": "staging",
+  "baseUrl": "https://main.preview.openbraininstitute.org",
+  "browser": "chromium",
+  "commit": "925910e6b1155587111b370d90d0278c850fe38f",
+  "runUrl": "https://github.com/openbraininstitute/obi-e2e/actions/runs/48810978911",
+  "reportUrl": "",
+  "trigger": "On deploy",
+  "failures": [
+    {
+      "title": "scenarios/data/species-and-regions/species-and-regions.spec.ts › Species and brain regions › on a listing › Change the brain region on a listing",
+      "section": "data",
+      "file": "scenarios/data/species-and-regions/species-and-regions.spec.ts",
+      "line": 99,
+      "project": "private",
+      "error": "Error: innerText: Error: strict mode violation: getByTestId('data-grid-result-count').or(getByText(/[\\d,]+ results/)) resolved to 2 elements:"
+    },
+    {
+      "title": "scenarios/data/state-persistence/state-persistence.spec.ts › What the listing remembers › The breadcrumb starts the listing fresh",
+      "section": "data",
+      "file": "scenarios/data/state-persistence/state-persistence.spec.ts",
+      "line": 72,
+      "project": "private",
+      "error": "Error: expect(locator).toHaveValue(expected) failed"
+    },
+    {
+      "title": "scenarios/data/state-persistence/state-persistence.spec.ts › What the listing remembers › The column layout outlives a fresh start",
+      "section": "data",
+      "file": "scenarios/data/state-persistence/state-persistence.spec.ts",
+      "line": 99,
+      "project": "private",
+      "error": "Error: expect(locator).toHaveValue(expected) failed"
+    },
+    {
+      "title": "scenarios/virtual-labs/notebooks/notebooks.spec.ts › Notebooks › Filtering by name narrows the notebooks",
+      "section": "virtual-labs",
+      "file": "scenarios/virtual-labs/notebooks/notebooks.spec.ts",
+      "line": 78,
+      "project": "private",
+      "error": "Error: expect(locator).toBeVisible() failed"
+    },
+    {
+      "title": "scenarios/workflows/build-circuit-synaptic-physiology/build-circuit-synaptic-physiology.spec.ts › Circuit synaptic physiology build › The form will not launch until it is complete",
+      "section": "workflows",
+      "file": "scenarios/workflows/build-circuit-synaptic-physiology/build-circuit-synaptic-physiology.spec.ts",
+      "line": 42,
+      "project": "credits",
+      "error": "Error: fill: Error: strict mode violation: getByTestId('data-grid-toolbar').getByTestId('data-grid-search').or(getByTestId('data-grid-toolbar').getByRole('textbox', { name: 'Search' })) resolved to 2 elements:"
+    },
+    {
+      "title": "scenarios/workflows/build-circuit-synaptic-physiology/build-circuit-synaptic-physiology.spec.ts › Circuit synaptic physiology build › Generate a build campaign and launch it: an excitatory model on the synapses between the pair",
+      "section": "workflows",
+      "file": "scenarios/workflows/build-circuit-synaptic-physiology/build-circuit-synaptic-physiology.spec.ts",
+      "line": 50,
+      "project": "credits",
+      "error": "Error: fill: Error: strict mode violation: getByTestId('data-grid-toolbar').getByTestId('data-grid-search').or(getByTestId('data-grid-toolbar').getByRole('textbox', { name: 'Search' })) resolved to 2 elements:"
+    },
+    {
+      "title": "scenarios/workflows/build-circuit-synaptic-physiology/build-circuit-synaptic-physiology.spec.ts › Circuit synaptic physiology build › Generate a build campaign and launch it: the default model drawn with two random seeds, giving a grid of two coordinates",
+      "section": "workflows",
+      "file": "scenarios/workflows/build-circuit-synaptic-physiology/build-circuit-synaptic-physiology.spec.ts",
+      "line": 50,
+      "project": "credits",
+      "error": "Error: fill: Error: strict mode violation: getByTestId('data-grid-toolbar').getByTestId('data-grid-search').or(getByTestId('data-grid-toolbar').getByRole('textbox', { name: 'Search' })) resolved to 2 elements:"
+    },
+    {
+      "title": "scenarios/workflows/build-circuit-synaptic-physiology/build-circuit-synaptic-physiology.spec.ts › Circuit synaptic physiology build › Simulate the circuit the build registered",
+      "section": "workflows",
+      "file": "scenarios/workflows/build-circuit-synaptic-physiology/build-circuit-synaptic-physiology.spec.ts",
+      "line": 60,
+      "project": "credits",
+      "error": "Error: fill: Error: strict mode violation: getByTestId('data-grid-toolbar').getByTestId('data-grid-search').or(getByTestId('data-grid-toolbar').getByRole('textbox', { name: 'Search' })) resolved to 2 elements:"
+    },
+    {
+      "title": "scenarios/workflows/build-circuit-synaptic-physiology-synaptome/build-circuit-synaptic-physiology-synaptome.spec.ts › Circuit synaptic physiology build of a synaptome › Generate a build campaign and launch it: an inhibitory model on the thalamic inputs, the default excitatory model on the rest",
+      "section": "workflows",
+      "file": "scenarios/workflows/build-circuit-synaptic-physiology-synaptome/build-circuit-synaptic-physiology-synaptome.spec.ts",
+      "line": 14,
+      "project": "credits",
+      "error": "Error: fill: Error: strict mode violation: getByTestId('data-grid-toolbar').getByTestId('data-grid-search').or(getByTestId('data-grid-toolbar').getByRole('textbox', { name: 'Search' })) resolved to 2 elements:"
+    },
+    {
+      "title": "scenarios/virtual-labs/onboarding/onboarding.spec.ts › Onboarding user › Onboarding user creates a project in the virtual lab",
+      "section": "virtual-labs",
+      "file": "scenarios/virtual-labs/onboarding/onboarding.spec.ts",
+      "line": 134,
+      "project": "onboarding",
+      "error": "Error: expect(locator).toContainText(expected) failed"
+    }
+  ],
+  "totalFailures": 57,
+  "services": [
+    {
+      "key": "entitycore",
+      "label": "Entity core",
+      "version": "2026.12.4",
+      "status": "healthy"
+    },
+    {
+      "key": "virtual-lab",
+      "label": "Virtual lab manager",
+      "version": "2026.12.11.1",
+      "status": "healthy"
+    },
+    {
+      "key": "obi-one",
+      "label": "OBI One",
+      "version": "2026.12.9",
+      "status": "healthy"
+    },
+    {
+      "key": "circuit",
+      "label": "Circuit",
+      "version": "2026.9.2",
+      "status": "healthy"
+    },
+    {
+      "key": "notebook",
+      "label": "Notebook service",
+      "version": "2026.12.11-1",
+      "status": "healthy"
+    },
+    {
+      "key": "thumbnail",
+      "label": "Thumbnail generation",
+      "version": "2026.12.10.2",
+      "status": "healthy"
+    },
+    {
+      "key": "simulator",
+      "label": "Small scale simulator",
+      "version": "2026.12.11.1",
+      "status": "healthy"
+    },
+    {
+      "key": "ai-agent",
+      "label": "AI agent",
+      "version": "0.6.3",
+      "status": "healthy"
+    },
+    {
+      "key": "auth-manager",
+      "label": "Auth manager",
+      "version": "2026.08.05.1",
+      "status": "healthy"
+    },
+    {
+      "key": "logbook",
+      "label": "Logbook",
+      "version": "2026.12.10.2",
+      "status": "healthy"
+    },
+    {
+      "key": "launch-system",
+      "label": "Launch system",
+      "status": "skipped",
+      "problem": "reachable only inside the VPC"
+    }
+  ],
+  "features": [
+    {
+      "name": "Bouton density listing",
+      "section": "data",
+      "passed": 8,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 53563
+    },
+    {
+      "name": "Circuit listing",
+      "section": "data",
+      "passed": 9,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 317450
+    },
+    {
+      "name": "Data page",
+      "section": "data",
+      "passed": 3,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 12824
+    },
+    {
+      "name": "Data types",
+      "section": "data",
+      "passed": 3,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 18964
+    },
+    {
+      "name": "E-model listing",
+      "section": "data",
+      "passed": 9,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 75976
+    },
+    {
+      "name": "EM mesh listing",
+      "section": "data",
+      "passed": 9,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 85164
+    },
+    {
+      "name": "Filtering a listing",
+      "section": "data",
+      "passed": 5,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 35340
+    },
+    {
+      "name": "Ion channel electrophysiology listing",
+      "section": "data",
+      "passed": 9,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 84410
+    },
+    {
+      "name": "Ion channel listing",
+      "section": "data",
+      "passed": 4,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 2,
+      "durationMs": 146040
+    },
+    {
+      "name": "Ion channel model listing",
+      "section": "data",
+      "passed": 9,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 57698
+    },
+    {
+      "name": "ME-model listing",
+      "section": "data",
+      "passed": 10,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 79848
+    },
+    {
+      "name": "Microcircuit listing",
+      "section": "data",
+      "passed": 7,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 56073
+    },
+    {
+      "name": "Morphology listing",
+      "section": "data",
+      "passed": 9,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 100175
+    },
+    {
+      "name": "Neuron density listing",
+      "section": "data",
+      "passed": 9,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 173171
+    },
+    {
+      "name": "on the Data page",
+      "section": "data",
+      "passed": 11,
+      "failed": 1,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 66495
+    },
+    {
+      "name": "Paired neurons listing",
+      "section": "data",
+      "passed": 4,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 2,
+      "durationMs": 198379
+    },
+    {
+      "name": "Single cell electrophysiology listing",
+      "section": "data",
+      "passed": 9,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 87705
+    },
+    {
+      "name": "Single neuron (legacy) listing",
+      "section": "data",
+      "passed": 4,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 2,
+      "durationMs": 220722
+    },
+    {
+      "name": "Single neuron listing",
+      "section": "data",
+      "passed": 7,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 135707
+    },
+    {
+      "name": "Small microcircuit listing",
+      "section": "data",
+      "passed": 7,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 38213
+    },
+    {
+      "name": "Synapse per connection listing",
+      "section": "data",
+      "passed": 8,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 56896
+    },
+    {
+      "name": "Synaptome (legacy) listing",
+      "section": "data",
+      "passed": 8,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 50015
+    },
+    {
+      "name": "Synaptome (legacy) listing",
+      "section": "data",
+      "passed": 4,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 2,
+      "durationMs": 214284
+    },
+    {
+      "name": "Synaptome listing",
+      "section": "data",
+      "passed": 8,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 78474
+    },
+    {
+      "name": "Synaptome listing",
+      "section": "data",
+      "passed": 4,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 2,
+      "durationMs": 191678
+    },
+    {
+      "name": "Synthesized morphology listing",
+      "section": "data",
+      "passed": 9,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 111398
+    },
+    {
+      "name": "The atlas and its neuron counts",
+      "section": "data",
+      "passed": 4,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 87099
+    },
+    {
+      "name": "What the listing remembers",
+      "section": "data",
+      "passed": 2,
+      "failed": 2,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 116075
+    },
+    {
+      "name": "Whole brain circuit listing",
+      "section": "data",
+      "passed": 4,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 2,
+      "durationMs": 185600
+    },
+    {
+      "name": "About page",
+      "section": "site",
+      "passed": 5,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 14685
+    },
+    {
+      "name": "Contact page",
+      "section": "site",
+      "passed": 2,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 1683
+    },
+    {
+      "name": "Features page",
+      "section": "site",
+      "passed": 4,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 7736
+    },
+    {
+      "name": "Home page",
+      "section": "site",
+      "passed": 12,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 31545
+    },
+    {
+      "name": "Legal pages",
+      "section": "site",
+      "passed": 6,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 8103
+    },
+    {
+      "name": "Mission page",
+      "section": "site",
+      "passed": 3,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 9875
+    },
+    {
+      "name": "News page",
+      "section": "site",
+      "passed": 3,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 3429
+    },
+    {
+      "name": "Our story",
+      "section": "site",
+      "passed": 2,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 1574
+    },
+    {
+      "name": "Pricing page",
+      "section": "site",
+      "passed": 6,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 7839
+    },
+    {
+      "name": "Site footer",
+      "section": "site",
+      "passed": 13,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 27944
+    },
+    {
+      "name": "Site navigation",
+      "section": "site",
+      "passed": 24,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 59872
+    },
+    {
+      "name": "Team page",
+      "section": "site",
+      "passed": 3,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 2325
+    },
+    {
+      "name": "Notebooks",
+      "section": "virtual-labs",
+      "passed": 7,
+      "failed": 0,
+      "flaky": 1,
+      "skipped": 0,
+      "durationMs": 46982
+    },
+    {
+      "name": "OBI Assistant",
+      "section": "virtual-labs",
+      "passed": 3,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 13071
+    },
+    {
+      "name": "Onboarding user",
+      "section": "virtual-labs",
+      "passed": 1,
+      "failed": 1,
+      "flaky": 0,
+      "skipped": 4,
+      "durationMs": 10487
+    },
+    {
+      "name": "Project credits",
+      "section": "virtual-labs",
+      "passed": 3,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 1,
+      "durationMs": 28011
+    },
+    {
+      "name": "Brain region simulation",
+      "section": "workflows",
+      "passed": 0,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 1,
+      "durationMs": 0
+    },
+    {
+      "name": "Circuit extraction from Allen-V1",
+      "section": "workflows",
+      "passed": 0,
+      "failed": 17,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 160735
+    },
+    {
+      "name": "Circuit synaptic physiology build",
+      "section": "workflows",
+      "passed": 0,
+      "failed": 4,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 27361
+    },
+    {
+      "name": "Circuit synaptic physiology build of a synaptome",
+      "section": "workflows",
+      "passed": 0,
+      "failed": 1,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 9701
+    },
+    {
+      "name": "E-model optimization",
+      "section": "workflows",
+      "passed": 0,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 1,
+      "durationMs": 0
+    },
+    {
+      "name": "EM mesh skeletonization",
+      "section": "workflows",
+      "passed": 0,
+      "failed": 2,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 21396
+    },
+    {
+      "name": "Extracellular recording array build",
+      "section": "workflows",
+      "passed": 0,
+      "failed": 1,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 9994
+    },
+    {
+      "name": "Intracellular e-feature extraction",
+      "section": "workflows",
+      "passed": 1,
+      "failed": 1,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 125091
+    },
+    {
+      "name": "Ion channel simulation",
+      "section": "workflows",
+      "passed": 1,
+      "failed": 1,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 51335
+    },
+    {
+      "name": "Microcircuit simulation",
+      "section": "workflows",
+      "passed": 0,
+      "failed": 1,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 6300
+    },
+    {
+      "name": "Microcircuit simulation of layer 4",
+      "section": "workflows",
+      "passed": 0,
+      "failed": 2,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 15610
+    },
+    {
+      "name": "Paired neurons simulation",
+      "section": "workflows",
+      "passed": 0,
+      "failed": 2,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 11015
+    },
+    {
+      "name": "Single neuron simulation",
+      "section": "workflows",
+      "passed": 0,
+      "failed": 3,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 15082
+    },
+    {
+      "name": "Small microcircuit simulation",
+      "section": "workflows",
+      "passed": 0,
+      "failed": 2,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 11656
+    },
+    {
+      "name": "Synaptome build",
+      "section": "workflows",
+      "passed": 0,
+      "failed": 11,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 112226
+    },
+    {
+      "name": "Synaptome simulation",
+      "section": "workflows",
+      "passed": 0,
+      "failed": 2,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 12082
+    },
+    {
+      "name": "Whole brain simulation",
+      "section": "workflows",
+      "passed": 0,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 1,
+      "durationMs": 0
+    },
+    {
+      "name": "Whole brain simulation of the male CNS",
+      "section": "workflows",
+      "passed": 0,
+      "failed": 2,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 10659
+    },
+    {
+      "name": "Workflow activities",
+      "section": "workflows",
+      "passed": 4,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 1,
+      "durationMs": 23187
+    },
+    {
+      "name": "Workflows page",
+      "section": "workflows",
+      "passed": 4,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 17082
+    }
+  ],
+  "credits": {
+    "labBalance": 7214.9,
+    "required": 2000,
+    "variable": "E2E_PROJECT_CREDITS",
+    "projectId": "aecb98aa-432b-4b7a-beff-384c04f63221",
+    "assigned": 2000,
+    "remaining": 2000,
+    "spent": 0,
+    "reversed": "ok",
+    "returned": 2000,
+    "removed": "ok"
+  }
+}

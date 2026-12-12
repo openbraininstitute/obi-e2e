@@ -1,0 +1,151 @@
+{
+  "passed": 5,
+  "failed": 2,
+  "flaky": 0,
+  "skipped": 4,
+  "durationMs": 2420451,
+  "environment": "staging",
+  "baseUrl": "https://staging.openbraininstitute.org",
+  "browser": "chromium",
+  "commit": "d1171ec243e9cd27ddfa843ac54863248875cd14",
+  "runUrl": "https://github.com/openbraininstitute/obi-e2e/actions/runs/48676903311",
+  "reportUrl": "",
+  "trigger": "Scheduled",
+  "failures": [
+    {
+      "title": "scenarios/workflows/build-em-circuit/build-em-circuit.spec.ts › Electron microscopy circuit build › Generate a build campaign and launch it: maps synapses onto one morphology",
+      "section": "workflows",
+      "file": "scenarios/workflows/build-em-circuit/build-em-circuit.spec.ts",
+      "line": 26,
+      "project": "slow",
+      "error": "Error: The editor renders no field \"spines_voxel_size\" in block \"initialize\". It renders: nothing."
+    },
+    {
+      "title": "scenarios/workflows/simulate-microcircuit/simulate-microcircuit.spec.ts › Microcircuit simulation › Generate a simulation campaign and launch it: two somatic current clamps, on the circuit's own defaults",
+      "section": "workflows",
+      "file": "scenarios/workflows/simulate-microcircuit/simulate-microcircuit.spec.ts",
+      "line": 41,
+      "project": "slow",
+      "error": "Error: The campaign is still \"Pending\".",
+      "cause": "obi-one did not answer GET /declared/task/01a26262-cf0f-747e-bba0-6ce4adf08086/stream (net::ERR_HTTP2_PROTOCOL_ERROR)"
+    }
+  ],
+  "totalFailures": 2,
+  "services": [
+    {
+      "key": "entitycore",
+      "label": "Entity core",
+      "version": "2026.12.4",
+      "status": "healthy"
+    },
+    {
+      "key": "virtual-lab",
+      "label": "Virtual lab manager",
+      "status": "healthy"
+    },
+    {
+      "key": "obi-one",
+      "label": "OBI One",
+      "version": "2026.12.6",
+      "status": "healthy"
+    },
+    {
+      "key": "circuit",
+      "label": "Circuit",
+      "version": "2026.9.2",
+      "status": "healthy"
+    },
+    {
+      "key": "notebook",
+      "label": "Notebook service",
+      "status": "healthy"
+    },
+    {
+      "key": "thumbnail",
+      "label": "Thumbnail generation",
+      "status": "healthy"
+    },
+    {
+      "key": "simulator",
+      "label": "Small scale simulator",
+      "status": "healthy"
+    },
+    {
+      "key": "ai-agent",
+      "label": "AI agent",
+      "version": "0.6.1",
+      "status": "healthy"
+    },
+    {
+      "key": "auth-manager",
+      "label": "Auth manager",
+      "version": "2026.08.05.1",
+      "status": "healthy"
+    },
+    {
+      "key": "launch-system",
+      "label": "Launch system",
+      "status": "skipped",
+      "problem": "reachable only inside the VPC"
+    }
+  ],
+  "features": [
+    {
+      "name": "Brain region simulation",
+      "section": "workflows",
+      "passed": 0,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 1,
+      "durationMs": 0
+    },
+    {
+      "name": "E-model optimization",
+      "section": "workflows",
+      "passed": 0,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 1,
+      "durationMs": 0
+    },
+    {
+      "name": "Electron microscopy circuit build",
+      "section": "workflows",
+      "passed": 0,
+      "failed": 1,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 7050
+    },
+    {
+      "name": "Microcircuit simulation",
+      "section": "workflows",
+      "passed": 0,
+      "failed": 1,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 2409458
+    },
+    {
+      "name": "Whole brain simulation",
+      "section": "workflows",
+      "passed": 0,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 1,
+      "durationMs": 0
+    }
+  ],
+  "credits": {
+    "labBalance": 13784.6,
+    "required": 2000,
+    "variable": "E2E_SLOW_PROJECT_CREDITS",
+    "projectId": "9eebc049-3806-4e6c-8d2e-98107f4cb85d",
+    "assigned": 2000,
+    "remaining": 1701.85,
+    "spent": 298.15,
+    "reversed": "ok",
+    "returned": 1701.85,
+    "removed": "ok"
+  }
+}
