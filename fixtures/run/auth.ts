@@ -77,8 +77,8 @@ export async function signIn(page: Page, context: BrowserContext, role: Role): P
   await submitCredentials(page, role);
 
   // `domcontentloaded`, not the default `load`: the Keycloak error is in the
-  // HTML, and the app page's load waits on every request it makes: one slow
-  // backend call held it past the clock with the user already signed in.
+  // HTML, and the app page's load waits for every image, script and frame it
+  // pulls in; on a slow staging that ran past the clock with the user signed in.
   await page.waitForURL((url) => !url.pathname.includes('/openid-connect/'), {
     waitUntil: 'domcontentloaded',
   });
