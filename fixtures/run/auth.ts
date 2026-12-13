@@ -76,7 +76,12 @@ export async function signIn(page: Page, context: BrowserContext, role: Role): P
 
   await submitCredentials(page, role);
 
-  await page.waitForURL((url) => !url.pathname.includes('/openid-connect/'));
+  // `domcontentloaded`, not the default `load`: the Keycloak error is in the
+  // HTML, and the app page's load waits on every request it makes: one slow
+  // backend call held it past the clock with the user already signed in.
+  await page.waitForURL((url) => !url.pathname.includes('/openid-connect/'), {
+    waitUntil: 'domcontentloaded',
+  });
   await failOnRejectedCredentials(page, role);
   await clearRequiredActions(page);
   // Any app page but the log-in one. A callback NextAuth cannot complete sends
@@ -84,7 +89,8 @@ export async function signIn(page: Page, context: BrowserContext, role: Role): P
   // signs in again by itself; `**/app/**` took that stop for the landing, and
   // the session read below came back empty: "No access token … Keys: none".
   await page.waitForURL(
-    (url) => url.pathname.startsWith('/app/') && !url.pathname.startsWith('/app/log-in')
+    (url) => url.pathname.startsWith('/app/') && !url.pathname.startsWith('/app/log-in'),
+    { waitUntil: 'domcontentloaded' }
   );
 
   await Bun.write(authStatePath(role), JSON.stringify(await context.storageState()));
