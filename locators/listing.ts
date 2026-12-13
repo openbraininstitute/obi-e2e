@@ -15,10 +15,18 @@ export function listingError(page: Page) {
     .first();
 }
 
+/**
+ * Only the listing on screen. Since core-web-app #2226 (Next.js Cache
+ * Components) a page you left stays mounted, hidden, under the next one, and
+ * its listing carries the same test ids: the workflows page holds the Data
+ * listing you came from.
+ */
+const SHOWN = { visible: true } as const;
+
 export function entityListing(page: Page) {
-  const table = page.getByTestId('data-table-container');
-  const toolbar = page.getByTestId('data-grid-toolbar');
-  const pagination = page.getByTestId('data-grid-pagination');
+  const table = page.getByTestId('data-table-container').filter(SHOWN);
+  const toolbar = page.getByTestId('data-grid-toolbar').filter(SHOWN);
+  const pagination = page.getByTestId('data-grid-pagination').filter(SHOWN);
   const chooser = page.getByTestId('column-chooser-panel');
   const columnsMenu = chooser.or(page.getByRole('tooltip').filter({ hasNot: chooser }));
 
@@ -30,14 +38,17 @@ export function entityListing(page: Page) {
       .or(toolbar.getByRole('textbox', { name: 'Search' })),
     filters: page
       .getByTestId('toolbar-pill-filters')
-      .or(page.getByRole('button', { name: 'Filters' })),
+      .or(page.getByRole('button', { name: 'Filters' }))
+      .filter(SHOWN),
     columns: page
       .getByTestId('toolbar-pill-columns')
-      .or(page.getByRole('button', { name: 'Columns' })),
+      .or(page.getByRole('button', { name: 'Columns' }))
+      .filter(SHOWN),
     viewToggle: page
       .getByTestId('view-toggle')
-      .or(page.getByRole('button', { name: 'Toggle view' })),
-    advancedFilters: page.getByTestId('advanced-filters-pane'),
+      .or(page.getByRole('button', { name: 'Toggle view' }))
+      .filter(SHOWN),
+    advancedFilters: page.getByTestId('advanced-filters-pane').filter(SHOWN),
     columnsMenu,
     columnToggle: (name: string) =>
       columnsMenu
@@ -47,7 +58,8 @@ export function entityListing(page: Page) {
     columnFilter: (column: string) =>
       page
         .getByTestId(`column-filter-trigger-${column}`)
-        .or(page.getByRole('button', { name: `Filter ${column}` })),
+        .or(page.getByRole('button', { name: `Filter ${column}` }))
+        .filter(SHOWN),
     columnHeader: (column: string) => table.getByRole('columnheader', { name: startsWith(column) }),
     rows: table.getByRole('row'),
     /**
@@ -59,12 +71,16 @@ export function entityListing(page: Page) {
       .getByTestId('data-grid-loading')
       .or(untilTestId(table.getByText(/^Loading \w+$/), 'data-grid-loading')),
     cells: table.getByRole('gridcell'),
-    resultCount: page.getByTestId('data-grid-result-count').or(page.getByText(/[\d,]+ results/)),
+    resultCount: page
+      .getByTestId('data-grid-result-count')
+      .or(page.getByText(/[\d,]+ results/))
+      .filter(SHOWN),
 
     pagination,
     pageSize: page
       .getByTestId('data-grid-page-size')
-      .or(page.getByRole('combobox').filter({ hasText: '/ page' })),
+      .or(page.getByRole('combobox').filter({ hasText: '/ page' }))
+      .filter(SHOWN),
     pageLink: (number: number) =>
       pagination.getByRole('listitem').filter({ hasText: new RegExp(`^${number}$`) }),
   };
