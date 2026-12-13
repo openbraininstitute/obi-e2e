@@ -8,13 +8,6 @@ function startsWith(name: string): RegExp {
   return new RegExp(`^${name.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 }
 
-export function listingError(page: Page) {
-  return page
-    .getByTestId('data-grid-error')
-    .or(page.getByText(/An error occurred while fetching|don't have permission to access/i))
-    .first();
-}
-
 /**
  * Only the listing on screen. Since core-web-app #2226 (Next.js Cache
  * Components) a page you left stays mounted, hidden, under the next one, and
@@ -22,6 +15,14 @@ export function listingError(page: Page) {
  * listing you came from.
  */
 const SHOWN = { visible: true } as const;
+
+export function listingError(page: Page) {
+  return page
+    .getByTestId('data-grid-error')
+    .or(page.getByText(/An error occurred while fetching|don't have permission to access/i))
+    .filter(SHOWN)
+    .first();
+}
 
 export function entityListing(page: Page) {
   const table = page.getByTestId('data-table-container').filter(SHOWN);
