@@ -52,7 +52,7 @@ async function clearRequiredActions(page: Page): Promise<void> {
     const accept = page.getByRole('button', { name: /accept|confirm|submit/i }).first();
     await accept.waitFor({ state: 'visible' });
     await accept.click();
-    await page.waitForURL((url) => url.href !== current);
+    await page.waitForURL((url) => url.href !== current, { waitUntil: 'domcontentloaded' });
   }
 }
 

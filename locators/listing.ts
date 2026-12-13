@@ -55,11 +55,6 @@ export function entityListing(page: Page) {
         .getByTestId(`column-chooser-option-${name}`)
         .or(columnsMenu.getByRole('checkbox', { name, exact: true })),
     columnToggles: columnsMenu.getByRole('checkbox'),
-    columnFilter: (column: string) =>
-      page
-        .getByTestId(`column-filter-trigger-${column}`)
-        .or(page.getByRole('button', { name: `Filter ${column}` }))
-        .filter(SHOWN),
     columnHeader: (column: string) => table.getByRole('columnheader', { name: startsWith(column) }),
     rows: table.getByRole('row'),
     /**
@@ -77,10 +72,6 @@ export function entityListing(page: Page) {
       .filter(SHOWN),
 
     pagination,
-    pageSize: page
-      .getByTestId('data-grid-page-size')
-      .or(page.getByRole('combobox').filter({ hasText: '/ page' }))
-      .filter(SHOWN),
     pageLink: (number: number) =>
       pagination.getByRole('listitem').filter({ hasText: new RegExp(`^${number}$`) }),
   };
