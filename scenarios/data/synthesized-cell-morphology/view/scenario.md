@@ -42,4 +42,5 @@ Expected:
 - These parts of the page are showing:
   "visualizations", "morpho-viewer", "metadata-grid"
   "subject-details", "morphometrics"
-- The action menu offers Copy ID and Download, and nothing else.
+- The action menu offers Copy ID and Download. The "Start workflow" box above it
+  offers Build ME-model. Nothing else.

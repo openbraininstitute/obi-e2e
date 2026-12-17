@@ -1,52 +1,49 @@
-/** The detail page's action menu is exactly the set its type is supposed to show. */
+/** The detail page's buttons are exactly the set its type is supposed to show. */
 
-import type { DetailActions, DetailActionState } from '@fixtures/detail-actions';
+import { SHOWN } from '@locators/helpers';
 import { expect, type Page } from '@playwright/test';
 
-const TEST_ID = {
-  copyId: 'data-view-action-copy-id',
-  simulate: 'data-view-action-simulate',
-  build: 'data-view-action-build',
-  download: 'data-view-action-download',
-  delete: 'data-view-action-delete',
-} as const;
+const PREFIX = 'data-view-action-';
 
 /**
- * The buttons on the open detail page equal `expected`.
+ * The buttons on the open detail page, the action menu and the "Start
+ * workflow" box above it, equal `expected`, and each is enabled.
  *
- * Presence is not enough: an action the type grew, or one it lost, both fail.
- * Enabled and disabled are different states, because a draft entity keeps
- * Simulate and Build on screen and refuses them.
+ * Presence is not enough: a button the type grew, or one it lost, both fail.
+ * Only shown buttons count: a page left behind stays mounted, hidden, with the
+ * same ids (Next.js Cache Components).
  */
 export async function expectDetailActions(
   page: Page,
-  expected: DetailActions | null
+  expected: readonly string[] | null
 ): Promise<void> {
-  const menu = page.getByTestId('data-view-actions');
+  const buttons = page.locator(`[data-testid^="${PREFIX}"]`).filter(SHOWN);
   if (expected === null) {
-    await expect(menu, 'This page should not have an action menu.').toHaveCount(0);
+    await expect(
+      page.getByTestId('data-view-actions').filter(SHOWN),
+      'This page should not have an action menu.'
+    ).toHaveCount(0);
+    await expect(buttons).toHaveCount(0);
     return;
   }
-  await expect(menu).toBeVisible();
+  await expect(page.getByTestId('data-view-actions').filter(SHOWN)).toBeVisible();
 
-  const found = await menu
-    .locator('[data-testid^="data-view-action-"]')
-    .evaluateAll((elements) => elements.map((element) => element.getAttribute('data-testid')));
-  const known = new Set<string>(Object.values(TEST_ID));
-  const unexpected = [...new Set(found.filter((id) => id !== null && !known.has(id)))];
-  expect(unexpected, `The detail menu has an action this check does not know.`).toEqual([]);
+  // The workflow buttons depend on feature flags, which can arrive after the menu.
+  await expect
+    .poll(
+      async () =>
+        (
+          await buttons.evaluateAll((elements) =>
+            elements.map((element) => element.getAttribute('data-testid') ?? '')
+          )
+        )
+          .map((id) => id.slice(PREFIX.length))
+          .toSorted(),
+      'The detail page shows other buttons than its type should.'
+    )
+    .toEqual(expected.toSorted());
 
-  for (const [name, state] of Object.entries(expected) as [
-    keyof DetailActions,
-    DetailActionState,
-  ][]) {
-    const action = menu.getByTestId(TEST_ID[name]);
-    if (state === 'absent') {
-      await expect(action, `${name} is on a page that should not offer it.`).toHaveCount(0);
-      continue;
-    }
-    await expect(action, `${name} is missing.`).toHaveCount(1);
-    if (state === 'enabled') await expect(action).toBeEnabled();
-    else await expect(action).toBeDisabled();
+  for (const id of expected) {
+    await expect(page.getByTestId(PREFIX + id).filter(SHOWN)).toBeEnabled();
   }
 }

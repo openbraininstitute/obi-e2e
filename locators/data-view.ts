@@ -2,7 +2,7 @@
 
 import type { Page } from '@playwright/test';
 
-import { untilTestId } from './helpers';
+import { SHOWN, untilTestId } from './helpers';
 
 const PROPERTY_LABELS: Record<string, string> = {
   mtype: 'M Type',
@@ -29,7 +29,8 @@ export function dataView(page: Page) {
     /** The action menu of the left panel, on the entity's own page. */
     actions,
     copyId: actions.getByTestId('data-view-action-copy-id'),
-    simulate: actions.getByTestId('data-view-action-simulate'),
+    /** In the "Start workflow" box above the menu since core-web-app #2037. */
+    simulate: page.getByTestId('data-view-action-simulate').filter(SHOWN),
     download: actions.getByTestId('data-view-action-download'),
     delete: actions.getByTestId('data-view-action-delete'),
 
