@@ -25,7 +25,7 @@ import {
   sectionTypeLabel,
   uiElementOf,
 } from '@locators/scan-config';
-import { morphologyLocations, morphologyViewer, sceneLoading } from '@locators/viewer';
+import { morphologyLocations, morphologyViewer } from '@locators/viewer';
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { clickUntil, NO_NAVIGATION, untilResponsive } from '../interactions';
@@ -55,12 +55,12 @@ const OPENS_WITHIN = 5_000;
 const PICKS_WITHIN = 45_000;
 
 /**
- * How long the scene beside the form is given to finish drawing.
+ * How long the scene beside the form may hold the main thread while it paints.
  *
- * Editing a block redraws the scene, so the wait belongs before each add
- * rather than once before the form is touched at all.
+ * A paint, not a download: the scene's data loads in a worker, and the form
+ * needs none of it, so how big a circuit is never sets how long a test waits.
  */
-const SCENE_DRAWS_WITHIN = 180_000;
+const SCENE_PAINTS_WITHIN = 180_000;
 
 /**
  * The type obi-one gives the e-model optimisation form's Mechanisms section.
@@ -128,27 +128,24 @@ export class ScanConfigDriver {
   private async addAnEntry(rootElement: string): Promise<void> {
     const add = this.editor.addEntry(rootElement);
 
-    await expect(
-      sceneLoading(this.page),
-      'The scene never finished drawing, so the page never answered again.'
-    ).toHaveCount(0, { timeout: SCENE_DRAWS_WITHIN });
     await expect(async () => {
       /*
-       * The veil leaving means the data arrived, not that it is painted: the
-       * scene paints on the main thread, and pressing "add" is an edit that
-       * paints it again. A frozen page cannot even be searched for the button,
-       * so on CI every 5 s attempt below ran out with it on screen (nbS1,
-       * 2026-12-11 and 2026-12-17). Each attempt waits for five quick frames
-       * first; on an idle page they cost ~80 ms.
+       * The scene beside the form paints on the main thread: when its data
+       * arrives, and again after an edit such as this "add". A frozen page
+       * cannot even be searched for the button, so on CI every 5 s attempt
+       * below ran out with it on screen (nbS1, 2026-12-11 and 2026-12-17).
+       * Each attempt waits for five quick frames first, ~80 ms on an idle page.
+       * Never for the scene to finish loading: nbS1's is a 726 MB download
+       * the form does not use, and a larger circuit would only wait longer.
        */
-      await untilResponsive(this.page, SCENE_DRAWS_WITHIN);
+      await untilResponsive(this.page, SCENE_PAINTS_WITHIN);
       await add.scrollIntoViewIfNeeded({ timeout: 5_000 });
       await add.click({ ...NO_NAVIGATION, timeout: 5_000 });
       await expect(this.editor.variants.first()).toBeVisible({
         timeout: 5_000,
       });
     }, `The editor never offered anything to add to "${rootElement}".`).toPass({
-      timeout: SCENE_DRAWS_WITHIN,
+      timeout: SCENE_PAINTS_WITHIN,
     });
   }
 
@@ -753,7 +750,10 @@ export class ScanConfigDriver {
     const catalogue = picker.panel;
     await expect(catalogue).toBeVisible();
 
-    if (scope !== undefined) await picker.scope(scope).click(NO_NAVIGATION);
+    if (scope !== undefined) {
+      const control = picker.scope(scope);
+      await clickUntil(control.target, control.shown);
+    }
 
     await catalogue.getByRole('textbox', { name: 'Search' }).fill(entity.name);
 

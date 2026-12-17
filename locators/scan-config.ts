@@ -8,7 +8,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { kebabCase } from 'es-toolkit';
 
-import { escapeRegExp, untilTestId } from './helpers';
+import { escapeRegExp, type Scope, scopeControl, untilTestId } from './helpers';
 import { nodesTable } from './viewer';
 
 /** Both attribute names: older deployments use the second, newer ones the first. */
@@ -180,8 +180,7 @@ export function scanConfigModelPicker(page: Page) {
     overlay,
     panel: overlay.getByTestId('data-table-container'),
     /** Public or the project's own: a task result a run registered lives in the project. */
-    scope: (name: 'public' | 'project'): Locator =>
-      overlay.getByTestId(`scope-selector-tab-${name}`),
+    scope: (name: Scope) => scopeControl(overlay, name),
     row: (name: string): Locator => overlay.getByTestId(`data-grid-row-${name}`),
     /** The row of one entity. Its test id carries only the name, which two entities can share. */
     rowWithId: (id: string): Locator =>

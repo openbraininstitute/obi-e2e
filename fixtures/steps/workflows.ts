@@ -144,18 +144,19 @@ export async function openEntityListing(page: Page, selection: ScanConfigSelecti
   if (selection.mode === 'none') return;
 
   // The prerequisite is a page of its own, ahead of the listing and its scope
-  // tabs: the EM circuit build asks for the dataset before it shows a morphology.
+  // control: the EM circuit build asks for the dataset before it shows a morphology.
   if (selection.mode === 'multiple' && selection.prerequisite) {
     await browse.prerequisite(selection.prerequisite).click(NO_NAVIGATION);
   }
 
   await expect(listing.table).toBeVisible();
 
-  // Clicked until the tab reports itself active: a click the listing drops
-  // while it is still settling leaves the search on the public scope, where a
-  // project's own entity is never found.
+  // Clicked until the listing shows that scope alone: a click the listing drops
+  // while it is still settling leaves both scopes on, where a name can match
+  // a public entity and the project's copy of it.
   if (selection.scope) {
-    await clickUntil(browse.scope(selection.scope), browse.activeScope(selection.scope));
+    const scope = browse.scope(selection.scope);
+    await clickUntil(scope.target, scope.shown);
   }
 }
 
