@@ -63,7 +63,7 @@ Steps:
 
 1. Open the column chooser
 2. Turn on each column that starts off:
-   "Segmented spines", "Ion channel models", "Strain"
+   "Project", "Segmented spines", "Ion channel models", "Strain"
 
 Expected:
 
@@ -82,7 +82,7 @@ Steps:
 
 Expected:
 
-- 11 columns are on and 3 are off
+- 12 columns are on and 4 are off
 - No other column is on offer
 
 ## Every E-model filter narrows the listing

@@ -52,22 +52,19 @@ export type Scope = 'public' | 'project';
  * What to click so a listing shows only one scope, and what is on screen once
  * it does.
  *
- * Since core-web-app #1998 the Public / Project tabs are two Visibility toggles
- * in the grid header, one always on. "project" is the Private toggle: a
- * listing shows other projects' public data only, so its private rows are this
- * project's. From both on, a click leaves only the clicked one; from the other
- * one alone it turns both on, so `clickUntil` may take two. The tab stays the
- * fallback until staging and production have #1998.
+ * Two Visibility toggles in the grid header since core-web-app #1998, one
+ * always on. "project" is the Private toggle: a listing shows other projects'
+ * public data only, so its private rows are this project's. From both on, a
+ * click leaves only the clicked one; from the other one alone it turns both
+ * on, so `clickUntil` may take two.
  */
 export function scopeControl(root: Page | Locator, scope: Scope) {
   const [mine, other] = scope === 'public' ? ['public', 'private'] : ['private', 'public'];
-  const tab = root.getByTestId(`scope-selector-tab-${scope}`);
   return {
-    target: root.getByTestId(`visibility-toggle-${mine}`).or(tab).filter(SHOWN),
+    target: root.getByTestId(`visibility-toggle-${mine}`).filter(SHOWN),
     shown: root
       .getByTestId(`visibility-toggle-${other}`)
       .and(root.locator('[aria-pressed="false"]'))
-      .or(tab.and(root.locator('[data-state="active"]')))
       .filter(SHOWN),
   };
 }

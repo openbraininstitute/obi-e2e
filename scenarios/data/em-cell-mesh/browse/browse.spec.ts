@@ -20,6 +20,7 @@ const COLUMNS = [
 ];
 
 const SHOWN_COLUMNS = [
+  'Visibility',
   'Name',
   'Brain region',
   'Species',
@@ -30,6 +31,7 @@ const SHOWN_COLUMNS = [
 ];
 
 const HIDDEN_COLUMNS: string[] = [
+  'Project',
   'Mesh type',
   'Level of detail',
   'M-type',
@@ -93,7 +95,9 @@ test.describe('EM mesh listing', () => {
     await listing.columns.click();
     await expect(listing.columnsMenu).toBeVisible();
 
-    for (const column of SHOWN_COLUMNS.slice(2)) {
+    // Visibility (core-web-app #1998) and the two columns this test always kept stay on.
+
+    for (const column of SHOWN_COLUMNS.slice(3)) {
       await listing.columnToggle(column).click();
     }
 

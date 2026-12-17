@@ -62,7 +62,7 @@ Steps:
 
 1. Open the column chooser
 2. Turn on each column that starts off:
-   "Recording type", "Recording origin", "Strain"
+   "Project", "Recording type", "Recording origin", "Strain"
    "Subject name"
 
 Expected:
@@ -82,7 +82,7 @@ Steps:
 
 Expected:
 
-- 8 columns are on and 4 are off
+- 9 columns are on and 5 are off
 - No other column is on offer
 
 ## Every Single cell electrophysiology filter narrows the listing

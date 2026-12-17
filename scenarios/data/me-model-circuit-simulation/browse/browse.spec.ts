@@ -20,6 +20,7 @@ const COLUMNS = [
 ];
 
 const SHOWN_COLUMNS = [
+  'Visibility',
   'Name',
   'Description',
   'ME-model',
@@ -30,7 +31,7 @@ const SHOWN_COLUMNS = [
   'Lifecycle status',
 ];
 
-const HIDDEN_COLUMNS: string[] = [];
+const HIDDEN_COLUMNS = ['Project'];
 
 const FILTERS = ['Name', 'ME-model', 'Created by', 'Registration date', 'Lifecycle status'];
 
