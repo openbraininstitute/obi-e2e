@@ -160,6 +160,17 @@ export async function openEntityListing(page: Page, selection: ScanConfigSelecti
 }
 
 /**
+ * Whether `url` is a listing search for `term`. The grid sends the term as
+ * entitycore's `ilike_search=*term*`, or as `search=term` for a type that has
+ * no ilike search (core-web-app `query-serializer.ts`).
+ */
+export function searchesFor(url: string, term: string): boolean {
+  const params = new URL(url).searchParams;
+  const sent = params.get('ilike_search') ?? params.get('search');
+  return sent !== null && sent.replace(/^\*|\*$/g, '') === term;
+}
+
+/**
  * Searches the listing for `name` and returns its row, or null when the
  * project holds none.
  *
@@ -174,11 +185,27 @@ export async function searchEntity(
 ): Promise<Locator | null> {
   const listing = entityListing(page);
 
+  /*
+   * The search is debounced: for ~300 ms after typing, the listing shows the
+   * rows from before it with no loading overlay, so a row taken then is the
+   * old one. The new rows replace it under the click, and on CI the click had
+   * scrolled the grid so the searched row never came back into view (nbS1-O1,
+   * 2026-12-17). The overlay covers the request itself, so once the search has
+   * answered, no overlay means the rows are its own.
+   */
+  const searched =
+    (await listing.search.inputValue()) === name
+      ? null
+      : page.waitForResponse((response) => searchesFor(response.url(), name), {
+          timeout: LISTING_LOADS_WITHIN,
+        });
   await listing.search.fill(name);
+  if (searched) {
+    const answer = await searched.catch(() => null);
+    expect(answer, `The listing never sent a search for "${name}".`).not.toBeNull();
+    expect(answer?.ok(), `The search for "${name}" answered ${answer?.status()}.`).toBe(true);
+  }
   await expect(listing.resultCount).toBeVisible();
-  // The search refetches, and a row the old results still show sits under the
-  // loading overlay until the new ones arrive: picked then, the click never
-  // lands. Under load that took longer than a click's thirty seconds.
   await expect(listing.loading, `The listing never finished loading "${name}".`).toBeHidden({
     timeout: LISTING_LOADS_WITHIN,
   });
