@@ -65,7 +65,7 @@ test.describe.configure({ timeout: campaignTimeout(fixture) + 5 * 60_000 });
 async function tourCircuitViewer(page: Page): Promise<void> {
   const viewer = circuitViewer(page);
 
-  await expect(sceneLoading(page)).toBeHidden({ timeout: SCENE_READY_WITHIN });
+  await expect(sceneLoading(page)).toHaveCount(0, { timeout: SCENE_READY_WITHIN });
 
   await clickUntil(viewer.colourBy, viewer.colourByOption('Layer'));
   await viewer.colourByOption('Layer').click(NO_NAVIGATION);
