@@ -132,22 +132,23 @@ export class ScanConfigDriver {
       sceneLoading(this.page),
       'The scene never finished drawing, so the page never answered again.'
     ).toHaveCount(0, { timeout: SCENE_DRAWS_WITHIN });
-    /*
-     * The veil leaving means the data arrived, not that it is painted: the
-     * scene then paints on the main thread, and on CI that froze the page past
-     * the 60 s below with the button on screen (nbS1, 2026-12-11). Five quick
-     * frames say the thread is free; on an idle page they cost ~80 ms.
-     */
-    await untilResponsive(this.page, SCENE_DRAWS_WITHIN);
-
     await expect(async () => {
+      /*
+       * The veil leaving means the data arrived, not that it is painted: the
+       * scene paints on the main thread, and pressing "add" is an edit that
+       * paints it again. A frozen page cannot even be searched for the button,
+       * so on CI every 5 s attempt below ran out with it on screen (nbS1,
+       * 2026-12-11 and 2026-12-17). Each attempt waits for five quick frames
+       * first; on an idle page they cost ~80 ms.
+       */
+      await untilResponsive(this.page, SCENE_DRAWS_WITHIN);
       await add.scrollIntoViewIfNeeded({ timeout: 5_000 });
       await add.click({ ...NO_NAVIGATION, timeout: 5_000 });
       await expect(this.editor.variants.first()).toBeVisible({
         timeout: 5_000,
       });
     }, `The editor never offered anything to add to "${rootElement}".`).toPass({
-      timeout: 60_000,
+      timeout: SCENE_DRAWS_WITHIN,
     });
   }
 
