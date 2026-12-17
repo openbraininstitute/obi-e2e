@@ -92,6 +92,7 @@ Expected:
 Precondition:
 
 1. On the Circuit listing
+2. In the flat view: the hierarchy view offers no values to filter by
 
 Steps:
 

@@ -149,7 +149,17 @@ test.describe('Circuit listing', () => {
 
   test('Every Circuit filter narrows the listing', { tag: AUTHENTICATED }, async ({ page }) => {
     test.slow();
+    const listing = entityListing(page);
+    const subcircuits = listing.columnHeader('Subcircuits');
     await expectListing(page);
+
+    // The hierarchy view, where the listing opens, fetches no facets
+    // (core-web-app's circuit data source), so only the flat view can filter.
+    await expect(subcircuits).toBeVisible();
+    await expect(async () => {
+      if (await subcircuits.isVisible()) await listing.viewToggle.click({ timeout: 5_000 });
+      await expect(subcircuits).toBeHidden({ timeout: 2_000 });
+    }, 'The flat view never opened.').toPass({ timeout: 45_000 });
 
     for (const column of FILTERS) {
       await test.step(column, () => checkFilter(page, column));
