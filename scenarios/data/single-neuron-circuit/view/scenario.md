@@ -43,4 +43,5 @@ Expected:
 - These parts of the page are showing:
   "viewer-scene", "viewer-settings", "metadata-grid"
   "subject-details"
-- The action menu offers Copy ID and Download, and nothing else.
+- The action menu offers Copy ID and Download. The "Start workflow" box above it
+  offers Recording array, Parameterize synapses and Extract circuit. Nothing else.

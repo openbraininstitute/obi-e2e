@@ -42,4 +42,5 @@ Expected:
 - The Ion channel electrophysiology's own page is showing
 - These parts of the page are showing:
   "visualizations", "metadata-grid", "subject-details"
-- The action menu offers Copy ID, Build and Download, and nothing else.
+- The action menu offers Copy ID and Download. The "Start workflow" box above it
+  offers Build ion channel model. Nothing else.

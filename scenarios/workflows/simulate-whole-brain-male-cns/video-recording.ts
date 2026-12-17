@@ -89,7 +89,7 @@ async function tourCircuitViewer(page: Page): Promise<void> {
   const viewer = circuitViewer(page);
   const table = nodeTableFilter(page.getByRole('tabpanel', { name: 'configuration' }));
 
-  await expect(sceneLoading(page)).toBeHidden({ timeout: SCENE_READY_WITHIN });
+  await expect(sceneLoading(page)).toHaveCount(0, { timeout: SCENE_READY_WITHIN });
 
   for (const colour of ['Synapse Class', 'Cell Sub Class', 'Cell Type']) {
     await clickUntil(viewer.colourBy, viewer.colourByOption(colour));
@@ -212,7 +212,7 @@ async function tourSpikePlayer(page: Page): Promise<void> {
   // The scene, and under it the firing rate of the population.
   await expect(player.panel).not.toContainText(/neurons selected/);
   await expect(player.panel).toContainText('Rate (Hz)');
-  await expect(sceneLoading(page)).toBeHidden({ timeout: SCENE_READY_WITHIN });
+  await expect(sceneLoading(page)).toHaveCount(0, { timeout: SCENE_READY_WITHIN });
 
   await player.play.click(NO_NAVIGATION);
   await expect(player.pause).toBeVisible();

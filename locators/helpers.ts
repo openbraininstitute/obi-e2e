@@ -16,6 +16,14 @@ export function escapeRegExp(text: string): string {
 }
 
 /**
+ * Only the element on screen. Since core-web-app #2226 (Next.js Cache
+ * Components) a page you left stays mounted, hidden, under the next one, and
+ * carries the same test ids: the workflows page holds the Data listing you came
+ * from, a circuit's details page the campaign that opened it.
+ */
+export const SHOWN = { visible: true } as const;
+
+/**
  * `fallback`, only on a page where no element carries the test id yet: a
  * deployment from before the id shipped. Staging and production lag the app,
  * so a locator by test id alone would fail there.

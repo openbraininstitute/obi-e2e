@@ -131,7 +131,7 @@ export class ScanConfigDriver {
     await expect(
       sceneLoading(this.page),
       'The scene never finished drawing, so the page never answered again.'
-    ).toBeHidden({ timeout: SCENE_DRAWS_WITHIN });
+    ).toHaveCount(0, { timeout: SCENE_DRAWS_WITHIN });
     /*
      * The veil leaving means the data arrived, not that it is painted: the
      * scene then paints on the main thread, and on CI that froze the page past
