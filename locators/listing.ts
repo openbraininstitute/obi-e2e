@@ -2,19 +2,11 @@
 
 import type { Page } from '@playwright/test';
 
-import { untilTestId } from './helpers';
+import { SHOWN, untilTestId } from './helpers';
 
 function startsWith(name: string): RegExp {
   return new RegExp(`^${name.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 }
-
-/**
- * Only the listing on screen. Since core-web-app #2226 (Next.js Cache
- * Components) a page you left stays mounted, hidden, under the next one, and
- * its listing carries the same test ids: the workflows page holds the Data
- * listing you came from.
- */
-const SHOWN = { visible: true } as const;
 
 export function listingError(page: Page) {
   return page

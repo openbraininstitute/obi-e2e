@@ -1,7 +1,7 @@
 /** The nodes table on a circuit's details page, and the populations it shows. */
 import type { Locator, Page } from '@playwright/test';
 
-import { untilTestId } from './helpers';
+import { SHOWN, untilTestId } from './helpers';
 import { cssEscape } from './scan-config';
 
 /**
@@ -24,7 +24,8 @@ export function detailsNodesTable(page: Page) {
           .filter({ has: page.getByRole('columnheader', { name: 'Synapse class' }) }),
         'circuit-nodes-grid'
       )
-    );
+    )
+    .filter(SHOWN);
   const menu = page.getByTestId('populations-menu-content');
   /** Every population's row, one per population, drawn or not. */
   const rows = menu
@@ -53,16 +54,18 @@ export function detailsNodesTable(page: Page) {
           page.getByRole('button', { name: 'Show nodes table' }),
           'viewer-nodes-table-toggle'
         )
-      ),
+      )
+      .filter(SHOWN),
     grid,
     column: (property: string): Locator =>
       grid.locator(`[role="gridcell"][col-id="${cssEscape(property)}"]`),
     /** How many nodes the chosen population holds: "20 nodes". */
     count: page
       .getByTestId('circuit-nodes-count')
-      .or(untilTestId(page.getByText(/^[\d,]+ nodes$/), 'circuit-nodes-count')),
+      .or(untilTestId(page.getByText(/^[\d,]+ nodes$/), 'circuit-nodes-count'))
+      .filter(SHOWN),
     /** The button that opens the populations menu. */
-    menuTrigger: page.getByTestId('populations-menu-trigger'),
+    menuTrigger: page.getByTestId('populations-menu-trigger').filter(SHOWN),
     menu,
     ofType,
     rows,
