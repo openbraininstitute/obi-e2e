@@ -145,9 +145,8 @@ describe('picking a value from a list', () => {
   }, 30_000);
 });
 
-describe('the value a control is asked for', () => {
-  async function held(markup: string, value: string): Promise<number> {
-    await page.setContent(`
+async function held(markup: string, value: string): Promise<number> {
+  await page.setContent(`
       <div id="scan-config-middle-content">
         <div data-scan-config-block="block_single" data-testid="scan-config-block-stimuli">
           <div data-testid="scan-config-field-timestamps">
@@ -156,10 +155,11 @@ describe('the value a control is asked for', () => {
         </div>
       </div>`);
 
-    const field = scanConfigField(scanConfigEditor(page).block(), 'timestamps');
-    return scanConfigHeld(scanConfigControl(field), value).count();
-  }
+  const field = scanConfigField(scanConfigEditor(page).block(), 'timestamps');
+  return scanConfigHeld(scanConfigControl(field), value).count();
+}
 
+describe('the value a control is asked for', () => {
   // The id core-web-app writes is this one, built from the same kebabCase.
   test('is found under the id the app marks it with', async () => {
     const markup = '<span data-testid="scan-config-held_timestamps-0">Timestamps 0</span>';

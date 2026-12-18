@@ -21,6 +21,11 @@ test('film lays the page out at the guide width and holds each action for the pa
   const page = pageSize(videoSize());
   expect(film({ pace: 1500 })).toEqual({
     viewport: page,
-    video: { mode: 'on', size: page, show: { actions: { duration: 1500 } } },
+    video: {
+      mode: 'on',
+      size: page,
+      fps: 30,
+      show: { actions: { duration: 1500, style: { title: 'display: none' } } },
+    },
   });
 });

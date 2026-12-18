@@ -17,7 +17,7 @@
  *
  * Each joined video is re-encoded to H.264 in a .mov, the file the video
  * guide asks to keep, with the ffmpeg on PATH (`brew install ffmpeg`): the one
- * Playwright ships encodes VP8 but cannot decode it. `--format=mp4` puts the
+ * Playwright ships encodes VP9 but cannot decode it. `--format=mp4` puts the
  * same stream in an mp4; `--format=webm` keeps Playwright's file as it is,
  * at the size the page was laid out (1512x850), and needs no ffmpeg.
  * Playwright records at a fixed 1 Mbit/s, so the H.264 carries the same detail
@@ -153,7 +153,7 @@ function encode(webm: string, format: 'mov' | 'mp4'): string {
   if (!encoder) {
     throw new Error(
       `A ${format} needs an ffmpeg with libx264 on PATH (\`brew install ffmpeg\`): ` +
-        'the one Playwright ships cannot decode the VP8 it recorded. --format=webm needs none.'
+        'the one Playwright ships cannot decode the VP9 it recorded. --format=webm needs none.'
     );
   }
   const out = webm.replace(/\.webm$/, `.${format}`);

@@ -830,11 +830,11 @@ describe('credits on the card', () => {
   });
 });
 
-describe('the outcome donut', () => {
-  function chartIn(card: unknown): Record<string, unknown> | undefined {
-    return collect(card, (node) => node.type === 'Chart.Donut')[0];
-  }
+function chartIn(card: unknown): Record<string, unknown> | undefined {
+  return collect(card, (node) => node.type === 'Chart.Donut')[0];
+}
 
+describe('the outcome donut', () => {
   test('charts each status the run actually produced', () => {
     const card = buildCard({
       ...buildSummary({ suites: [], stats: {} }),
@@ -894,15 +894,15 @@ describe('the outcome donut', () => {
   });
 });
 
+function barIn(card: unknown): Record<string, unknown> | undefined {
+  return collect(card, (node) => node.type === 'Chart.HorizontalBar.Stacked')[0];
+}
+
+function slices(card: unknown): unknown {
+  return (barIn(card)?.data as { data: unknown[] }[] | undefined)?.[0]?.data;
+}
+
 describe('the credits bar', () => {
-  function barIn(card: unknown): Record<string, unknown> | undefined {
-    return collect(card, (node) => node.type === 'Chart.HorizontalBar.Stacked')[0];
-  }
-
-  function slices(card: unknown): unknown {
-    return (barIn(card)?.data as { data: unknown[] }[] | undefined)?.[0]?.data;
-  }
-
   test('splits the budget into spent, returned and stranded', () => {
     const card = buildCard(
       spentSummary({

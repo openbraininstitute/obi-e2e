@@ -155,10 +155,10 @@ Expected:
 - The results tab is enabled
 `;
 
-describe('skeleton, the workflow shapes', () => {
-  const workflow = () =>
-    parseCasebook(WORKFLOW, 'scenarios/workflows/build-synaptome/scenario.md').casebook;
+const workflow = () =>
+  parseCasebook(WORKFLOW, 'scenarios/workflows/build-synaptome/scenario.md').casebook;
 
+describe('skeleton, the workflow shapes', () => {
   test('After comes through as the first comment', () => {
     const { text } = skeleton(workflow(), null, 'x.spec.ts');
 
