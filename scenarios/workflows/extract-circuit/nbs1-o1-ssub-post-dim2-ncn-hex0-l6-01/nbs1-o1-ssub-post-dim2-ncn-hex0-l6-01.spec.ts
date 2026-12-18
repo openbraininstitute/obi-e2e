@@ -65,10 +65,12 @@ test.describe('Circuit extraction from nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01', (
         if (names.length === 1) {
           // The viewer draws no populations menu for a circuit of one population
           // (core-web-app circuit-scene.tsx), so the table, loaded, says there is none.
-          await clickUntil(nodes.show, nodes.grid);
+          await expect(nodes.grid).toBeVisible();
           await expect(nodes.menuTrigger).toHaveCount(0);
-          const neurons = cardCount(configuration, 'Number of neurons');
-          await expect(nodes.count).toHaveText(`${neurons.toLocaleString('en-US')} nodes`);
+          const total = cardCount(configuration, 'Number of neurons').toLocaleString('en-US');
+          await expect(nodes.count).toHaveText(
+            new RegExp(`^0/${total} selected\\s*${total}/${total} showing$`)
+          );
         } else {
           await clickUntil(nodes.menuTrigger, nodes.menu);
           // Every population the seed names, and no other: the virtual ones are

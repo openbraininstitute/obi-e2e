@@ -130,7 +130,7 @@ Steps:
 
 1. Close the download panel
 2. Press "View details" on the circuit's card
-3. Open the populations menu, or the nodes table where there is no menu
+3. Open the populations menu where there is one: the nodes table is open in its pane under the 3D view
 
 Expected:
 

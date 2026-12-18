@@ -61,7 +61,7 @@ test.describe('Circuit extraction from Allen-V1', () => {
         // Last, because the details open in this tab and the campaign is left behind.
         await openCircuitDetails(page);
         const nodes = detailsNodesTable(page);
-        await clickUntil(nodes.show, nodes.grid);
+        await expect(nodes.grid).toBeVisible();
         await clickUntil(nodes.menuTrigger, nodes.menu);
         // Each type the seed names is there once, holding as many nodes as it
         // says; a non-virtual type it does not name is not there at all.
@@ -69,7 +69,10 @@ test.describe('Circuit extraction from Allen-V1', () => {
         for (const [type, count] of Object.entries(populations)) {
           await expect(nodes.ofType(type)).toHaveCount(1);
           await nodes.choose(type).click(NO_NAVIGATION);
-          await expect(nodes.count).toHaveText(`${count.toLocaleString('en-US')} nodes`);
+          const total = count.toLocaleString('en-US');
+          await expect(nodes.count).toHaveText(
+            new RegExp(`^0/${total} selected\\s*${total}/${total} showing$`)
+          );
         }
         for (const absent of NON_VIRTUAL_TYPES.filter((type) => !(type in populations))) {
           await expect(nodes.ofType(absent)).toHaveCount(0);
