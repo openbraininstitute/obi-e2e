@@ -1,5 +1,6 @@
+import { readEntity } from '@api/entities';
 import { expectDetailActions } from '@fixtures/checks/detail-actions';
-import { detailActions } from '@fixtures/detail-actions';
+import { detailActions, type ModelFlags } from '@fixtures/detail-actions';
 import { entitySlug, ExtendedEntitiesTypeDict as Type } from '@fixtures/entity-types';
 import { routes } from '@fixtures/routes';
 import { AUTHENTICATED } from '@fixtures/tags';
@@ -51,9 +52,12 @@ test.describe('Synaptome details', () => {
     const view = dataView(page);
 
     await view.viewDetails.click();
-    await expect(page).toHaveURL(new RegExp(`/data/view/${SLUG}/[0-9a-f-]+/`));
+    const opened = new RegExp(`/data/view/${SLUG}/([0-9a-f-]+)/`);
+    await expect(page).toHaveURL(opened);
 
-    await expectDetailActions(page, detailActions(Type.SingleNeuronCircuit));
+    const [, id = ''] = opened.exec(page.url()) ?? [];
+    const circuit = await readEntity<ModelFlags>('Circuit', id);
+    await expectDetailActions(page, detailActions(Type.SingleNeuronCircuit, circuit));
 
     for (const name of SECTIONS) {
       await expect(view.section(name).first()).toBeVisible();
