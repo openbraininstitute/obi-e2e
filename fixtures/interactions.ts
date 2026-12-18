@@ -54,6 +54,17 @@ export async function clickUntil(target: Locator, shows: Locator): Promise<void>
 }
 
 /**
+ * The test lock of the pages that paint a whole brain in WebGL. On a runner
+ * with no GPU the painting is all CPU, and four of them at once (four workers,
+ * four atlas tests) held a page's thread past every clock: a click was sent
+ * and never handled, then passed on retry once its neighbours were done. One
+ * at a time, and the other workers keep running everything else.
+ *
+ * `test.describe.configure({ lock: WHOLE_BRAIN_SCENE })`
+ */
+export const WHOLE_BRAIN_SCENE = 'whole-brain-scene';
+
+/**
  * A frame this soon after the last is one from a thread that answers.
  *
  * Not one from a smooth page: the atlas alone draws 120 frames a second once

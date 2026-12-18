@@ -11,7 +11,7 @@
 
 import { openGroups } from '@fixtures/checks/campaign-output';
 import { clickUntil, NO_NAVIGATION } from '@fixtures/interactions';
-import { film, hideActionLabel, lastFrame } from '@fixtures/recording';
+import { film, lastFrame } from '@fixtures/recording';
 import { callout } from '@fixtures/recording/callout';
 import { focusOn, pullBack } from '@fixtures/recording/camera';
 import { renameEntry } from '@fixtures/recording/steps';
@@ -264,8 +264,6 @@ test(
   async ({ page, context, baseURL, workspace }) => {
     if (!baseURL) throw new Error('The film needs a base URL to set the feature flag on.');
     await enableFeature(context, MORPHOLOGIES_FLAG, baseURL);
-    await hideActionLabel(page);
-
     await test.step('The fly circuits', async () => {
       const card = entityCard(page);
 

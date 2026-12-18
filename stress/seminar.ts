@@ -177,6 +177,8 @@ const results: Results = {
 
 let stopping = false;
 let interrupts = 0;
+// A function, not `interrupts >= 2` inline: the SIGINT handler changes it, which a loop condition rule cannot see.
+const leaving = () => interrupts >= 2;
 process.on('SIGINT', () => {
   interrupts += 1;
   if (interrupts === 1) {
@@ -855,7 +857,6 @@ async function main(): Promise<void> {
   log(`every student is through: ${launched} simulations launched, watching them now`);
 
   const deadline = Date.now() + WATCH_MS;
-  const leaving = () => interrupts >= 2;
   while (inFlight().length > 0 && Date.now() < deadline && !leaving()) {
     await sleep(POLL_MS);
     const open = inFlight();

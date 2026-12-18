@@ -9,7 +9,7 @@
  */
 
 import { NO_NAVIGATION } from '@fixtures/interactions';
-import { film, hideActionLabel, lastFrame } from '@fixtures/recording';
+import { film, lastFrame } from '@fixtures/recording';
 import { callout } from '@fixtures/recording/callout';
 import { focusOn, pullBack } from '@fixtures/recording/camera';
 import {
@@ -56,8 +56,6 @@ test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 test.describe.configure({ timeout: campaignTimeout(fixture) + 5 * 60_000 });
 
 test('Paired neurons simulation, in one take', { tag: CREDITS }, async ({ page, workspace }) => {
-  await hideActionLabel(page);
-
   await test.step('The Workflows page', async () => {
     await openWorkflowsHub(page, workspace);
     await callout(

@@ -1,4 +1,4 @@
-import { NO_NAVIGATION, untilResponsive } from '@fixtures/interactions';
+import { NO_NAVIGATION, untilResponsive, WHOLE_BRAIN_SCENE } from '@fixtures/interactions';
 import { AUTHENTICATED } from '@fixtures/tags';
 import { expect, test } from '@fixtures/test';
 import type { Page } from '@playwright/test';
@@ -33,6 +33,8 @@ async function flip(page: Page): Promise<void> {
   await untilResponsive(page, SETTLES_WITHIN);
   await atlasPanel(page).countOrDensity.click(NO_NAVIGATION);
 }
+
+test.describe.configure({ lock: WHOLE_BRAIN_SCENE });
 
 test.describe('The atlas and its neuron counts', () => {
   test.beforeEach(async ({ page, workspace }) => {

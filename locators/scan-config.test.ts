@@ -108,6 +108,12 @@ describe('the block being edited', () => {
   });
 });
 
+async function optionFor(field: string, label: string) {
+  const block = scanConfigEditor(page).block();
+  const control = scanConfigControl(scanConfigField(block, field));
+  return (await scanConfigOptions(control)).option(label);
+}
+
 describe('the options one control offers', () => {
   /*
    * Two reference fields, each offering "Distribution 1", each with its dropdown
@@ -131,12 +137,6 @@ describe('the options one control offers', () => {
     <div>
       <span data-testid="scan-config-option-Distribution 1" data-scan-config-option-of="conductance">Distribution 1</span>
     </div>`;
-
-  async function optionFor(field: string, label: string) {
-    const block = scanConfigEditor(page).block();
-    const control = scanConfigControl(scanConfigField(block, field));
-    return (await scanConfigOptions(control)).option(label);
-  }
 
   test('are the ones that control owns, so a shared label is not ambiguous', async () => {
     await page.setContent(twoDropdownsSameLabel);
