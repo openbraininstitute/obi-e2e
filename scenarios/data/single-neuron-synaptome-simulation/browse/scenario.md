@@ -49,7 +49,7 @@ Steps:
 
 Expected:
 
-- 9 columns are on and 0 are off
+- 10 columns are on and 1 is off
 - No other column is on offer
 
 ## Every Synaptome (legacy) filter narrows the listing

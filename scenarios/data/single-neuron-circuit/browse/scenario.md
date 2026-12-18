@@ -65,7 +65,7 @@ Steps:
 
 Expected:
 
-- 12 columns are on and 0 are off
+- 13 columns are on and 1 is off
 - No other column is on offer
 
 ## Every Synaptome filter narrows the listing

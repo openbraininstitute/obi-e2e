@@ -2,7 +2,7 @@
 
 import { columnFilter, filterKind } from '@locators/column-filter';
 import { entityListing, listingError } from '@locators/listing';
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 
 import { NO_NAVIGATION } from '../interactions';
 import { expectListing } from './listing';
@@ -128,13 +128,32 @@ export async function checkFilter(page: Page, column: string): Promise<void> {
 
   switch (kind) {
     case 'facet': {
-      const arrived = await filter.options
-        .first()
-        .waitFor({ state: 'visible', timeout: 20_000 })
-        .then(() => true)
-        .catch(() => false);
+      // Reopened while waiting: the facets land seconds after the panel opens
+      // (8 s for synthesized morphologies), and that re-render unmounts it,
+      // which read as "no options" and skipped a filter of 342 regions.
+      const arrived = await expect(async () => {
+        if (!(await filter.panel.isVisible().catch(() => false))) {
+          await filter.trigger(column).click({ ...NO_NAVIGATION, timeout: 5_000 });
+        }
+        await expect(filter.options.first()).toBeVisible({ timeout: 2_000 });
+      })
+        .toPass({ timeout: 20_000 })
+        .then(
+          () => true,
+          () => false
+        );
 
-      if (!arrived) break;
+      // Data with no value for this column offers none (neuron densities have
+      // no e-type); a listing with rows says so in the report, not in silence.
+      if (!arrived) {
+        if (before > 0) {
+          test.info().annotations.push({
+            type: 'filter not checked',
+            description: `"${column}" offered no options on a listing of ${before}`,
+          });
+        }
+        break;
+      }
       applied = true;
 
       let expected = Number.NaN;

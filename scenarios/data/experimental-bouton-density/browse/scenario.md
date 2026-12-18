@@ -62,7 +62,7 @@ Steps:
 
 1. Open the column chooser
 2. Turn on each column that starts off:
-   "Name", "Strain", "Subject name"
+   "Project", "Name", "Strain", "Subject name"
 
 Expected:
 
@@ -81,7 +81,7 @@ Steps:
 
 Expected:
 
-- 8 columns are on and 3 are off
+- 9 columns are on and 4 are off
 - No other column is on offer
 
 ## Every Bouton density filter narrows the listing

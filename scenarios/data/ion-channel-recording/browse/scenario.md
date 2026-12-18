@@ -63,7 +63,7 @@ Steps:
 
 1. Open the column chooser
 2. Turn on each column that starts off:
-   "Ion channel label", "Gene", "Validation passed"
+   "Project", "Ion channel label", "Gene", "Validation passed"
    "Validation name", "Recording type", "Strain"
    "Subject name"
 
@@ -84,7 +84,7 @@ Steps:
 
 Expected:
 
-- 10 columns are on and 7 are off
+- 11 columns are on and 8 are off
 - No other column is on offer
 
 ## Every Ion channel electrophysiology filter narrows the listing

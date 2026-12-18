@@ -1,5 +1,7 @@
+import { clickUntil } from '@fixtures/interactions';
 import { AUTHENTICATED } from '@fixtures/tags';
 import { expect, test } from '@fixtures/test';
+import { WIDE_VIEWPORT } from '@fixtures/viewport';
 import { columnFilter } from '@locators/column-filter';
 import { entityListing } from '@locators/listing';
 import type { Page } from '@playwright/test';
@@ -24,6 +26,8 @@ function count(text: string): number {
   return Number(text.replace(/[^\d]/g, ''));
 }
 
+test.use(WIDE_VIEWPORT);
+
 test.describe('Notebooks', () => {
   test.beforeEach(async ({ page, workspace }) => {
     await page.goto(notebooksRoute(workspace.labId, workspace.projectId));
@@ -34,9 +38,8 @@ test.describe('Notebooks', () => {
   test('See the notebooks the platform publishes', { tag: AUTHENTICATED }, async ({ page }) => {
     const view = notebooks(page);
 
-    await expect(view.scope('public')).toBeVisible();
-    await expect(view.scope('project')).toBeVisible();
-    await expect(view.scope('public')).toHaveAttribute('aria-selected', 'true');
+    await expect(view.scope('public').target).toHaveAttribute('aria-pressed', 'true');
+    await expect(view.scope('project').target).toHaveAttribute('aria-pressed', 'true');
 
     expect(count(await stated(page).innerText())).toBeGreaterThan(0);
 
@@ -130,9 +133,11 @@ test.describe('Notebooks', () => {
     const view = notebooks(page);
     const listing = entityListing(page);
 
-    await view.scope('project').click();
+    const project = view.scope('project');
+    await clickUntil(project.target, project.shown);
 
-    await expect(view.scope('project')).toHaveAttribute('aria-selected', 'true');
+    await expect(view.scope('public').target).toHaveAttribute('aria-pressed', 'false');
+    await expect(listing.visibilityMarks('public')).toHaveCount(0);
     await expect(page).toHaveURL(/\/notebooks\//);
 
     for (const column of COLUMNS) {

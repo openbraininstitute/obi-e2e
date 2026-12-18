@@ -21,6 +21,7 @@ const COLUMNS = [
 ];
 
 const SHOWN_COLUMNS = [
+  'Visibility',
   'Name',
   'Description',
   'ME-model',
@@ -33,7 +34,7 @@ const SHOWN_COLUMNS = [
   'Lifecycle status',
 ];
 
-const HIDDEN_COLUMNS: string[] = ['ME-model validation status', 'Contributors'];
+const HIDDEN_COLUMNS: string[] = ['Project', 'ME-model validation status', 'Contributors'];
 
 const FILTERS = [
   'Name',
@@ -98,7 +99,9 @@ test.describe('Synaptome (legacy) listing', () => {
       await listing.columns.click();
       await expect(listing.columnsMenu).toBeVisible();
 
-      for (const column of SHOWN_COLUMNS.slice(2)) {
+      // Visibility (core-web-app #1998) and the two columns this test always kept stay on.
+
+      for (const column of SHOWN_COLUMNS.slice(3)) {
         await listing.columnToggle(column).click();
       }
 

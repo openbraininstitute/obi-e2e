@@ -25,6 +25,9 @@ export function entityListing(page: Page) {
 
   return {
     table,
+    /** Rows marked public or private in the Visibility column (core-web-app #1998). */
+    visibilityMarks: (visibility: 'public' | 'private') =>
+      table.getByTestId('visibility-mark').and(page.locator(`[data-visibility="${visibility}"]`)),
     toolbar,
     search: toolbar
       .getByTestId('data-grid-search')

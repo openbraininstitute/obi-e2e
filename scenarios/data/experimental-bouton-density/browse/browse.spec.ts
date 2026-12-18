@@ -20,6 +20,7 @@ const COLUMNS = [
 ];
 
 const SHOWN_COLUMNS = [
+  'Visibility',
   'Brain region',
   'Species',
   'M-type',
@@ -30,7 +31,7 @@ const SHOWN_COLUMNS = [
   'Lifecycle status',
 ];
 
-const HIDDEN_COLUMNS: string[] = ['Name', 'Strain', 'Subject name'];
+const HIDDEN_COLUMNS: string[] = ['Project', 'Name', 'Strain', 'Subject name'];
 
 const FILTERS = ['Brain region', 'Species', 'M-type', 'Contributors', 'Lifecycle status'];
 
@@ -85,7 +86,9 @@ test.describe('Bouton density listing', () => {
       await listing.columns.click();
       await expect(listing.columnsMenu).toBeVisible();
 
-      for (const column of SHOWN_COLUMNS.slice(2)) {
+      // Visibility (core-web-app #1998) and the two columns this test always kept stay on.
+
+      for (const column of SHOWN_COLUMNS.slice(3)) {
         await listing.columnToggle(column).click();
       }
 

@@ -63,7 +63,7 @@ Steps:
 
 1. Open the column chooser
 2. Turn on each column that starts off:
-   "Has morphologies", "Has point neurons", "Has electrical cell models"
+   "Project", "Has morphologies", "Has point neurons", "Has electrical cell models"
    "Has spines", "Strain", "Subject name"
    "Contributors"
 
@@ -84,7 +84,7 @@ Steps:
 
 Expected:
 
-- 15 columns are on and 7 are off
+- 16 columns are on and 8 are off
 - No other column is on offer
 
 ## Every Circuit filter narrows the listing
@@ -92,6 +92,7 @@ Expected:
 Precondition:
 
 1. On the Circuit listing
+2. In the flat view: the hierarchy view offers no values to filter by
 
 Steps:
 
@@ -125,7 +126,7 @@ Steps:
 Expected:
 
 - The "Subcircuits" column is gone
-- The "Lifecycle status" column is showing instead
+- Scrolled to its right end, the table shows the "Lifecycle status" column
 
 Steps:
 

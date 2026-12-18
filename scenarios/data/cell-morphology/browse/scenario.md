@@ -65,7 +65,7 @@ Steps:
 
 1. Open the column chooser
 2. Turn on each column that starts off:
-   "Generation type", "Protocol design", "Protocol name"
+   "Project", "Generation type", "Protocol design", "Protocol name"
    "Protocol document", "Strain", "Subject name"
    "Segmented spines"
 
@@ -86,7 +86,7 @@ Steps:
 
 Expected:
 
-- 8 columns are on and 7 are off
+- 9 columns are on and 8 are off
 - No other column is on offer
 
 ## Every Morphology filter narrows the listing
@@ -132,3 +132,22 @@ Steps:
 Expected:
 
 - The first results are showing again
+
+## Show only my project's morphologies
+
+Precondition:
+
+1. On the Morphology listing
+
+Expected:
+
+- The "Public" and "Private" visibility filters are both on
+
+Steps:
+
+1. Keep only the "Private" visibility filter on
+
+Expected:
+
+- The "Public" visibility filter is off
+- No public morphology is listed

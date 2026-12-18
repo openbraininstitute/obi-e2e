@@ -62,7 +62,7 @@ Steps:
 
 1. Open the column chooser
 2. Turn on each column that starts off:
-   "Generation type", "Protocol design", "Protocol name"
+   "Project", "Generation type", "Protocol design", "Protocol name"
    "Protocol document", "Strain", "Subject name"
    "Segmented spines"
 
@@ -83,7 +83,7 @@ Steps:
 
 Expected:
 
-- 8 columns are on and 7 are off
+- 9 columns are on and 8 are off
 - No other column is on offer
 
 ## Every Synthesized morphology filter narrows the listing

@@ -2,6 +2,8 @@
 
 import type { Locator, Page } from '@playwright/test';
 
+import { type Scope, scopeControl } from './helpers';
+
 export function lowCredits(page: Page) {
   const marked = page.getByTestId('low-credits-notice');
   const notice = marked.or(
@@ -48,11 +50,7 @@ export function workflowsHub(page: Page) {
 
 export function workflowBrowse(page: Page) {
   return {
-    scope: (name: 'public' | 'project'): Locator => page.getByTestId(`scope-selector-tab-${name}`),
-
-    /** The same tab, once the listing shows that scope. Both halves are one element. */
-    activeScope: (name: 'public' | 'project'): Locator =>
-      page.getByTestId(`scope-selector-tab-${name}`).and(page.locator('[data-state="active"]')),
+    scope: (name: Scope) => scopeControl(page, name),
 
     // A prerequisite is a card, and different workflows draw it as a radio or a button.
     prerequisite: (name: string): Locator =>

@@ -15,8 +15,6 @@ test.describe('Data page', () => {
     const data = dataPage(page);
 
     await expect(data.layout).toBeVisible();
-    await expect(data.scope.public).toBeVisible();
-    await expect(data.scope.project).toBeVisible();
 
     for (const section of ['experimental', 'models', 'simulations'] as const) {
       await expect(data.section(section)).toBeVisible();
@@ -33,17 +31,5 @@ test.describe('Data page', () => {
 
     await expect(data.dataType(/^E-model/)).toBeVisible();
     await expect(data.dataType(/^Morphology/)).toBeHidden();
-  });
-
-  test("Switch to my project's data", { tag: AUTHENTICATED }, async ({ page, workspace }) => {
-    const data = dataPage(page);
-
-    await data.scope.project.click();
-
-    await expect(data.scope.project).toHaveAttribute('aria-selected', 'true');
-    await expect(page).toHaveURL(
-      new RegExp(`${routes.data(workspace.labId, workspace.projectId)}`)
-    );
-    await expect(data.typeList).toBeVisible();
   });
 });
