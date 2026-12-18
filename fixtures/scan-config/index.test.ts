@@ -13,6 +13,9 @@ import {
   unreadCircuitExpectations,
 } from './index';
 
+const A = { name: 'a', id: 'a-id' };
+const B = { name: 'b', id: 'b-id' };
+
 test('every scan-config fixture has a valid envelope', () => {
   const files = seedFiles();
   expect(files.length).toBeGreaterThan(0);
@@ -41,7 +44,7 @@ test('a single selection takes exactly one entity', () => {
     env: ['staging'],
     workflow: { label: 'Synaptome', type: 'build-synaptome-campaign' },
     schemaName: 'MEModelSynapticModelPlacementScanConfig',
-    selection: { mode: 'single', entities: ['a', 'b'] },
+    selection: { mode: 'single', entities: [A, B] },
     cases: [{ name: 'one', config: { info: {} }, expect: { coordinateCount: 1 } }],
   };
 
@@ -63,35 +66,92 @@ function seedWithCases(selection: unknown, cases: unknown[]) {
 
 const oneCase = { config: { info: {} }, expect: { coordinateCount: 1 } };
 
+const NBS1 = { name: 'nbS1', id: 'nbs1-id' };
+const NBS1_O1 = { name: 'nbS1-O1', id: 'nbs1-o1-id' };
+
 test('a case picks the entity it names, and the others the seed one', () => {
   const fixture = parseScanConfigFixture(
-    seedWithCases({ mode: 'single', scope: 'public', entities: ['nbS1'] }, [
+    seedWithCases({ mode: 'single', scope: 'public', entities: [NBS1] }, [
       { name: 'the seed circuit', ...oneCase },
-      { name: 'another circuit', entity: 'nbS1-O1', ...oneCase },
+      { name: 'another circuit', entity: NBS1_O1, ...oneCase },
     ]),
     'seed.json'
   );
 
   expect(fixture.cases.map((entry) => entry.selection)).toEqual([
-    { mode: 'single', scope: 'public', entities: ['nbS1'] },
-    { mode: 'single', scope: 'public', entities: ['nbS1-O1'] },
+    { mode: 'single', scope: 'public', entities: [NBS1] },
+    { mode: 'single', scope: 'public', entities: [NBS1_O1] },
   ]);
   // The form-only test still opens on the seed's own pick.
-  expect(fixture.selection).toEqual({ mode: 'single', scope: 'public', entities: ['nbS1'] });
+  expect(fixture.selection).toEqual({ mode: 'single', scope: 'public', entities: [NBS1] });
 });
 
 test('a case names its own entity only in place of a single pick', () => {
-  for (const selection of [{ mode: 'none' }, { mode: 'multiple', entities: ['a', 'b'] }]) {
-    const fixture = seedWithCases(selection, [{ name: 'one', entity: 'c', ...oneCase }]);
+  for (const selection of [{ mode: 'none' }, { mode: 'multiple', entities: [A, B] }]) {
+    const fixture = seedWithCases(selection, [{ name: 'one', entity: NBS1, ...oneCase }]);
     expect(() => parseScanConfigFixture(fixture, 'bad.json')).toThrow(/entity replaces a single/);
   }
 });
 
-test('a blank case entity is rejected', () => {
-  const fixture = seedWithCases({ mode: 'single', entities: ['a'] }, [
-    { name: 'one', entity: ' ', ...oneCase },
+test('a blank case entity name is rejected', () => {
+  const fixture = seedWithCases({ mode: 'single', entities: [A] }, [
+    { name: 'one', entity: { name: ' ', id: 'x' }, ...oneCase },
   ]);
-  expect(() => parseScanConfigFixture(fixture, 'bad.json')).toThrow(/cases\[0\]\.entity/);
+  expect(() => parseScanConfigFixture(fixture, 'bad.json')).toThrow(/cases\[0\]\.entity\.name/);
+});
+
+test('an entity named without its id is rejected', () => {
+  for (const entity of ['nbS1', { name: 'nbS1' }]) {
+    const fixture = seedWithCases({ mode: 'single', entities: [entity] }, [
+      { name: 'one', ...oneCase },
+    ]);
+    expect(() => parseScanConfigFixture(fixture, 'bad.json')).toThrow(/entities\[0\]/);
+  }
+});
+
+test('an entity the run registers, picked from the project, goes without an id', () => {
+  const fixture = parseScanConfigFixture(
+    seedWithCases({ mode: 'single', scope: 'project', entities: [{ name: 'built' }] }, [
+      { name: 'one', ...oneCase },
+    ]),
+    'seed.json'
+  );
+  expect(fixture.selection).toEqual({
+    mode: 'single',
+    scope: 'project',
+    entities: [{ name: 'built' }],
+  });
+});
+
+test("an id given per deployment resolves to this deployment's", () => {
+  const seed = seedWithCases(
+    { mode: 'single', entities: [{ name: 'nbS1', id: { staging: 's-id', production: 'p-id' } }] },
+    [{ name: 'one', ...oneCase }]
+  );
+  const declared = process.env.E2E_ENV;
+  try {
+    for (const [env, id] of [
+      ['staging', 's-id'],
+      ['production', 'p-id'],
+    ]) {
+      process.env.E2E_ENV = env;
+      expect(parseScanConfigFixture(seed, 'seed.json').selection).toEqual({
+        mode: 'single',
+        entities: [{ name: 'nbS1', id }],
+      });
+    }
+  } finally {
+    if (declared === undefined) delete process.env.E2E_ENV;
+    else process.env.E2E_ENV = declared;
+  }
+});
+
+test('an id given per deployment names both', () => {
+  const fixture = seedWithCases(
+    { mode: 'single', entities: [{ name: 'nbS1', id: { staging: 's-id' } }] },
+    [{ name: 'one', ...oneCase }]
+  );
+  expect(() => parseScanConfigFixture(fixture, 'bad.json')).toThrow(/id\.production/);
 });
 
 test('a coordinate count below one is rejected', () => {
@@ -101,7 +161,7 @@ test('a coordinate count below one is rejected', () => {
     env: ['staging'],
     workflow: { label: 'Synaptome', type: 'build-synaptome-campaign' },
     schemaName: 'MEModelSynapticModelPlacementScanConfig',
-    selection: { mode: 'single', entities: ['a'] },
+    selection: { mode: 'single', entities: [A] },
     cases: [{ name: 'none', config: { info: {} }, expect: { coordinateCount: 0 } }],
   };
 
@@ -115,7 +175,7 @@ test('a fixture still using a single config is rejected with a pointer', () => {
     env: ['staging'],
     workflow: { label: 'Synaptome', type: 'build-synaptome-campaign' },
     schemaName: 'MEModelSynapticModelPlacementScanConfig',
-    selection: { mode: 'single', entities: ['a'] },
+    selection: { mode: 'single', entities: [A] },
     config: { info: {} },
     cases: [{ name: 'one', config: { info: {} }, expect: { coordinateCount: 1 } }],
   };
@@ -129,7 +189,7 @@ test('a fixture that declares no env at all is rejected', () => {
     activity: 'build',
     workflow: { label: 'Synaptome', type: 'build-synaptome-campaign' },
     schemaName: 'MEModelSynapticModelPlacementScanConfig',
-    selection: { mode: 'single', entities: ['a'] },
+    selection: { mode: 'single', entities: [A] },
     cases: [{ name: 'one', config: { info: {} }, expect: { coordinateCount: 1 } }],
   };
 
@@ -143,7 +203,7 @@ test('an empty env is allowed, and means the fixture runs nowhere', () => {
     env: [],
     workflow: { label: 'Synaptome', type: 'build-synaptome-campaign' },
     schemaName: 'MEModelSynapticModelPlacementScanConfig',
-    selection: { mode: 'single', entities: ['a'] },
+    selection: { mode: 'single', entities: [A] },
     cases: [{ name: 'one', config: { info: {} }, expect: { coordinateCount: 1 } }],
   };
 
@@ -159,7 +219,7 @@ test('a fixture naming a deployment that does not exist is rejected', () => {
     env: ['staging', 'sandbox'],
     workflow: { label: 'Synaptome', type: 'build-synaptome-campaign' },
     schemaName: 'MEModelSynapticModelPlacementScanConfig',
-    selection: { mode: 'single', entities: ['a'] },
+    selection: { mode: 'single', entities: [A] },
     cases: [{ name: 'one', config: { info: {} }, expect: { coordinateCount: 1 } }],
   };
 
@@ -173,7 +233,7 @@ function fixtureWithCompleted(completed: unknown) {
     env: ['staging'],
     workflow: { label: 'Synaptome', type: 'build-synaptome-campaign' },
     schemaName: 'MEModelSynapticModelPlacementScanConfig',
-    selection: { mode: 'single', entities: ['a'] },
+    selection: { mode: 'single', entities: [A] },
     cases: [{ name: 'one', config: { info: {} }, expect: { coordinateCount: 1, completed } }],
   };
 }
@@ -212,7 +272,7 @@ test('a fixture still naming a built entity is rejected with a pointer', () => {
     env: ['staging'],
     workflow: { label: 'Synaptome', type: 'build-synaptome-campaign' },
     schemaName: 'MEModelSynapticModelPlacementScanConfig',
-    selection: { mode: 'single', entities: ['a'] },
+    selection: { mode: 'single', entities: [A] },
     cases: [
       {
         name: 'one',

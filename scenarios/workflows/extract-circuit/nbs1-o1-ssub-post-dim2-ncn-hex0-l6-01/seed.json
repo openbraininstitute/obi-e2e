@@ -10,7 +10,12 @@
   "selection": {
     "mode": "single",
     "scope": "public",
-    "entities": ["nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01"]
+    "entities": [
+      {
+        "name": "nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01",
+        "id": "7ecba7b2-65ff-4710-b43f-85d1176a96f7"
+      }
+    ]
   },
   "cases": [
     {

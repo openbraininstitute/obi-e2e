@@ -9,7 +9,9 @@
   "schemaName": "SynapseParameterizationScanConfig",
   "selection": {
     "mode": "single",
-    "entities": ["nbS1-O1__202247__cADpyr__L5_TPC_A"]
+    "entities": [
+      { "name": "nbS1-O1__202247__cADpyr__L5_TPC_A", "id": "82bae430-aff9-46b1-8ce7-e616bc733ed2" }
+    ]
   },
   "cases": [
     {

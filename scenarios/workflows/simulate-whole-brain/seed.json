@@ -9,7 +9,9 @@
   "schemaName": "Brian2CircuitSimulationScanConfig",
   "selection": {
     "mode": "single",
-    "entities": ["FlyWire-v783-Brian2-LIF"]
+    "entities": [
+      { "name": "FlyWire-v783-Brian2-LIF", "id": "e3cfde75-284c-434e-91c5-dd0e606dbf43" }
+    ]
   },
   "cases": [
     {

@@ -9,7 +9,15 @@
   "schemaName": "CircuitSimulationScanConfig",
   "selection": {
     "mode": "single",
-    "entities": ["nbS1-midrange"]
+    "entities": [
+      {
+        "name": "nbS1-midrange",
+        "id": {
+          "staging": "e633026b-5254-41be-a325-5f82bdaf81b5",
+          "production": "4688b5e9-e2e5-44cc-8f1c-46618cc8855a"
+        }
+      }
+    ]
   },
   "requires": {
     "featureFlag": "brain-region-simulation"

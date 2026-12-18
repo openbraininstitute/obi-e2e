@@ -8,15 +8,15 @@ import { clickUntil, NO_NAVIGATION } from '../interactions';
 import { routes } from '../routes';
 import type { ScanConfigSelection } from '../scan-config';
 
+/** An entity to pick: the name a user searches for, and the id of the one row meant. */
+export type PickedEntity = { name: string; id: string };
+
 type Workspace = { labId: string; projectId: string };
 
 const APPEARS_TIMEOUT = 15_000;
 
 /** How long a search's results may take to load, under several runs at once. */
 const LISTING_LOADS_WITHIN = 90_000;
-
-/** How long the row named exactly as searched for may take to come after a partial match. */
-const EXACT_ROW_WITHIN = 5_000;
 
 async function appears(locator: Locator, timeout = APPEARS_TIMEOUT): Promise<boolean> {
   return locator
@@ -172,19 +172,18 @@ export function searchesFor(url: string, term: string): boolean {
 }
 
 /**
- * Searches the listing for `name` and returns its row, or null when the
- * project holds none.
+ * Searches the listing for the entity's name, as a user would, then narrows it
+ * to the entity's id, and returns its row, or null when the listing holds none.
  *
- * `rowId` is for an entity whose name others share, such as a circuit a build
- * registered: every build of one circuit registers its copy under the same
- * name, and a copy another test is still uploading is the newest row.
+ * The name alone does not say which row is meant: a name can start others
+ * ("nbS1" finds "nbS1-HEX0"), every build of one circuit registers its copy
+ * under the same name, and the grid draws only the rows in view (twenty
+ * "rCA1-CYLINDER-REF__<pair>" circuits pushed rCA1-CYLINDER-REF out of it,
+ * 2026-12-18). The id leaves the one row.
  */
-export async function searchEntity(
-  page: Page,
-  name: string,
-  rowId?: string
-): Promise<Locator | null> {
+export async function searchEntity(page: Page, entity: PickedEntity): Promise<Locator | null> {
   const listing = entityListing(page);
+  const { name, id } = entity;
 
   /*
    * The search is debounced: for ~300 ms after typing, the listing shows the
@@ -211,43 +210,56 @@ export async function searchEntity(
     timeout: LISTING_LOADS_WITHIN,
   });
 
-  // The name's first row, unless one id was asked for: the search matches by
-  // substring, and the id alone names the row then. What the search box finds
-  // need not be what the row shows — a skeletonized morphology is found by
-  // the neuron id in its description and shown under its mesh's id.
-  const row = (
-    rowId
-      ? listing.rows.and(page.locator(`[row-id="${rowId}"]`))
-      : listing.rows.filter({ hasText: name })
-  ).first();
-  if (!(await appears(row))) return null;
-  if (rowId) return row;
+  await filterById(page, entity);
 
-  // A name can start others: "nbS1" finds "nbS1-HEX0" and "nbS1-O1" too, in no
-  // set order. The row named exactly so wins when the listing holds one. It is
-  // given a moment, since a row matching the start can show while the listing
-  // is still narrowing; a name nothing matches exactly costs that moment.
-  // The first: every build of one circuit registers its copy under the same name.
-  const exact = listing.rows.and(page.getByTestId(`data-grid-row-${name}`)).first();
-  if (await appears(exact, EXACT_ROW_WITHIN)) return exact;
-
-  // The grid draws only the rows in view. Since 2026-12-18 twenty public pairs
-  // "rCA1-CYLINDER-REF__<pair>" come before rCA1-CYLINDER-REF, so it was never
-  // drawn and the extraction ran on a pair. Sorting by name does not help:
-  // entitycore puts the pairs first in both orders.
-  // shortcut: looks through the first page only (30 rows); page on when a name has more matches.
-  return (await scrolledTo(page, exact)) ? exact : row;
+  // Matched by id, not by the name it shows: a skeletonized morphology is found
+  // by the neuron id in its description and shown under its mesh's id.
+  // first(): a multiple pick may draw the row twice, its pinned tick box apart.
+  const row = listing.rows.and(page.locator(`[row-id="${id}"]`)).first();
+  return (await appears(row)) ? row : null;
 }
 
-/** Scrolls the listing down until `row` is drawn. Whether it was. */
-async function scrolledTo(page: Page, row: Locator): Promise<boolean> {
-  await entityListing(page).table.hover();
-  // Stops as soon as the row is drawn; the cap only bounds a name with no exact row.
-  for (let step = 0; step < 10; step++) {
-    await page.mouse.wheel(0, 600);
-    if (await appears(row, 1_000)) return true;
+/**
+ * Narrows the listing to one id, through its additional "ID" filter, sent with
+ * the name search as `id__in`. A filter already set to this id is kept: Apply
+ * would send nothing new to wait for.
+ */
+async function filterById(page: Page, { name, id }: PickedEntity): Promise<void> {
+  const listing = entityListing(page);
+  const filter = listing.idFilter;
+
+  // Retried: a re-render of the toolbar closes the pane under the click.
+  await expect(async () => {
+    if (!(await filter.ids.isVisible())) {
+      if (!(await listing.advancedFilters.isVisible())) {
+        await listing.filters.click(NO_NAVIGATION);
+      }
+      await filter.entry.click({ timeout: 2_000 });
+    }
+    await expect(filter.ids).toBeVisible({ timeout: 2_000 });
+  }, `The listing offers no "ID" filter to pick "${name}" by.`).toPass({ timeout: 30_000 });
+
+  if ((await filter.ids.inputValue()).trim() === id) {
+    await page.keyboard.press('Escape');
+    await expect(listing.advancedFilters).toBeHidden();
+    return;
   }
-  return false;
+
+  const filtered = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).searchParams.get('id__in') === id &&
+      searchesFor(response.url(), name),
+    { timeout: LISTING_LOADS_WITHIN }
+  );
+  await filter.ids.fill(id);
+  await filter.apply.click(NO_NAVIGATION);
+
+  const answer = await filtered.catch(() => null);
+  expect(answer, `The listing never filtered "${name}" by its id ${id}.`).not.toBeNull();
+  expect(answer?.ok(), `Filtering "${name}" by its id answered ${answer?.status()}.`).toBe(true);
+  await expect(listing.loading, `The listing never finished filtering "${name}".`).toBeHidden({
+    timeout: LISTING_LOADS_WITHIN,
+  });
 }
 
 /** Picks the row `searchEntity` found for `name`. Returns a reason when it offers nothing to pick. */
@@ -293,6 +305,24 @@ export async function useChosenEntities(page: Page, selection: ScanConfigSelecti
 }
 
 /**
+ * The entity a seed names, with its id. `registeredId` is for one the run
+ * itself registered, which no seed can know the id of.
+ */
+export function pickedEntity(
+  entity: { name: string; id?: string },
+  registeredId?: string
+): PickedEntity {
+  const id = registeredId ?? entity.id;
+  if (!id) {
+    throw new Error(
+      `"${entity.name}" has no id. The seed gives one, or, for an entity the run ` +
+        'registers, the spec passes the id it was registered under.'
+    );
+  }
+  return { name: entity.name, id };
+}
+
+/**
  * Picks what the workflow works from. Returns a reason when the project has none.
  *
  * The listing, each search and pick, and the step into the editor are steps
@@ -301,17 +331,18 @@ export async function useChosenEntities(page: Page, selection: ScanConfigSelecti
 export async function chooseEntities(
   page: Page,
   selection: ScanConfigSelection,
-  rowId?: string
+  registeredId?: string
 ): Promise<WorkflowUnavailable> {
   if (selection.mode === 'none') return null;
 
   await openEntityListing(page, selection);
 
-  for (const name of selection.entities) {
-    const row = await searchEntity(page, name, rowId);
-    if (!row) return `This project holds no "${name}" to build from.`;
+  for (const entity of selection.entities) {
+    const picked = pickedEntity(entity, registeredId);
+    const row = await searchEntity(page, picked);
+    if (!row) return `This project holds no "${picked.name}" (${picked.id}) to build from.`;
 
-    const unpickable = await pickEntity(page, selection, name, row);
+    const unpickable = await pickEntity(page, selection, picked.name, row);
     if (unpickable) return unpickable;
   }
 

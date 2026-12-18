@@ -115,10 +115,25 @@ type SelectionBase = {
   scope?: ScanConfigScope;
 };
 
+/**
+ * One entity a seed picks. The name is what a user types into the search; the
+ * id, this deployment's copy of it, settles which row the search meant.
+ *
+ * A seed gives the id as one string, or as `{ "staging": …, "production": … }`
+ * where the two deployments hold different copies (nbS1 does). Only an entity
+ * the run itself registers, picked from the project, has no id before the run:
+ * the spec passes the one it read.
+ */
+export type ScanConfigEntity = { name: string; id?: string };
+
 export type ScanConfigSelection =
   | { mode: 'none' }
-  | (SelectionBase & { mode: 'single'; entities: [string] })
-  | (SelectionBase & { mode: 'multiple'; entities: string[]; prerequisite?: string });
+  | (SelectionBase & { mode: 'single'; entities: [ScanConfigEntity] })
+  | (SelectionBase & {
+      mode: 'multiple';
+      entities: ScanConfigEntity[];
+      prerequisite?: string;
+    });
 
 export const SCAN_CONFIG_ACTIVITIES = [
   'build',
@@ -226,18 +241,18 @@ export function parseScanConfigFixture(value: unknown, source: string): ScanConf
     fail(`selection.scope must be "public" or "project", got "${String(scope)}"`);
   }
 
-  const entities = mode === 'none' ? [] : selection.entities;
+  const listed = mode === 'none' ? [] : selection.entities;
   if (mode !== 'none') {
-    if (!Array.isArray(entities) || entities.length === 0) {
-      fail('selection.entities must list at least one entity name');
+    if (!Array.isArray(listed) || listed.length === 0) {
+      fail('selection.entities must list at least one entity');
     }
-    (entities as unknown[]).forEach((entity, index) =>
-      text(entity, `selection.entities[${index}]`)
-    );
-    if (mode === 'single' && (entities as unknown[]).length !== 1) {
+    if (mode === 'single' && (listed as unknown[]).length !== 1) {
       fail('selection.mode "single" takes exactly one entity');
     }
   }
+  const entities = (listed as unknown[]).map((entity, index) =>
+    parseEntity(entity, `selection.entities[${index}]`, scope, fail, text, object)
+  );
 
   const cases = root.cases;
   if (!Array.isArray(cases) || cases.length === 0) {
@@ -251,7 +266,7 @@ export function parseScanConfigFixture(value: unknown, source: string): ScanConf
 
   const seedSelection = {
     mode,
-    ...(mode === 'none' ? {} : { entities: entities as string[] }),
+    ...(mode === 'none' ? {} : { entities }),
     ...(scope === undefined ? {} : { scope: scope as ScanConfigScope }),
     ...(selection.prerequisite === undefined
       ? {}
@@ -295,22 +310,56 @@ export function parseScanConfigFixture(value: unknown, source: string): ScanConf
 type TextReader = (value: unknown, at: string) => string;
 type ObjectReader = (value: unknown, at: string) => Record<string, unknown>;
 
+/** One entity of a selection, `{ name, id }`, with the id of this deployment's copy. */
+function parseEntity(
+  value: unknown,
+  at: string,
+  scope: unknown,
+  fail: (message: string) => never,
+  text: TextReader,
+  object: ObjectReader
+): ScanConfigEntity {
+  if (typeof value === 'string') {
+    fail(`${at} must be { "name": …, "id": … }: the name is searched for, the id picks the row`);
+  }
+  const entry = object(value, at);
+  const name = text(entry.name, `${at}.name`);
+
+  const id = entry.id;
+  if (id === undefined) {
+    if (scope !== 'project') {
+      fail(
+        `${at}.id must give the entity's id, or one per deployment ` +
+          '{ "staging": …, "production": … }; only an entity the run registers goes without one'
+      );
+    }
+    return { name };
+  }
+  if (typeof id === 'string') return { name, id: text(id, `${at}.id`) };
+
+  const ids = object(id, `${at}.id`);
+  for (const env of DEPLOYMENT_ENVS) text(ids[env], `${at}.id.${env}`);
+  return { name, id: ids[deploymentEnv()] as string };
+}
+
 /** The seed's selection, or the one entity a case picks in its place. */
 function caseSelection(
   entity: unknown,
   seed: ScanConfigSelection,
   at: string,
   fail: (message: string) => never,
-  text: TextReader
+  text: TextReader,
+  object: ObjectReader
 ): ScanConfigSelection {
   if (entity === undefined) return seed;
   // A multiple pick takes a list, and a case that wants a different list is a seed of its own.
   if (seed.mode !== 'single') {
     fail(`${at}.entity replaces a single pick, but selection.mode is "${seed.mode}"`);
   }
+  const single = seed as Extract<ScanConfigSelection, { mode: 'single' }>;
   return {
-    ...(seed as Extract<ScanConfigSelection, { mode: 'single' }>),
-    entities: [text(entity, `${at}.entity`)],
+    ...single,
+    entities: [parseEntity(entity, `${at}.entity`, single.scope, fail, text, object)],
   };
 }
 
@@ -373,7 +422,7 @@ function parseCase(
 
   return {
     name: text(entry.name, `${at}.name`),
-    selection: caseSelection(entry.entity, seedSelection, at, fail, text),
+    selection: caseSelection(entry.entity, seedSelection, at, fail, text, object),
     ...(slow === true ? { slow: true } : {}),
     ...(launch === false ? { launch: false } : {}),
     config,

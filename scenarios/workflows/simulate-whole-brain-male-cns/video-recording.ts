@@ -24,6 +24,7 @@ import {
   openEntityListing,
   openWorkflowsHub,
   pickEntity,
+  pickedEntity,
   searchEntity,
   startWorkflow,
   useChosenEntities,
@@ -77,7 +78,10 @@ const COURTSHIP_FILTER = { column: 'Fru dsx', value: 'coexpress_low' };
 const DIMMED_OPACITY = 25;
 
 const fixture = loadSeed(import.meta.dir);
-const circuitName = fixture.selection.mode === 'none' ? '' : fixture.selection.entities[0];
+const [seedCircuit] = fixture.selection.mode === 'none' ? [] : fixture.selection.entities;
+if (!seedCircuit) throw new Error('The seed names no circuit to film.');
+const circuit = pickedEntity(seedCircuit);
+const circuitName = circuit.name;
 
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 
@@ -268,7 +272,7 @@ test(
       const card = entityCard(page);
 
       await page.goto(routes.dataEntity(workspace.labId, workspace.projectId, 'circuit'));
-      const row = await searchEntity(page, circuitName);
+      const row = await searchEntity(page, circuit);
       test.skip(row === null, `This deployment holds no "${circuitName}".`);
       await clickUntil(entityNameCell(row!, circuitName), card.card);
       await expect(card.name).toContainText(circuitName);
@@ -300,7 +304,7 @@ test(
       // The spec's `chooseEntities`, taken apart so the camera can look closer
       // between its steps. The seed names one circuit.
       await focusOn(page, entityListing(page).search);
-      const row = await searchEntity(page, circuitName);
+      const row = await searchEntity(page, circuit);
       test.skip(row === null, `This project holds no "${circuitName}" to simulate.`);
       await expect(row!).toBeVisible();
       await pullBack(page);

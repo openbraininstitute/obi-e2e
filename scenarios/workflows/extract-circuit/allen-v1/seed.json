@@ -10,7 +10,7 @@
   "selection": {
     "mode": "single",
     "scope": "public",
-    "entities": ["Allen-V1"]
+    "entities": [{ "name": "Allen-V1", "id": "6ba2f683-1307-4cf2-8567-feaa1421ac1f" }]
   },
   "cases": [
     {

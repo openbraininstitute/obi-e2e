@@ -22,6 +22,7 @@ export function entityListing(page: Page) {
   const pagination = page.getByTestId('data-grid-pagination').filter(SHOWN);
   const chooser = page.getByTestId('column-chooser-panel');
   const columnsMenu = chooser.or(page.getByRole('tooltip').filter({ hasNot: chooser }));
+  const advancedFilters = page.getByTestId('advanced-filters-pane').filter(SHOWN);
 
   return {
     table,
@@ -44,7 +45,15 @@ export function entityListing(page: Page) {
       .getByTestId('view-toggle')
       .or(page.getByRole('button', { name: 'Toggle view' }))
       .filter(SHOWN),
-    advancedFilters: page.getByTestId('advanced-filters-pane').filter(SHOWN),
+    advancedFilters,
+    /** The additional "ID" filter (core-web-app `recordIdFilter`), sent as `id__in`. */
+    idFilter: {
+      entry: advancedFilters.getByRole('menuitem', { name: /^ID/ }),
+      ids: advancedFilters.getByRole('textbox'),
+      apply: advancedFilters
+        .getByTestId('column-filter-apply')
+        .or(advancedFilters.getByRole('button', { name: 'Apply' })),
+    },
     columnsMenu,
     columnToggle: (name: string) =>
       columnsMenu

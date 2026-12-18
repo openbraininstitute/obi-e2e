@@ -10,7 +10,7 @@
   "selection": {
     "mode": "multiple",
     "prerequisite": "Portion 65 of the IARPA MICrONS dataset",
-    "entities": ["864691135476581440"],
+    "entities": [{ "name": "864691135476581440" }],
     "scope": "project"
   },
   "cases": [
