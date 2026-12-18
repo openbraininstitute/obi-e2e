@@ -229,7 +229,25 @@ export async function searchEntity(
   // is still narrowing; a name nothing matches exactly costs that moment.
   // The first: every build of one circuit registers its copy under the same name.
   const exact = listing.rows.and(page.getByTestId(`data-grid-row-${name}`)).first();
-  return (await appears(exact, EXACT_ROW_WITHIN)) ? exact : row;
+  if (await appears(exact, EXACT_ROW_WITHIN)) return exact;
+
+  // The grid draws only the rows in view. Since 2026-12-18 twenty public pairs
+  // "rCA1-CYLINDER-REF__<pair>" come before rCA1-CYLINDER-REF, so it was never
+  // drawn and the extraction ran on a pair. Sorting by name does not help:
+  // entitycore puts the pairs first in both orders.
+  // shortcut: looks through the first page only (30 rows); page on when a name has more matches.
+  return (await scrolledTo(page, exact)) ? exact : row;
+}
+
+/** Scrolls the listing down until `row` is drawn. Whether it was. */
+async function scrolledTo(page: Page, row: Locator): Promise<boolean> {
+  await entityListing(page).table.hover();
+  // Stops as soon as the row is drawn; the cap only bounds a name with no exact row.
+  for (let step = 0; step < 10; step++) {
+    await page.mouse.wheel(0, 600);
+    if (await appears(row, 1_000)) return true;
+  }
+  return false;
 }
 
 /** Picks the row `searchEntity` found for `name`. Returns a reason when it offers nothing to pick. */
