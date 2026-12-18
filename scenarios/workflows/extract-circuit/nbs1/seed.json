@@ -10,7 +10,15 @@
   "selection": {
     "mode": "single",
     "scope": "public",
-    "entities": ["nbS1"]
+    "entities": [
+      {
+        "name": "nbS1",
+        "id": {
+          "staging": "caf9b75d-41b6-4cd4-8f9d-7b09e40dc7a2",
+          "production": "d0ae393a-d52f-42b1-b7de-eb1943e354d1"
+        }
+      }
+    ]
   },
   "cases": [
     {

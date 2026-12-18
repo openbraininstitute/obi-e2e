@@ -9,7 +9,7 @@
   "schemaName": "CircuitSimulationScanConfig",
   "selection": {
     "mode": "single",
-    "entities": ["nbS1-HEX2-L5"]
+    "entities": [{ "name": "nbS1-HEX2-L5", "id": "e02dced6-4adc-4689-bff8-f1f1a5398579" }]
   },
   "cases": [
     {

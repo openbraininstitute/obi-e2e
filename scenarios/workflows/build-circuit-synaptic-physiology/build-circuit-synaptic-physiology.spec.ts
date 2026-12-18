@@ -73,7 +73,7 @@ test.describe('Circuit synaptic physiology build', () => {
 
       await openEditor(page, build.selection);
       await runForItsOutput(page, fixture, build);
-      const circuitId = await registeredId(page, circuit);
+      const circuitId = await registeredId(page, circuit.name);
 
       await openWorkflowsHub(page, workspace);
       await startWorkflow(page, simulation.activity, simulation.workflow);

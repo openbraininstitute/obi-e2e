@@ -10,7 +10,9 @@
   "selection": {
     "mode": "single",
     "scope": "public",
-    "entities": ["rCA1-CYLINDER-REF-1PC-8PV-01"]
+    "entities": [
+      { "name": "rCA1-CYLINDER-REF-1PC-8PV-01", "id": "6ff826be-c7bf-40e3-93e3-00a3b5a59c63" }
+    ]
   },
   "cases": [
     {

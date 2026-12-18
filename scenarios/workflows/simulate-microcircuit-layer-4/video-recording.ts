@@ -22,6 +22,7 @@ import {
   entityNameCell,
   openEntityListing,
   pickEntity,
+  pickedEntity,
   searchEntity,
   startWorkflow,
   useChosenEntities,
@@ -54,7 +55,10 @@ const RENAMES = [
 ];
 
 const fixture = loadSeed(import.meta.dir);
-const circuitName = fixture.selection.mode === 'none' ? '' : fixture.selection.entities[0];
+const [seedCircuit] = fixture.selection.mode === 'none' ? [] : fixture.selection.entities;
+if (!seedCircuit) throw new Error('The seed names no circuit to film.');
+const circuit = pickedEntity(seedCircuit);
+const circuitName = circuit.name;
 
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 
@@ -109,7 +113,7 @@ test(
       // The spec's `chooseEntities`, taken apart so the camera can look closer
       // between its steps. The seed names one circuit.
       await focusOn(page, entityListing(page).search);
-      const row = await searchEntity(page, circuitName);
+      const row = await searchEntity(page, circuit);
       test.skip(row === null, `This project holds no "${circuitName}" to simulate.`);
       await expect(row!).toBeVisible();
       await pullBack(page);

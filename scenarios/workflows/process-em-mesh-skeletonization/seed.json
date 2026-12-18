@@ -9,7 +9,9 @@
   "schemaName": "SkeletonizationScanConfig",
   "selection": {
     "mode": "multiple",
-    "entities": ["h01_v20210601_7052969349"],
+    "entities": [
+      { "name": "h01_v20210601_7052969349", "id": "bd25e031-e669-41f3-bf16-bf06d62e8cbc" }
+    ],
     "scope": "public"
   },
   "cases": [

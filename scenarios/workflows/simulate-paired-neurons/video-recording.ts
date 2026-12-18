@@ -25,6 +25,7 @@ import {
   openEntityListing,
   openWorkflowsHub,
   pickEntity,
+  pickedEntity,
   searchEntity,
   startWorkflow,
   useChosenEntities,
@@ -74,9 +75,10 @@ test('Paired neurons simulation, in one take', { tag: CREDITS }, async ({ page, 
     // The spec's `chooseEntities`, taken apart so the camera can look closer
     // between its steps. The seed names one circuit.
     const entities = selection.mode === 'none' ? [] : selection.entities;
-    for (const name of entities) {
+    for (const entity of entities) {
+      const { name } = entity;
       await focusOn(page, entityListing(page).search);
-      const row = await searchEntity(page, name);
+      const row = await searchEntity(page, pickedEntity(entity));
       test.skip(row === null, `This project holds no "${name}" to simulate.`);
       await expect(row!).toBeVisible();
       await pullBack(page);

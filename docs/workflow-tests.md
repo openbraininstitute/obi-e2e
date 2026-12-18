@@ -65,6 +65,24 @@ worth running. Each case becomes a test of its own.
 walks every seed under `bun test`, so a malformed one fails in milliseconds
 rather than halfway through a browser run.
 
+**What it picks.** Each entity in `selection.entities` gives its name and its
+id. The test types the name into the listing's search, as a user would, then
+narrows the listing to the id with the listing's "ID" filter, so the row it
+picks is the one meant: a name can start others ("nbS1" finds "nbS1-HEX0"),
+and the grid draws only the rows in view. Where staging and production hold
+different copies, the id comes per deployment:
+
+```json
+"entities": [
+  { "name": "rCA1-CYLINDER-REF", "id": "95eb1d59-f35f-4577-8282-57f36994655b" },
+  { "name": "nbS1", "id": { "staging": "caf9b75d-…", "production": "d0ae393a-…" } }
+]
+```
+
+Only an entity the run itself registers, picked from the project
+(`"scope": "project"`), goes without an id: the spec reads it once the run has
+registered it and passes it to `chooseEntities`.
+
 `ScanConfigDriver` then types it in, field by field. Entry names are made up by
 the editor rather than chosen by the seed, so the driver remembers the name each
 entry was given and resolves references through it.
@@ -76,10 +94,10 @@ circuit gives, and three campaigns. This only replaces a `single` pick, the
 same one the app offers: the app cannot scan over circuits inside one campaign.
 
 ```json
-"selection": { "mode": "single", "scope": "public", "entities": ["nbS1"] },
+"selection": { "mode": "single", "scope": "public", "entities": [{ "name": "nbS1", "id": … }] },
 "cases": [
   { "name": "10 neurons of nbS1", "config": { … }, "expect": { … } },
-  { "name": "10 neurons of nbS1-O1", "entity": "nbS1-O1", "config": { … }, "expect": { … } }
+  { "name": "10 neurons of nbS1-O1", "entity": { "name": "nbS1-O1", "id": … }, "config": { … }, "expect": { … } }
 ]
 ```
 

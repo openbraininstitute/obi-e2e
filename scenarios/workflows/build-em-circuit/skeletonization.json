@@ -9,7 +9,9 @@
   "schemaName": "SkeletonizationScanConfig",
   "selection": {
     "mode": "multiple",
-    "entities": ["microns_v1718_864691135476581440"],
+    "entities": [
+      { "name": "microns_v1718_864691135476581440", "id": "28076fbf-2feb-473f-9eb8-9f641c960305" }
+    ],
     "scope": "public"
   },
   "cases": [

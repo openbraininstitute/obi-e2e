@@ -9,7 +9,9 @@
   "schemaName": "CreateExtracellularRecordingArrayScanConfig",
   "selection": {
     "mode": "single",
-    "entities": ["nbS1-O1-E2PV-maxNsyn-HEX0-L2"]
+    "entities": [
+      { "name": "nbS1-O1-E2PV-maxNsyn-HEX0-L2", "id": "725c3edd-5503-48f5-ad91-76005af8d6cd" }
+    ]
   },
   "requires": {
     "featureFlag": "extracellular_recording_array_campaign"
