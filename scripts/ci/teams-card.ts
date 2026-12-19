@@ -273,7 +273,8 @@ function groupBlocks(failures: Failure[], previous: Previous | undefined, withTe
         )
       );
       // The backend's account: the test's own error names only what it waited for.
-      if (first.cause) {
+      // The last trim level keeps one line per error, so the card fits on a full outage.
+      if (first.cause && withTests) {
         lines.push(
           text(`Likely cause: ${clamp(first.cause, MAX.failureCause)}`, {
             size: 'Small',
@@ -333,7 +334,9 @@ export async function previousRun(
     // Newest first. A folder without this suite is skipped: for the slow suite that
     // is this run's own regular half and every regular-only preview run since, so
     // it looks ten deep. A 404 answers at once, so the depth costs little.
-    for (const run of runs.filter((name) => name.endsWith(`-${environment}`)).slice(0, 10)) {
+    // The site's own rule (gh-web runEnvironment): a second run that day is `…-staging-1`.
+    const ofEnvironment = runs.filter((name) => (name.split('-')[4] ?? 'staging') === environment);
+    for (const run of ofEnvironment.slice(0, 10)) {
       const summary = (await get(`runs/${run}${suite}/summary.json`)) as Summary | undefined;
       if (!summary || summary.noResults) continue;
       // A re-run publishes into its first attempt's folder: that is this run, not the last one.

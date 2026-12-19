@@ -215,8 +215,9 @@ export async function runCampaign(
     // Each coordinate the seed names is followed to "done", then read on its
     // own: the results tab shows the files of the coordinate selected.
     const completed = configuration.expect.completed ?? [];
+    const launched = Date.now();
     for (const index of completed.keys()) {
-      await waitForCampaign(coordinateStatus(page, index), runMinutes(configuration));
+      await waitForCampaign(coordinateStatus(page, index), runMinutes(configuration), launched);
     }
 
     await step(async () => {
@@ -802,8 +803,12 @@ function minutesSince(from: number): number {
  * clock is the run's own budget plus `QUEUE_MINUTES`, and a run that never left
  * the queue says so: that is a busy launch system, not a broken app.
  */
-export async function waitForCampaign(status: Locator, minutes: number): Promise<void> {
-  const since = Date.now();
+export async function waitForCampaign(
+  status: Locator,
+  minutes: number,
+  // Coordinates are followed one after another; the launch is the first one's start.
+  since = Date.now()
+): Promise<void> {
   // When the run left the queue; until then the clock it spends is QUEUE_MINUTES'.
   let started: number | undefined;
 

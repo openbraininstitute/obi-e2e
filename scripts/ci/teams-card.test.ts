@@ -870,15 +870,17 @@ describe('payload limits', () => {
     runUrl: '',
     reportUrl: '',
     trigger: 'Scheduled',
-    failures: Array.from({ length: 5 }, (_, index) => ({
+    // Four sections of five distinct errors, each with a cause: the worst outage day.
+    failures: Array.from({ length: 20 }, (_, index) => ({
       title: huge(4_000, `title-${index}`),
-      section: 'data',
+      section: ['data', 'workflows', 'virtual-labs', 'site'][index % 4] as string,
       file: huge(500, 'path/'),
       line: 1,
       project: 'private',
-      error: huge(4_000, 'error'),
+      error: huge(4_000, `error-${String.fromCharCode(97 + index)}`),
+      cause: huge(3_000, `cause-${index}`),
     })),
-    totalFailures: 5,
+    totalFailures: 20,
     services: Array.from({ length: 12 }, (_, index) => ({
       key: `service-${index}`,
       label: huge(200, 'service'),
@@ -1199,6 +1201,16 @@ describe('previousRun', () => {
 
     const previous = await previousRun({ ...env, E2E_SUITE: 'Regular' });
     expect(previous?.run).toBe('2026-12-19-12h00-staging');
+  });
+
+  test("finds a day's second run, and no other environment's", async () => {
+    site({
+      'runs.json': ['2026-12-19-14h34-preview', '2026-12-19-13h02-staging-1'],
+      'runs/2026-12-19-13h02-staging-1/summary.json': { failures: [], failedIds: ['x'] },
+    });
+    expect((await previousRun({ ...env, E2E_SUITE: 'Regular' }))?.run).toBe(
+      '2026-12-19-13h02-staging-1'
+    );
   });
 
   test('gives no comparison when the last run listed only some of its failures', async () => {

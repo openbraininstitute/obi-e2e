@@ -370,8 +370,6 @@ jobs:
         run: bun run browsers
 
       - name: Check configuration
-        env:
-          E2E_GREP: ${{ matrix.run.grep }}
         run: |
           : "${E2E_BASE_URL:?No URL for ${E2E_ENVIRONMENT}: set the repository variable}"
           bun run preflight
@@ -387,8 +385,6 @@ jobs:
       # campaigns stay in their own job.
       - name: Run tests
         id: tests
-        env:
-          E2E_GREP: ${{ matrix.run.grep }}
         run: |
           if [[ -n "$E2E_GREP" ]]; then
             bun run test --grep "$E2E_GREP"
