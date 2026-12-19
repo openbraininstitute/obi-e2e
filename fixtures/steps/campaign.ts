@@ -802,7 +802,11 @@ function minutesSince(from: number): number {
  * clock is the run's own budget plus `QUEUE_MINUTES`. A run that never left
  * the queue says so, which points at the launch system.
  * The coordinates run side by side but the test waits for them in turn, so
- * `since` is the launch and one clock from it covers them all. An empty status, shown while a reload brings the campaign back, is neither
+ * `since` is the launch and one clock from it covers them all. A coordinate
+ * already running at its first look started at launch, as far as the test can
+ * tell.
+ *
+ * An empty status, shown while a reload brings the campaign back, is neither
  * queued nor running.
  */
 export async function waitForCampaign(
@@ -811,10 +815,12 @@ export async function waitForCampaign(
   since = Date.now()
 ): Promise<void> {
   let started: number | undefined;
+  let looked = false;
 
   await expect(async () => {
     const text = (await status.innerText()).trim();
-    if (text && !/^(created|pending)$/i.test(text)) started ??= Date.now();
+    if (text && !/^(created|pending)$/i.test(text)) started ??= looked ? Date.now() : since;
+    looked = true;
     const said =
       started === undefined
         ? `The campaign waited ${minutesSince(since)} min in the queue ("${text}") and never started.`

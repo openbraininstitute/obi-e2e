@@ -743,10 +743,8 @@ describe('buildBadge', () => {
       ...clean,
       failed: 2,
       failures: [failure('A › old'), outage],
-      failedIds: [
-        'private › scenarios/data/a/a.spec.ts › A › old',
-        'private › scenarios/data/a/a.spec.ts › A › outage',
-      ],
+      failedIds: ['private › scenarios/data/a/a.spec.ts › A › old'],
+      backendIds: ['private › scenarios/data/a/a.spec.ts › A › outage'],
     };
     const previous = { run: 'r', ids: new Set(['private › scenarios/data/a/a.spec.ts › A › old']) };
     expect(JSON.parse(buildBadge(summary, 'Regular', previous)).text).toBe(

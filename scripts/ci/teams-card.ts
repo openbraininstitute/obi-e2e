@@ -20,6 +20,7 @@ import '@fixtures/run/env';
 import type { CreditReport } from '@fixtures/run/credit-report';
 
 import {
+  isBackend,
   creditNotice,
   detectTrigger,
   featureStatus,
@@ -191,24 +192,6 @@ const MAX = {
 /** The run this one is compared with, read back from the report site. */
 export type Previous = { run: string; ids: ReadonlySet<string> };
 
-/**
- * A failure of the deployment, read from what the page recorded: a service that
- * did not answer or answered 5xx, a redeploy during the test, a crashed tab. A
- * failed task stays out, because it is the platform's own code failing.
- */
-const BACKEND_CAUSE =
-  /did not answer|had not answered|answered 5\d\d|redeployed|crashed|net::ERR_|ChunkLoadError|still waiting on the backend/;
-
-/**
- * The same, read from the test's own error. Narrower: `clickUntil` says "the
- * page did not answer" about a click the app ignored, which is the app's fault.
- */
-const BACKEND_ERROR = /net::ERR_|ChunkLoadError|crashed|still waiting on the backend/;
-
-function isBackend(failure: Failure): boolean {
-  return BACKEND_CAUSE.test(failure.cause ?? '') || BACKEND_ERROR.test(failure.error);
-}
-
 export type GroupKey = 'new' | 'failed' | 'known' | 'backend' | 'flaky';
 
 /** In the order a reader acts on them: what broke now first, what can wait last. */
@@ -351,7 +334,8 @@ export async function previousRun(
       if (summary.runUrl && summary.runUrl === workflowRunUrl(env)) continue;
       if (summary.grep) continue;
       if (!summary.failedIds && summary.totalFailures > summary.failures.length) return undefined;
-      const ids = summary.failedIds ?? summary.failures.filter((f) => !f.flaky).map(testId);
+      const ids =
+        summary.failedIds ?? summary.failures.filter((f) => !f.flaky && !isBackend(f)).map(testId);
       return { run, ids: new Set(ids) };
     }
   } catch (error) {
@@ -561,21 +545,18 @@ export function buildParentCard(env: NodeJS.ProcessEnv = process.env) {
  *
  * The flow stores the parent card and later changes only its badges, so the
  * badge is the one place you read the verdict without opening the thread.
- * Backend failures are counted apart, as on the card; only listed failures carry
- * a cause, so one past the section cap counts as the app's.
+ * Backend failures are counted apart, as on the card.
  */
 export function badgeVerdict(summary: Summary, previous?: Previous): string {
   if (summary.noResults) return 'no results';
   if (summary.failed > 0) {
-    const ids = summary.failedIds;
-    if (!previous || !ids) return `${summary.failed} failed`;
-    const backend = new Set(summary.failures.filter((f) => !f.flaky && isBackend(f)).map(testId));
-    const app = ids.filter((id) => !backend.has(id));
+    const app = summary.failedIds;
+    if (!previous || !app) return `${summary.failed} failed`;
     const fresh = app.filter((id) => !previous.ids.has(id)).length;
     const parts = [
       [fresh, 'new'],
       [app.length - fresh, 'known'],
-      [ids.length - app.length, 'backend'],
+      [summary.backendIds?.length ?? 0, 'backend'],
     ] as const;
     return parts
       .filter(([count]) => count > 0)

@@ -44,6 +44,24 @@ export type Failure = {
 };
 
 /** One test across runs: the same file, describe trail and project. */
+/**
+ * A failure of the deployment, read from what the page recorded: a service that
+ * did not answer or answered 5xx, a redeploy during the test, a crashed tab. A
+ * failed task stays out, because it is the platform's own code failing.
+ */
+const BACKEND_CAUSE =
+  /did not answer|had not answered|answered 5\d\d|redeployed|crashed|net::ERR_|ChunkLoadError|still waiting on the backend/;
+
+/**
+ * The same, read from the test's own error. Narrower: `clickUntil` says "the
+ * page did not answer" about a click the app ignored, which is the app's fault.
+ */
+const BACKEND_ERROR = /net::ERR_|ChunkLoadError|crashed|still waiting on the backend/;
+
+export function isBackend(failure: Failure): boolean {
+  return BACKEND_CAUSE.test(failure.cause ?? '') || BACKEND_ERROR.test(failure.error);
+}
+
 export function testId(failure: Pick<Failure, 'project' | 'file' | 'title'>): string {
   return `${failure.project} › ${failure.file} › ${failure.title}`;
 }
@@ -94,10 +112,15 @@ export type Summary = {
   failures: Failure[];
   totalFailures: number;
   /**
-   * Every test that ended red, uncapped, as `testId`: `failures` keeps only a
-   * few per section, too few to tell the next run which of its failures are new.
+   * Every test that ended red for the app's own reasons, uncapped, as `testId`:
+   * `failures` keeps only a few per section, too few to tell the next run which
+   * of its failures are new. A test that failed because the backend was down
+   * stays out, so the next run does not call the same test, broken by the app,
+   * "known".
    */
   failedIds?: string[];
+  /** Every test that ended red because of the backend (`isBackend`), uncapped. */
+  backendIds?: string[];
   /** The test filter of a manual run; a run that ran only some tests is no baseline. */
   grep?: string;
   services: ServiceSummary[];
@@ -365,7 +388,8 @@ export function buildSummary(
     trigger: detectTrigger(env.E2E_EVENT || env.GITHUB_EVENT_NAME),
     failures: capPerSection(failures),
     totalFailures: failures.length,
-    failedIds: failures.filter((failure) => !failure.flaky).map(testId),
+    failedIds: failures.filter((failure) => !failure.flaky && !isBackend(failure)).map(testId),
+    backendIds: failures.filter((failure) => !failure.flaky && isBackend(failure)).map(testId),
     ...(env.E2E_GREP ? { grep: env.E2E_GREP } : {}),
     services,
     features: collectFeatures(report.suites),

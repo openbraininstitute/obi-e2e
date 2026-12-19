@@ -8,6 +8,7 @@ import {
   detectTrigger,
   featureStatus,
   formatDuration,
+  isBackend,
   passRate,
   renderMarkdown,
   type Summary,
@@ -174,6 +175,26 @@ describe('buildSummary', () => {
     );
 
     expect(summary.trigger).toBe('Scheduled');
+  });
+});
+
+describe('isBackend', () => {
+  const base = { title: 't', file: 'f', line: 1, project: 'p', section: 's' };
+
+  test('trusts what the page recorded about a service', () => {
+    expect(
+      isBackend({ ...base, error: 'Error: timed out', cause: 'entitycore answered 503 GET /x' })
+    ).toBe(true);
+  });
+
+  test('keeps a click the app ignored with the app', () => {
+    expect(isBackend({ ...base, error: 'The click never took: the page did not answer it.' })).toBe(
+      false
+    );
+  });
+
+  test('knows a network error from the test error alone', () => {
+    expect(isBackend({ ...base, error: 'page.goto: net::ERR_CONNECTION_RESET' })).toBe(true);
   });
 });
 

@@ -41,7 +41,9 @@ A suite's reply is **one card**. It leaves out what the parent already says
 
 The card finds "new" by reading the previous run of the same environment and
 suite from the report site (`E2E_PAGES_URL`). It takes that run's `failedIds`,
-the full list of tests that ended red, and looks back at most ten folders. It
+the full list of tests that ended red for the app's own reasons, and looks back
+at most ten folders. A test that failed only because the backend was down stays
+off that list, so the next night its real failure still reads as new. It
 skips a folder this same run wrote on an earlier attempt, and a manual run
 filtered with `grep`, since neither says anything about the whole suite. With
 no site, no earlier run, or an older summary that listed only part of its
