@@ -57,8 +57,14 @@ const BACKEND_CAUSE =
  */
 const BACKEND_ERROR = /net::ERR_|ChunkLoadError|crashed|still waiting on the backend/;
 
+/** A task's own error (`causeOf`'s "The task failed: …") is free text from its log. */
+const TASK_FAILED = /^The task failed/;
+
 export function isBackend(failure: Failure): boolean {
-  return BACKEND_CAUSE.test(failure.cause ?? '') || BACKEND_ERROR.test(failure.error);
+  const cause = failure.cause ?? '';
+  return (
+    (!TASK_FAILED.test(cause) && BACKEND_CAUSE.test(cause)) || BACKEND_ERROR.test(failure.error)
+  );
 }
 
 /** One test across runs: the same file, describe trail and project. */

@@ -237,6 +237,11 @@ describe('isBackend', () => {
     );
   });
 
+  test('keeps a failed task with the app, whatever its log says', () => {
+    const cause = 'The task failed: Simulation crashed: neurodamus exited with signal 9';
+    expect(isBackend({ ...base, error: 'Error: timed out', cause })).toBe(false);
+  });
+
   test('knows a network error from the test error alone', () => {
     expect(isBackend({ ...base, error: 'page.goto: net::ERR_CONNECTION_RESET' })).toBe(true);
   });
