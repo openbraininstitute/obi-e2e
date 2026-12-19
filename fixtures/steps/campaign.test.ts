@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test';
 
+import type { Locator } from '@playwright/test';
+
 import type { ScanConfigCase } from '../scan-config';
-import { campaignTags, campaignTimeout, replayHeaders } from './campaign';
+import { campaignTags, campaignTimeout, replayHeaders, waitForCampaign } from './campaign';
 
 function caseWith(options: { followed?: boolean; slow?: boolean } = {}): ScanConfigCase {
   return {
@@ -72,4 +74,22 @@ test("a scan is given the longest of its coordinates' budgets", () => {
   ];
   const fixture = { cases: [scan] } as Parameters<typeof campaignTimeout>[0];
   expect(campaignTimeout(fixture)).toBe((12 + 10 + 3) * 60_000);
+});
+
+/** A status badge that always reads `text`. */
+function badge(text: string): Locator {
+  return { innerText: async () => text } as unknown as Locator;
+}
+
+/** A launch whose whole clock, queue included, ran out a moment ago: the wait takes one look. */
+const OUT_OF_TIME = Date.now() - (5 + 10) * 60_000;
+
+test('a cancelled campaign fails, saying it was cancelled', async () => {
+  await expect(waitForCampaign(badge('Cancelled'), 5, OUT_OF_TIME)).rejects.toThrow(
+    /was cancelled/
+  );
+});
+
+test('a finished campaign ends the wait', async () => {
+  await expect(waitForCampaign(badge('Done'), 5, OUT_OF_TIME)).resolves.toBeUndefined();
 });

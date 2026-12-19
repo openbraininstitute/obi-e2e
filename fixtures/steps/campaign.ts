@@ -70,8 +70,11 @@ const POLL_INTERVAL = 15_000;
  */
 const CALL_TIMEOUT = 120_000;
 
-/** Statuses a coordinate stops at. */
-const SETTLED = /^(done|error)$/i;
+/**
+ * Statuses a coordinate stops at. The badge prints entitycore's activity status
+ * as it is (core-web-app `status-badge.tsx`), and `cancelled` is one of them.
+ */
+const SETTLED = /^(done|error|cancelled)$/i;
 
 /** The POST behind the Generate button. Each activity has a grid endpoint of its own. */
 const GENERATES_THE_CAMPAIGN = /scan-config-generate-grid/;
@@ -808,6 +811,10 @@ function minutesSince(from: number): number {
  *
  * An empty status, shown while a reload brings the campaign back, is neither
  * queued nor running.
+ *
+ * A cancelled run stops the wait at once and fails it, saying so: it will not
+ * move again, and waiting out the budget would only report it as still running.
+ * One that ends in "error" returns, and the caller's check for "done" fails it.
  */
 export async function waitForCampaign(
   status: Locator,
@@ -816,9 +823,10 @@ export async function waitForCampaign(
 ): Promise<void> {
   let started: number | undefined;
   let looked = false;
+  let text = '';
 
   await expect(async () => {
-    const text = (await status.innerText()).trim();
+    text = (await status.innerText()).trim();
     if (text && !/^(created|pending)$/i.test(text)) started ??= looked ? Date.now() : since;
     looked = true;
     const said =
@@ -830,4 +838,7 @@ export async function waitForCampaign(
     timeout: Math.max(1, since + (minutes + QUEUE_MINUTES) * 60_000 - Date.now()),
     intervals: [POLL_INTERVAL],
   });
+  expect(text, `The campaign was cancelled, ${minutesSince(since)} min after launch.`).not.toMatch(
+    /^cancelled$/i
+  );
 }
