@@ -1,9 +1,10 @@
 # Working in this repository
 
-E2E tests for the OBI web app. Bun 1.4, Playwright 1.66, oxlint + oxfmt.
+E2E tests for the OBI web app. Bun 1.5, Playwright 1.66, oxlint + oxfmt.
 
-Tests run under Bun via `bun --bun node_modules/.bin/playwright` (by path: on Bun 1.4.3
-the bin name runs under its `node` shebang instead), so Bun APIs work in test code.
+Tests run under Bun via `bun --bun playwright`, so Bun APIs work in test code.
+`--bun` is what overrides the CLI's `node` shebang: without it, the same command
+runs the workers under Node.
 Always run through the package scripts; `bunx playwright` falls back to Node
 workers where the `Bun` global does not exist.
 

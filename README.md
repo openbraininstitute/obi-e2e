@@ -6,7 +6,7 @@ Scientists and product owners write what should happen, in plain English, in a
 `scenario.md` file. AI turns each file into a Playwright test. A developer
 reviews that test like any other code.
 
-Runs on Bun 1.4 and Playwright 1.66. Common repository commands are available
+Runs on Bun 1.5 and Playwright 1.66. Common repository commands are available
 through the `Makefile`; the equivalent `bun run …` commands also remain
 supported. Never use `bunx playwright`: the tests need Bun, not Node.
 

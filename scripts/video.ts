@@ -264,7 +264,7 @@ if (import.meta.main) {
     [
       'bun',
       '--bun',
-      'node_modules/.bin/playwright',
+      'playwright',
       'test',
       '--output',
       path.join(out, 'tests'),
