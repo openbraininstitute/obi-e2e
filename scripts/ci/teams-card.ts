@@ -91,7 +91,7 @@ export function badge(
 
 export function panel(
   items: unknown[],
-  options: { area?: string; spacing?: 'None' | 'Small' | 'Default' | 'Medium' } = {}
+  options: { spacing?: 'None' | 'Small' | 'Default' | 'Medium' } = {}
 ) {
   return {
     type: 'Container',
@@ -99,7 +99,6 @@ export function panel(
     roundedCorners: true,
     verticalContentAlignment: 'Center',
     spacing: options.spacing,
-    'grid.area': options.area,
     items,
   };
 }
