@@ -43,7 +43,6 @@ export type Failure = {
   flaky?: boolean;
 };
 
-/** One test across runs: the same file, describe trail and project. */
 /**
  * A failure of the deployment, read from what the page recorded: a service that
  * did not answer or answered 5xx, a redeploy during the test, a crashed tab. A
@@ -62,6 +61,7 @@ export function isBackend(failure: Failure): boolean {
   return BACKEND_CAUSE.test(failure.cause ?? '') || BACKEND_ERROR.test(failure.error);
 }
 
+/** One test across runs: the same file, describe trail and project. */
 export function testId(failure: Pick<Failure, 'project' | 'file' | 'title'>): string {
   return `${failure.project} › ${failure.file} › ${failure.title}`;
 }

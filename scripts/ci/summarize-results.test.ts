@@ -10,6 +10,7 @@ import {
   formatDuration,
   isBackend,
   passRate,
+  testId,
   renderMarkdown,
   type Summary,
 } from './summarize-results';
@@ -165,6 +166,49 @@ describe('buildSummary', () => {
     expect(summary.commit).toBe('release1234');
     expect(summary.grep).toBeUndefined();
     expect(buildSummary({ suites, stats: {} }, [], { E2E_GREP: '@credits' }).grep).toBe('@credits');
+  });
+
+  test('lists every red test by id, the app apart from the backend, past the cap', () => {
+    const file = 'scenarios/data/a/a.spec.ts';
+    const spec = (title: string, status: string, message: string, result = 'failed') => ({
+      title,
+      file,
+      tests: [
+        { status, projectName: 'private', results: [{ status: result, error: { message } }] },
+      ],
+    });
+    const red = Array.from({ length: 6 }, (_, index) =>
+      spec(`app ${index}`, 'unexpected', 'Error: expect(locator).toBeVisible() failed')
+    );
+    const summary = buildSummary(
+      {
+        suites: [
+          {
+            title: file,
+            file,
+            suites: [
+              {
+                title: 'A',
+                specs: [
+                  ...red,
+                  spec('outage', 'unexpected', 'page.goto: net::ERR_CONNECTION_RESET'),
+                  spec('retried', 'flaky', 'Error: boom'),
+                ],
+              },
+            ],
+          },
+        ],
+        stats: { expected: 0, unexpected: 7, flaky: 1, skipped: 0, duration: 1_000 },
+      },
+      [],
+      {}
+    );
+
+    const id = (title: string) =>
+      testId({ project: 'private', file, title: `${file} › A › ${title}` });
+    expect(summary.failures.length).toBeLessThan(8);
+    expect(summary.failedIds).toEqual(red.map((one) => id(one.title)));
+    expect(summary.backendIds).toEqual([id('outage')]);
   });
 
   test('reports the event the regular suite handed over, not the relaying dispatch', () => {
