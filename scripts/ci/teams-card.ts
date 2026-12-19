@@ -192,15 +192,21 @@ const MAX = {
 export type Previous = { run: string; ids: ReadonlySet<string> };
 
 /**
- * A failure of the deployment: a service that did not answer or answered 5xx,
- * a redeploy during the test, a crashed tab. A failed task stays out, because
- * it is the platform's own code failing.
+ * A failure of the deployment, read from what the page recorded: a service that
+ * did not answer or answered 5xx, a redeploy during the test, a crashed tab. A
+ * failed task stays out, because it is the platform's own code failing.
  */
-const BACKEND =
+const BACKEND_CAUSE =
   /did not answer|had not answered|answered 5\d\d|redeployed|crashed|net::ERR_|ChunkLoadError|still waiting on the backend/;
 
+/**
+ * The same, read from the test's own error. Narrower: `clickUntil` says "the
+ * page did not answer" about a click the app ignored, which is the app's fault.
+ */
+const BACKEND_ERROR = /net::ERR_|ChunkLoadError|crashed|still waiting on the backend/;
+
 function isBackend(failure: Failure): boolean {
-  return BACKEND.test(`${failure.cause ?? ''} ${failure.error}`);
+  return BACKEND_CAUSE.test(failure.cause ?? '') || BACKEND_ERROR.test(failure.error);
 }
 
 export type GroupKey = 'new' | 'failed' | 'known' | 'backend' | 'flaky';

@@ -801,7 +801,8 @@ function minutesSince(from: number): number {
  * "error" is reported as that instead of as a timeout with nothing to say. The
  * clock is the run's own budget plus `QUEUE_MINUTES`. A run that never left
  * the queue says so, which points at the launch system.
- * Coordinates run one after another, so `since` is the first one's launch. An
+ * Coordinates run one after another, so `since` is the first one's launch, and
+ * one clock from it covers them all. An
  * empty status, shown while a reload brings the campaign back, is neither
  * queued nor running.
  */
@@ -820,5 +821,8 @@ export async function waitForCampaign(
         ? `The campaign waited ${minutesSince(since)} min in the queue ("${text}") and never started.`
         : `The campaign is still "${text}" after ${minutesSince(started)} min of running, ${minutesSince(since)} min since launch.`;
     expect(text, said).toMatch(SETTLED);
-  }).toPass({ timeout: (minutes + QUEUE_MINUTES) * 60_000, intervals: [POLL_INTERVAL] });
+  }).toPass({
+    timeout: Math.max(1, since + (minutes + QUEUE_MINUTES) * 60_000 - Date.now()),
+    intervals: [POLL_INTERVAL],
+  });
 }

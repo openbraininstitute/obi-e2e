@@ -9,6 +9,7 @@ import {
   buildPosts,
   buildStoppedPayload,
   buildThreadPayload,
+  groupFailures,
   parseMentions,
   previousRun,
   TEAMS_PAYLOAD_LIMIT,
@@ -721,6 +722,16 @@ describe('buildBadge', () => {
     expect(
       JSON.parse(buildBadge(summary, 'Regular', { run: 'r', ids: new Set(['a', 'b', 'c']) })).text
     ).toBe('Regular · 3 known');
+  });
+
+  test('keeps a click the app ignored with the app, not the backend', () => {
+    const ignored = {
+      ...failure('A › click'),
+      error: 'Error: The click never took: the page did not answer it.',
+    };
+    const groups = groupFailures([ignored], { run: 'r', ids: new Set() });
+    expect(groups.get('new')).toHaveLength(1);
+    expect(groups.get('backend')).toHaveLength(0);
   });
 
   test('counts a backend failure apart, as the card groups it', () => {
