@@ -94,7 +94,6 @@ describe('buildCard', () => {
 
     expect(found).toContain('schema:1.5');
     expect(found).toContain('width:Full');
-    // Nothing is down, so no table: the versions are one line, a skipped one left out.
     expect(found).not.toContain('Table');
     expect(found).toContain('Services: Entity core 1.2.3');
     expect(found).toContain('Open Brain Institute Platform e2e');
@@ -173,7 +172,6 @@ describe('buildCard', () => {
     const found: string[] = [];
     walk(card, found);
     expect(found).toContain('Failed');
-    // No earlier run to compare with: one group, not a guess at what is new.
     expect(found).toContain('🔴 Failed · 1');
     expect(found).toContain('timeout');
     expect(found).toContain('✗ Home page › boom · scenarios/site/home/home.spec.ts:4');
@@ -283,7 +281,6 @@ describe('buildCard', () => {
     expect(found).toContain('expected 201, got 500');
     expect(found.filter((item) => item.startsWith('✗ Data'))).toHaveLength(5);
     expect(found).toContain('✗ Workflows › boom · scenarios/workflows/scan/scan.spec.ts:7');
-    // The summary held two back; they are counted, not lost.
     expect(found).toContain('…and 2 more in the report.');
   });
 
@@ -522,7 +519,6 @@ describe('buildCardWithinLimit', () => {
     expect(JSON.stringify(buildCard(big, 'full')).length).toBeGreaterThan(TEAMS_PAYLOAD_LIMIT);
 
     const { detail, bytes, card } = buildCardWithinLimit(big);
-    // The tests go; the group and its one error stay.
     expect(detail).toBe('summary');
     expect(bytes).toBeLessThanOrEqual(TEAMS_PAYLOAD_LIMIT);
     const found: string[] = [];
@@ -870,7 +866,6 @@ describe('payload limits', () => {
     runUrl: '',
     reportUrl: '',
     trigger: 'Scheduled',
-    // Four sections of five distinct errors, each with a cause: the worst outage day.
     failures: Array.from({ length: 20 }, (_, index) => ({
       title: huge(4_000, `title-${index}`),
       section: ['data', 'workflows', 'virtual-labs', 'site'][index % 4] as string,

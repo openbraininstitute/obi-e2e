@@ -192,9 +192,9 @@ const MAX = {
 export type Previous = { run: string; ids: ReadonlySet<string> };
 
 /**
- * A failure that is the deployment's, not the app's: a service that did not
- * answer or answered 5xx, a redeploy during the test, a crashed tab. A task
- * that failed is left out on purpose: that is the platform's own code failing.
+ * A failure of the deployment: a service that did not answer or answered 5xx,
+ * a redeploy during the test, a crashed tab. A failed task stays out, because
+ * it is the platform's own code failing.
  */
 const BACKEND =
   /did not answer|had not answered|answered 5\d\d|redeployed|crashed|net::ERR_|ChunkLoadError|still waiting on the backend/;
@@ -244,7 +244,10 @@ function errorSignature(failure: Failure): string {
     .replace(/\d+(\.\d+)?/g, '#');
 }
 
-/** One bordered block per group; inside it, one line per distinct error, then its tests. */
+/**
+ * One bordered block per group; inside it, one line per distinct error, then its tests.
+ * Without tests the likely causes go too, so a full outage still fits one line per error.
+ */
 function groupBlocks(failures: Failure[], previous: Previous | undefined, withTests: boolean) {
   const blocks: unknown[] = [];
 
@@ -272,8 +275,6 @@ function groupBlocks(failures: Failure[], previous: Previous | undefined, withTe
           }
         )
       );
-      // The backend's account: the test's own error names only what it waited for.
-      // The last trim level keeps one line per error, so the card fits on a full outage.
       if (first.cause && withTests) {
         lines.push(
           text(`Likely cause: ${clamp(first.cause, MAX.failureCause)}`, {
@@ -286,7 +287,6 @@ function groupBlocks(failures: Failure[], previous: Previous | undefined, withTe
       for (const failure of same) {
         lines.push(
           text(
-            // The title's trail starts with the spec file, which the line names anyway.
             `✗ ${clamp(failure.title.replace(`${failure.file} › `, ''), MAX.failureTitle)} · ${clamp(failure.file, MAX.filePath)}:${failure.line}`,
             { size: 'Small', subtle: true }
           )
@@ -313,8 +313,15 @@ function groupBlocks(failures: Failure[], previous: Previous | undefined, withTe
 
 /**
  * The failures of the newest run of this environment and suite that the report
- * site has, as ids. Best effort: no site, no such run, or no answer within five
- * seconds leaves the card without a comparison, never without a card.
+ * site has, as ids. No site, no such run, or no answer within five seconds
+ * leaves the card without a comparison; the card still posts.
+ *
+ * It looks ten runs deep, because for the slow suite the newest folders are
+ * regular-only runs; a 404 answers at once. A second run that day is named
+ * `…-staging-1` (gh-web `runEnvironment`). A re-run publishes into its first
+ * attempt's folder, so that folder is this run and is skipped. A summary older
+ * than `failedIds` whose list was capped gives no comparison, since it would
+ * call the cut failures new.
  */
 export async function previousRun(
   env: NodeJS.ProcessEnv = process.env
@@ -331,20 +338,12 @@ export async function previousRun(
 
   try {
     const runs = ((await get('runs.json')) ?? []) as string[];
-    // Newest first. A folder without this suite is skipped: for the slow suite that
-    // is this run's own regular half and every regular-only preview run since, so
-    // it looks ten deep. A 404 answers at once, so the depth costs little.
-    // The site's own rule (gh-web runEnvironment): a second run that day is `…-staging-1`.
     const ofEnvironment = runs.filter((name) => (name.split('-')[4] ?? 'staging') === environment);
     for (const run of ofEnvironment.slice(0, 10)) {
       const summary = (await get(`runs/${run}${suite}/summary.json`)) as Summary | undefined;
       if (!summary || summary.noResults) continue;
-      // A re-run publishes into its first attempt's folder: that is this run, not the last one.
       if (summary.runUrl && summary.runUrl === workflowRunUrl(env)) continue;
-      // A manual run filtered to a few tests says nothing about the rest.
       if (summary.grep) continue;
-      // Summaries written before `failedIds` carry only the capped list. A list
-      // that was cut would call the rest new, so then there is no comparison.
       if (!summary.failedIds && summary.totalFailures > summary.failures.length) return undefined;
       const ids = summary.failedIds ?? summary.failures.filter((f) => !f.flaky).map(testId);
       return { run, ids: new Set(ids) };
@@ -551,18 +550,19 @@ export function buildParentCard(env: NodeJS.ProcessEnv = process.env) {
 }
 
 /**
- * What a suite's badge says after its name: how many failures are new.
+ * What a suite's badge says after its name: `passed`, `N flaky`, `N failed`,
+ * or, against an earlier run, `N new · M known · K backend`.
  *
- * The parent card is stored by the flow and only its badges change later, so
- * the badge is where the thread's verdict can be read without opening it.
+ * The flow stores the parent card and later changes only its badges, so the
+ * badge is the one place you read the verdict without opening the thread.
+ * Backend failures are counted apart, as on the card; only listed failures carry
+ * a cause, so one past the section cap counts as the app's.
  */
 export function badgeVerdict(summary: Summary, previous?: Previous): string {
   if (summary.noResults) return 'no results';
   if (summary.failed > 0) {
     const ids = summary.failedIds;
     if (!previous || !ids) return `${summary.failed} failed`;
-    // The card's ⚪ group, not the app's: counted apart, as the card shows them.
-    // Only listed failures carry a cause, so one past the section cap counts as the app's.
     const backend = new Set(summary.failures.filter((f) => !f.flaky && isBackend(f)).map(testId));
     const app = ids.filter((id) => !backend.has(id));
     const fresh = app.filter((id) => !previous.ids.has(id)).length;
@@ -723,7 +723,9 @@ export type Detail = 'full' | 'sections' | 'summary';
  *
  * Everything the parent already says (deployment, build, trigger, commit) stays
  * there. Credits and services get a line, and a panel only when something is
- * wrong with them; the full tables are in the report.
+ * wrong with them; the full tables are in the report. The environment badge
+ * stays for a card posted on its own. Failures past the section cap are
+ * counted, with how many of them are new, since the badge counts those too.
  */
 export function buildCard(
   summary: Summary,
@@ -765,7 +767,6 @@ export function buildCard(
               appearance: 'Filled',
               tooltip: 'How the run ended',
             }),
-            // Kept for a card posted on its own; in a thread the parent says it too.
             badge(summary.environment, { style: 'Accent', tooltip: 'Deployment under test' }),
           ],
         },
@@ -787,7 +788,6 @@ export function buildCard(
 
   const credits = summary.credits;
   const stranded = creditSplit(credits)?.stranded ?? 0;
-  // The panel and its bar only when money went wrong: a notice, or credits left stuck.
   if (notice || stranded > 0) {
     const bar = creditChart(credits);
     body.push({
@@ -870,10 +870,8 @@ export function buildCard(
   }
 
   const blocks = groupBlocks(summary.failures, previous, detail !== 'summary');
-  // The summary keeps a few failures per section; the rest are counted, not named.
   const unlisted = summary.totalFailures - summary.failures.length;
   if (unlisted > 0) {
-    // The badge counts every new failure; say how many of those are not named here.
     const listed = new Set(summary.failures.map(testId));
     const freshUnlisted =
       previous && summary.failedIds

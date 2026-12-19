@@ -28,17 +28,16 @@ import { CREDITS, SLOW } from '../tags';
 const RUN_MINUTES = 15;
 
 /**
- * Minutes the wait adds to a run's own budget for the queue ("pending").
+ * Minutes every wait adds on top of a run's own budget, for its time in the
+ * queue ("pending"). It only adds time: a `slow` run still gets its four hours.
  *
- * One clock, not two: a run that queued long has that much less left to run,
- * so its failure names both its running time and its time since launch.
+ * With no free slot the launch system starts a machine: 38 to 128 s plus about
+ * 20 s of image pull, measured on 2026-11-17. CI logs from Sep to Dec 2026 show
+ * 14 runs still "Pending" at their deadline and 3 still "Running", some on
+ * five or six minute budgets. Ten minutes covers a cold start a few times.
  *
- * Waiting for a machine is the launch system's time, not the run's: with no
- * free slot it starts one, measured at 38–128 s plus ~20 s of image pull on
- * 2026-11-17. In CI logs from Sep–Dec 2026, 14 runs were still "Pending" at
- * their deadline and 3 still "Running", some on budgets of five or six
- * minutes. Ten minutes covers a cold start a few times over; a run still
- * pending after that is reported as stuck in the queue.
+ * Queue and run share one clock, so a run that queued long has less left to
+ * run. Its failure names both times: since launch, and since it started.
  */
 const QUEUE_MINUTES = 10;
 
@@ -800,21 +799,21 @@ function minutesSince(from: number): number {
  *
  * `toPass` rather than a single long `toHaveText`, so a run that ends in
  * "error" is reported as that instead of as a timeout with nothing to say. The
- * clock is the run's own budget plus `QUEUE_MINUTES`, and a run that never left
- * the queue says so: that is a busy launch system, not a broken app.
+ * clock is the run's own budget plus `QUEUE_MINUTES`. A run that never left
+ * the queue says so, which points at the launch system.
+ * Coordinates run one after another, so `since` is the first one's launch. An
+ * empty status, shown while a reload brings the campaign back, is neither
+ * queued nor running.
  */
 export async function waitForCampaign(
   status: Locator,
   minutes: number,
-  // Coordinates are followed one after another; the launch is the first one's start.
   since = Date.now()
 ): Promise<void> {
-  // When the run left the queue; until then the clock it spends is QUEUE_MINUTES'.
   let started: number | undefined;
 
   await expect(async () => {
     const text = (await status.innerText()).trim();
-    // Empty while a reload brings the campaign back: neither queued nor running.
     if (text && !/^(created|pending)$/i.test(text)) started ??= Date.now();
     const said =
       started === undefined

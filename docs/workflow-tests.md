@@ -196,8 +196,8 @@ of it.
 { "name": "one mesh at the default resolution", "slow": true, "config": { … } }
 ```
 
-Nothing else. There is no number to guess: an ordinary case gets five minutes,
-a `slow` one gets four hours.
+Nothing else. There is no number to guess: an ordinary case gets fifteen
+minutes, a `slow` one gets four hours.
 
 **A case somebody has timed names its own budget.** `expect.completed.within`
 is that number, in minutes, and it replaces the blanket one above. Use it once a
@@ -205,7 +205,14 @@ run has been watched from end to end: four hours is the right ceiling for a
 length nobody knows, but it is the wrong one for a thirteen-minute campaign that
 stalls — the test then holds the job for the rest of the morning and the
 failure, which was legible at minute twelve, is read after lunch. Give the
-measured length room for a queue rather than trimming it to the best run seen.
+measured length some room above the best run seen.
+
+**Time in the queue is extra.** Every wait adds ten minutes (`QUEUE_MINUTES`)
+to the budget above, for the time a run spends "pending" while the launch system
+starts a machine: 38 to 128 s plus about 20 s of image pull, measured on
+2026-11-17. It never shortens a budget. A run that times out tells you which
+side ran long: `waited 12 min in the queue and never started` points at the
+launch system, `still "running" after 30 min of running` points at the run.
 
 **A slow case runs in its own job.** It is tagged `@slow`; `e2e.yml` leaves it
 out and [`e2e-slow.yml`](../.github/workflows/e2e-slow.yml) runs
