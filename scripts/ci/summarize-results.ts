@@ -96,6 +96,8 @@ export type Summary = {
    * few per section, too few to tell the next run which of its failures are new.
    */
   failedIds?: string[];
+  /** The test filter of a manual run; a run that ran only some tests is no baseline. */
+  grep?: string;
   services: ServiceSummary[];
   features: Feature[];
   credits?: CreditReport;
@@ -365,6 +367,7 @@ export function buildSummary(
     failures: capPerSection(failures),
     totalFailures: failures.length,
     failedIds: failures.filter((failure) => !failure.flaky).map(testId),
+    ...(env.E2E_GREP ? { grep: env.E2E_GREP } : {}),
     services,
     features: collectFeatures(report.suites),
     ...(credits ? { credits } : {}),

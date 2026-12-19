@@ -1180,6 +1180,27 @@ describe('previousRun', () => {
     expect(previous?.run).toBe('2026-12-18-13h44-staging');
   });
 
+  test('skips a manual run that ran only some tests, and looks past regular-only folders', async () => {
+    site({
+      'runs.json': [
+        '2026-12-19-16h00-staging',
+        '2026-12-19-15h00-staging',
+        '2026-12-19-14h00-staging',
+        '2026-12-19-13h00-staging',
+        '2026-12-19-12h00-staging',
+      ],
+      'runs/2026-12-19-16h00-staging/summary.json': {
+        failures: [],
+        failedIds: [],
+        grep: '@credits',
+      },
+      'runs/2026-12-19-12h00-staging/summary.json': { failures: [], failedIds: ['full'] },
+    });
+
+    const previous = await previousRun({ ...env, E2E_SUITE: 'Regular' });
+    expect(previous?.run).toBe('2026-12-19-12h00-staging');
+  });
+
   test('gives no comparison when the last run listed only some of its failures', async () => {
     site({
       'runs.json': ['2026-12-19-14h34-staging'],

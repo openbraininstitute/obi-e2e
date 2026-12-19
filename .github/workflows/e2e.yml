@@ -288,6 +288,8 @@ jobs:
       CI: 'true'
       E2E_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
       E2E_ENVIRONMENT: ${{ matrix.run.environment }}
+      # Job-wide so the summary records it: a filtered run is no baseline for the next card.
+      E2E_GREP: ${{ matrix.run.grep }}
       # The deployment behind the target: the preview is the staging backend.
       E2E_ENV: ${{ matrix.run.environment == 'production' && 'production' || 'staging' }}
       E2E_BASE_URL: >-

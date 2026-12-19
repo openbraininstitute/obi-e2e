@@ -162,6 +162,8 @@ describe('buildSummary', () => {
 
     expect(summary.environment).toBe('preview');
     expect(summary.commit).toBe('release1234');
+    expect(summary.grep).toBeUndefined();
+    expect(buildSummary({ suites, stats: {} }, [], { E2E_GREP: '@credits' }).grep).toBe('@credits');
   });
 
   test('reports the event the regular suite handed over, not the relaying dispatch', () => {

@@ -27,7 +27,6 @@ import {
   runUrl as workflowRunUrl,
   testId,
   type Failure,
-  type ServiceSummary,
   type Summary,
 } from './summarize-results';
 
@@ -42,28 +41,7 @@ export type BadgeStyle =
   | 'Attention'
   | 'Warning';
 
-/** The card widths an element applies to. Teams picks one from the surface. */
-type TargetWidth =
-  | 'VeryNarrow'
-  | 'Narrow'
-  | 'Standard'
-  | 'Wide'
-  | `atLeast:${'VeryNarrow' | 'Narrow' | 'Standard' | 'Wide'}`
-  | `atMost:${'VeryNarrow' | 'Narrow' | 'Standard' | 'Wide'}`;
-
 const TITLE = 'Open Brain Institute Platform e2e';
-
-const STATUS: Record<
-  ServiceSummary['status'] | ReturnType<typeof featureStatus>,
-  { label: string; color: TextColor; style: ContainerStyle }
-> = {
-  healthy: { label: '● Healthy', color: 'Good', style: 'good' },
-  down: { label: '● Down', color: 'Attention', style: 'attention' },
-  skipped: { label: '● Skipped', color: 'Default', style: 'emphasis' },
-  passed: { label: '● Passed', color: 'Good', style: 'good' },
-  failed: { label: '● Failed', color: 'Attention', style: 'attention' },
-  flaky: { label: '● Flaky', color: 'Warning', style: 'warning' },
-};
 
 const OUTCOME: Record<ReturnType<typeof featureStatus>, { label: string; style: BadgeStyle }> = {
   passed: { label: 'Passed', style: 'Good' },
@@ -80,7 +58,6 @@ export function text(
     color?: TextColor;
     subtle?: boolean;
     spacing?: 'None' | 'Small' | 'Default' | 'Medium';
-    targetWidth?: TargetWidth;
   } = {}
 ) {
   return {
@@ -92,7 +69,6 @@ export function text(
     weight: options.weight,
     color: options.color,
     isSubtle: options.subtle,
-    targetWidth: options.targetWidth,
   };
 }
 
@@ -152,11 +128,6 @@ export function cell(
 
 function headerCell(value: string) {
   return cell(value, { weight: 'Bolder', subtle: true });
-}
-
-function statusCell(kind: keyof typeof STATUS) {
-  const status = STATUS[kind];
-  return cell(status.label, { weight: 'Bolder', color: status.color, style: status.style });
 }
 
 export function headerRow(labels: string[]) {
@@ -359,13 +330,16 @@ export async function previousRun(
 
   try {
     const runs = ((await get('runs.json')) ?? []) as string[];
-    // This run is not published yet, so the newest folder is the one before it.
-    // A folder without this suite (a regular-only run, for the slow suite) is skipped.
-    for (const run of runs.filter((name) => name.endsWith(`-${environment}`)).slice(0, 3)) {
+    // Newest first. A folder without this suite is skipped: for the slow suite that
+    // is this run's own regular half and every regular-only preview run since, so
+    // it looks ten deep. A 404 answers at once, so the depth costs little.
+    for (const run of runs.filter((name) => name.endsWith(`-${environment}`)).slice(0, 10)) {
       const summary = (await get(`runs/${run}${suite}/summary.json`)) as Summary | undefined;
       if (!summary || summary.noResults) continue;
       // A re-run publishes into its first attempt's folder: that is this run, not the last one.
       if (summary.runUrl && summary.runUrl === workflowRunUrl(env)) continue;
+      // A manual run filtered to a few tests says nothing about the rest.
+      if (summary.grep) continue;
       // Summaries written before `failedIds` carry only the capped list. A list
       // that was cut would call the rest new, so then there is no comparison.
       if (!summary.failedIds && summary.totalFailures > summary.failures.length) return undefined;
@@ -873,7 +847,7 @@ export function buildCard(
                 note: endpoint.problem && clamp(endpoint.problem, MAX.problem),
               }),
               cell(endpoint.version ?? '—', { subtle: !endpoint.version }),
-              statusCell(endpoint.status),
+              cell('● Down', { weight: 'Bolder', color: 'Attention', style: 'attention' }),
             ],
           })),
         ]
