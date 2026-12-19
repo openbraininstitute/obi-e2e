@@ -342,6 +342,49 @@ describe('buildCard', () => {
     });
   });
 
+  test('says how many of the failures it does not name are new', () => {
+    const found: string[] = [];
+    walk(
+      buildCard(
+        {
+          ...buildSummary({ suites: [], stats: {} }),
+          failed: 3,
+          totalFailures: 3,
+          failures: [failure('A › listed')],
+          failedIds: [
+            'private › scenarios/data/a/a.spec.ts › A › listed',
+            'hidden-old',
+            'hidden-new',
+          ],
+        },
+        'full',
+        [],
+        { run: 'r', ids: new Set(['hidden-old']) }
+      ),
+      found
+    );
+    expect(found).toContain('…and 2 more in the report, 1 of them new.');
+  });
+
+  test('keeps one error with two different causes as two lines', () => {
+    const found: string[] = [];
+    walk(
+      buildCard({
+        ...buildSummary({ suites: [], stats: {} }),
+        failed: 2,
+        totalFailures: 2,
+        failures: [
+          { ...failure('A › one'), cause: 'The task failed: out of memory' },
+          { ...failure('A › two'), cause: 'The task failed: bad input' },
+        ],
+      }),
+      found
+    );
+    expect(found).toContain('Likely cause: The task failed: out of memory');
+    expect(found).toContain('Likely cause: The task failed: bad input');
+    expect(found).not.toContain('2× Error: boom');
+  });
+
   test('keeps a test that passed on a retry apart from the red ones', () => {
     const found: string[] = [];
     walk(
@@ -682,6 +725,26 @@ describe('buildBadge', () => {
     expect(
       JSON.parse(buildBadge(summary, 'Regular', { run: 'r', ids: new Set(['a', 'b', 'c']) })).text
     ).toBe('Regular · 3 known');
+  });
+
+  test('counts a backend failure apart, as the card groups it', () => {
+    const outage = {
+      ...failure('A › outage'),
+      cause: 'entitycore did not answer GET /x (net::ERR_FAILED)',
+    };
+    const summary = {
+      ...clean,
+      failed: 2,
+      failures: [failure('A › old'), outage],
+      failedIds: [
+        'private › scenarios/data/a/a.spec.ts › A › old',
+        'private › scenarios/data/a/a.spec.ts › A › outage',
+      ],
+    };
+    const previous = { run: 'r', ids: new Set(['private › scenarios/data/a/a.spec.ts › A › old']) };
+    expect(JSON.parse(buildBadge(summary, 'Regular', previous)).text).toBe(
+      'Regular · 1 known · 1 backend'
+    );
   });
 
   test('does not call a missing report a pass', () => {
@@ -1091,6 +1154,30 @@ describe('previousRun', () => {
 
     const previous = await previousRun({ ...env, E2E_SUITE: 'Regular' });
     expect([...(previous?.ids ?? [])]).toEqual(['private › a.spec.ts › A › red']);
+  });
+
+  test('skips a folder this same run wrote on an earlier attempt', async () => {
+    site({
+      'runs.json': ['2026-12-19-14h34-staging', '2026-12-18-13h44-staging'],
+      'runs/2026-12-19-14h34-staging/summary.json': {
+        runUrl: 'https://github.com/o/r/actions/runs/7',
+        failures: [],
+        failedIds: ['this-run'],
+      },
+      'runs/2026-12-18-13h44-staging/summary.json': {
+        runUrl: 'https://github.com/o/r/actions/runs/6',
+        failures: [],
+        failedIds: ['last-run'],
+      },
+    });
+
+    const previous = await previousRun({
+      ...env,
+      GITHUB_SERVER_URL: 'https://github.com',
+      GITHUB_REPOSITORY: 'o/r',
+      GITHUB_RUN_ID: '7',
+    });
+    expect(previous?.run).toBe('2026-12-18-13h44-staging');
   });
 
   test('gives no comparison when the last run listed only some of its failures', async () => {

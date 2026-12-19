@@ -28,7 +28,10 @@ import { CREDITS, SLOW } from '../tags';
 const RUN_MINUTES = 15;
 
 /**
- * How long a run may sit in the queue ("pending") on top of its own budget.
+ * Minutes the wait adds to a run's own budget for the queue ("pending").
+ *
+ * One clock, not two: a run that queued long has that much less left to run,
+ * so its failure names both its running time and its time since launch.
  *
  * Waiting for a machine is the launch system's time, not the run's: with no
  * free slot it starts one, measured at 38–128 s plus ~20 s of image pull on
@@ -780,6 +783,11 @@ async function openTab(
   await editor.tab(id).click(NO_NAVIGATION);
 }
 
+/** Whole minutes since `from`, for a message a person reads. */
+function minutesSince(from: number): number {
+  return Math.round((Date.now() - from) / 60_000);
+}
+
 /**
  * Waits for a coordinate to stop moving.
  *
@@ -794,11 +802,6 @@ async function openTab(
  * clock is the run's own budget plus `QUEUE_MINUTES`, and a run that never left
  * the queue says so: that is a busy launch system, not a broken app.
  */
-/** Whole minutes since `from`, for a message a person reads. */
-function minutesSince(from: number): number {
-  return Math.round((Date.now() - from) / 60_000);
-}
-
 export async function waitForCampaign(status: Locator, minutes: number): Promise<void> {
   const since = Date.now();
   // When the run left the queue; until then the clock it spends is QUEUE_MINUTES'.
@@ -811,7 +814,7 @@ export async function waitForCampaign(status: Locator, minutes: number): Promise
     const said =
       started === undefined
         ? `The campaign waited ${minutesSince(since)} min in the queue ("${text}") and never started.`
-        : `The campaign is still "${text}" after ${minutesSince(started)} min of running.`;
+        : `The campaign is still "${text}" after ${minutesSince(started)} min of running, ${minutesSince(since)} min since launch.`;
     expect(text, said).toMatch(SETTLED);
   }).toPass({ timeout: (minutes + QUEUE_MINUTES) * 60_000, intervals: [POLL_INTERVAL] });
 }

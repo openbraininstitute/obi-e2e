@@ -208,7 +208,6 @@ function clamp(value: string, max: number): string {
 }
 
 const MAX = {
-  sectionName: 60,
   serviceLabel: 60,
   serviceVersion: 40,
   problem: 140,
@@ -216,7 +215,6 @@ const MAX = {
   failureError: 200,
   failureCause: 240,
   filePath: 120,
-  baseUrl: 120,
 } as const;
 
 /** The run this one is compared with, read back from the report site. */
@@ -229,6 +227,10 @@ export type Previous = { run: string; ids: ReadonlySet<string> };
  */
 const BACKEND =
   /did not answer|had not answered|answered 5\d\d|redeployed|crashed|net::ERR_|ChunkLoadError|still waiting on the backend/;
+
+function isBackend(failure: Failure): boolean {
+  return BACKEND.test(`${failure.cause ?? ''} ${failure.error}`);
+}
 
 export type GroupKey = 'new' | 'failed' | 'known' | 'backend' | 'flaky';
 
@@ -251,7 +253,7 @@ export function groupFailures(failures: Failure[], previous?: Previous): Map<Gro
   for (const failure of failures) {
     const key: GroupKey = failure.flaky
       ? 'flaky'
-      : BACKEND.test(`${failure.cause ?? ''} ${failure.error}`)
+      : isBackend(failure)
         ? 'backend'
         : previous === undefined
           ? 'failed'
@@ -264,9 +266,9 @@ export function groupFailures(failures: Failure[], previous?: Previous): Map<Gro
   return groups;
 }
 
-/** One error in many tests is one cause: numbers and ids folded out so they match. */
+/** One error with one cause in many tests: numbers and ids folded out so they match. */
 function errorSignature(failure: Failure): string {
-  return failure.error
+  return `${failure.error}\n${failure.cause ?? ''}`
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<id>')
     .replace(/\d+(\.\d+)?/g, '#');
 }
@@ -362,6 +364,8 @@ export async function previousRun(
     for (const run of runs.filter((name) => name.endsWith(`-${environment}`)).slice(0, 3)) {
       const summary = (await get(`runs/${run}${suite}/summary.json`)) as Summary | undefined;
       if (!summary || summary.noResults) continue;
+      // A re-run publishes into its first attempt's folder: that is this run, not the last one.
+      if (summary.runUrl && summary.runUrl === workflowRunUrl(env)) continue;
       // Summaries written before `failedIds` carry only the capped list. A list
       // that was cut would call the rest new, so then there is no comparison.
       if (!summary.failedIds && summary.totalFailures > summary.failures.length) return undefined;
@@ -580,8 +584,20 @@ export function badgeVerdict(summary: Summary, previous?: Previous): string {
   if (summary.failed > 0) {
     const ids = summary.failedIds;
     if (!previous || !ids) return `${summary.failed} failed`;
-    const fresh = ids.filter((id) => !previous.ids.has(id)).length;
-    return fresh > 0 ? `${fresh} new · ${ids.length - fresh} known` : `${ids.length} known`;
+    // The card's ⚪ group, not the app's: counted apart, as the card shows them.
+    // Only listed failures carry a cause, so one past the section cap counts as the app's.
+    const backend = new Set(summary.failures.filter((f) => !f.flaky && isBackend(f)).map(testId));
+    const app = ids.filter((id) => !backend.has(id));
+    const fresh = app.filter((id) => !previous.ids.has(id)).length;
+    const parts = [
+      [fresh, 'new'],
+      [app.length - fresh, 'known'],
+      [ids.length - app.length, 'backend'],
+    ] as const;
+    return parts
+      .filter(([count]) => count > 0)
+      .map(([count, word]) => `${count} ${word}`)
+      .join(' · ');
   }
   return summary.flaky > 0 ? `${summary.flaky} flaky` : 'passed';
 }
@@ -880,12 +896,17 @@ export function buildCard(
   // The summary keeps a few failures per section; the rest are counted, not named.
   const unlisted = summary.totalFailures - summary.failures.length;
   if (unlisted > 0) {
+    // The badge counts every new failure; say how many of those are not named here.
+    const listed = new Set(summary.failures.map(testId));
+    const freshUnlisted =
+      previous && summary.failedIds
+        ? summary.failedIds.filter((id) => !listed.has(id) && !previous.ids.has(id)).length
+        : 0;
     blocks.push(
-      text(`…and ${unlisted} more in the report.`, {
-        size: 'Small',
-        subtle: true,
-        spacing: 'Small',
-      })
+      text(
+        `…and ${unlisted} more in the report${freshUnlisted > 0 ? `, ${freshUnlisted} of them new` : ''}.`,
+        { size: 'Small', subtle: true, spacing: 'Small' }
+      )
     );
   }
   body.push(...blocks);
