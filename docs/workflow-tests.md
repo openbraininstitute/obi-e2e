@@ -211,8 +211,9 @@ measured length some room above the best run seen.
 to the budget above, for the time a run spends "pending" while the launch system
 starts a machine: 38 to 128 s plus about 20 s of image pull, measured on
 2026-11-17. It never shortens a budget. A run that times out tells you which
-side ran long: `waited 12 min in the queue and never started` points at the
-launch system, `still "running" after 30 min of running` points at the run.
+side ran long: `waited 12 min in the queue ("Pending") and never started`
+points at the launch system, `still "Running" after 30 min of running, 42 min
+since launch` points at the run.
 
 **A slow case runs in its own job.** It is tagged `@slow`; `e2e.yml` leaves it
 out and [`e2e-slow.yml`](../.github/workflows/e2e-slow.yml) runs

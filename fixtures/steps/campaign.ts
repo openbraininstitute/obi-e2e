@@ -801,9 +801,8 @@ function minutesSince(from: number): number {
  * "error" is reported as that instead of as a timeout with nothing to say. The
  * clock is the run's own budget plus `QUEUE_MINUTES`. A run that never left
  * the queue says so, which points at the launch system.
- * Coordinates run one after another, so `since` is the first one's launch, and
- * one clock from it covers them all. An
- * empty status, shown while a reload brings the campaign back, is neither
+ * The coordinates run side by side but the test waits for them in turn, so
+ * `since` is the launch and one clock from it covers them all. An empty status, shown while a reload brings the campaign back, is neither
  * queued nor running.
  */
 export async function waitForCampaign(

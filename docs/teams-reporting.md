@@ -25,7 +25,8 @@ compare with the last run, `N new · M known · K backend`. The flow stores the
 parent when the run starts and later changes only its badges, so the verdict
 has to live in the badge.
 
-A suite's reply is **one card**. It leaves out what the parent already says:
+A suite's reply is **one card**. It leaves out what the parent already says
+(deployment, build, trigger, commit) and shows:
 
 - the counts, the duration, and the earlier run it compared with;
 - credits as one line, with the panel and its bar only after a notice or when
