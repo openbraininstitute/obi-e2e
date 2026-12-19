@@ -9,7 +9,15 @@
   "schemaName": "Brian2CircuitSimulationScanConfig",
   "selection": {
     "mode": "single",
-    "entities": ["MaleCNS-v1.0-Brian2-LIF-v1"]
+    "entities": [
+      {
+        "name": "MaleCNS-v1.0-Brian2-LIF-v1",
+        "id": {
+          "staging": "17ebb332-480b-46e3-9d70-2bc88c836c81",
+          "production": "23d3fb8b-500e-429a-9d16-cfaee5d5312d"
+        }
+      }
+    ]
   },
   "cases": [
     {

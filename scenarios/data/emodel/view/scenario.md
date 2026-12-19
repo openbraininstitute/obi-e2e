@@ -42,4 +42,5 @@ Expected:
 - The E-model's own page is showing
 - These parts of the page are showing:
   "metadata-grid"
-- The action menu offers Copy ID and Download, and nothing else.
+- The action menu offers Copy ID and Download. The "Start workflow" box above it
+  offers Build ME-model. Nothing else.

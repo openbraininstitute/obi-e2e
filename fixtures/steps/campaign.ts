@@ -7,10 +7,10 @@ import { lowCredits } from '@locators/workflows';
 import { expect, type Locator, type Page, type Request, type Response } from '@playwright/test';
 import { Result } from 'better-result';
 
-import { checkCompletedOutput, checkGeneratedFiles } from '../checks/campaign-output';
-import { NO_NAVIGATION } from '../interactions';
+import { checkCompletedOutput, checkGeneratedFiles, LOG_FILE } from '../checks/campaign-output';
+import { clickUntil, NO_NAVIGATION } from '../interactions';
 import { CAMPAIGN_REOPENED, notePageProblem, pageProblems } from '../run/page-problems';
-import type { ScanConfigCase, ScanConfigFixture } from '../scan-config';
+import type { ScanConfigCase, ScanConfigCompleted, ScanConfigFixture } from '../scan-config';
 import { scanConfigWords } from '../scan-config/activities';
 import { ScanConfigDriver } from '../scan-config/driver';
 import { CREDITS, SLOW } from '../tags';
@@ -88,14 +88,15 @@ const LAUNCHES_THE_CAMPAIGN = /\/declared\/task\/launch|\/circuit\/simulation\/r
 
 /** Whether this case is followed to the end at all. */
 function isFollowed(configuration: ScanConfigCase): boolean {
-  return configuration.expect.completed !== undefined;
+  return (configuration.expect.completed?.length ?? 0) > 0;
 }
 
 /** How long this case's run may take: what its seed measured, or its kind's budget. */
 function runMinutes(configuration: ScanConfigCase): number {
-  return (
-    configuration.expect.completed?.within ?? (configuration.slow ? SLOW_MINUTES : RUN_MINUTES)
-  );
+  const blanket = configuration.slow ? SLOW_MINUTES : RUN_MINUTES;
+  // The coordinates run side by side, so the case gets the longest of theirs.
+  const runs = configuration.expect.completed ?? [];
+  return runs.length === 0 ? blanket : Math.max(...runs.map((run) => run.within ?? blanket));
 }
 
 /**
@@ -173,7 +174,19 @@ export async function runCampaign(
     // A case the lab cannot afford to run stops with the button offered, unpressed.
     if (configuration.launch === false) return;
 
-    await launchOnce(page, fixture, step);
+    // A case the service refuses to run stops where the refusal leaves it.
+    const refusal = configuration.expect.refused;
+    if (refusal !== undefined) {
+      await step(() => launchRefused(page, fixture, configuration, refusal));
+      await step(() =>
+        expect(status, 'The launch was refused, yet the coordinate left "created".').toHaveText(
+          /^created$/i
+        )
+      );
+      return;
+    }
+
+    await launchOnce(page, fixture, configuration, step);
 
     await step(() =>
       expect(
@@ -184,13 +197,61 @@ export async function runCampaign(
 
     if (!isFollowed(configuration)) return;
 
-    await waitForCampaign(status, runMinutes(configuration));
+    // Each coordinate the seed names is followed to "done", then read on its
+    // own: the results tab shows the files of the coordinate selected.
+    const completed = configuration.expect.completed ?? [];
+    for (const index of completed.keys()) {
+      await waitForCampaign(coordinateStatus(page, index), runMinutes(configuration));
+    }
 
     await step(async () => {
-      await expect(status).toHaveText(/^done$/i);
-      await checkCompletedOutput(page, configuration);
+      for (const [index, run] of completed.entries()) {
+        if (completed.length > 1) await showCoordinate(page, index, run);
+        await expect(coordinateStatus(page, index)).toHaveText(/^done$/i);
+        await checkCompletedOutput(page, run);
+      }
     });
   });
+}
+
+/** The status a coordinate reads, counting from the first the results tab lists. */
+function coordinateStatus(page: Page, index: number): Locator {
+  return scanConfigResults(page).coordinates.nth(index).getByTestId('scan-config-status');
+}
+
+/**
+ * Selects one coordinate, so the results tab shows its files.
+ *
+ * Its own output is what says the click took: the entity its seed entry names
+ * a card for, or else its first output besides the task log. Where the page
+ * marks the selected card, that mark is waited for as well. That needs a name no other
+ * coordinate's outputs share, which scanned values give their registrations.
+ */
+export async function showCoordinate(
+  page: Page,
+  index: number,
+  run: ScanConfigCompleted
+): Promise<void> {
+  const own =
+    Object.keys(run.views ?? {})[0] ??
+    run.outputs.find((name) => name !== LOG_FILE && !name.endsWith('*'));
+  if (!own) {
+    throw new Error(
+      `Coordinate ${index + 1} names no output of its own to tell it from the others by.`
+    );
+  }
+  const results = scanConfigResults(page);
+  const card = results.coordinates.nth(index);
+  // A deployment with core-web-app #2188 marks the selected card with
+  // `aria-current`; one from before shows the selection by colour alone.
+  const marks = (await results.coordinates.and(page.locator('[aria-current="true"]')).count()) > 0;
+  await clickUntil(card, results.file(own));
+  if (marks) {
+    await expect(card, `Coordinate ${index + 1} never became the one shown.`).toHaveAttribute(
+      'aria-current',
+      'true'
+    );
+  }
 }
 
 /**
@@ -225,7 +286,7 @@ export async function runForItsOutput(
       await openTab(page, editor, words.resultsTab);
     });
 
-    await launchOnce(page, fixture, step);
+    await launchOnce(page, fixture, configuration, step);
 
     await waitForCampaign(status, runMinutes(configuration));
     await step(() =>
@@ -377,7 +438,12 @@ async function keepCampaign(
  * it is not pressed again: the coordinate leaving "created" says whether it
  * took.
  */
-async function launchOnce(page: Page, fixture: ScanConfigFixture, step: Step): Promise<void> {
+async function launchOnce(
+  page: Page,
+  fixture: ScanConfigFixture,
+  configuration: ScanConfigCase,
+  step: Step
+): Promise<void> {
   let sent = false;
   const sends = (request: Request): void => {
     if (request.method() === 'POST' && LAUNCHES_THE_CAMPAIGN.test(request.url())) sent = true;
@@ -386,26 +452,76 @@ async function launchOnce(page: Page, fixture: ScanConfigFixture, step: Step): P
   page.on('request', sends);
   try {
     await step(async () => {
-      if (!sent) await launchCampaign(page, fixture);
+      if (!sent) await launchCampaign(page, fixture, configuration);
     });
   } finally {
     page.off('request', sends);
   }
 }
 
-/** Presses Launch, confirms the cost where the workflow asks, and waits for the call. */
-async function launchCampaign(page: Page, fixture: ScanConfigFixture): Promise<void> {
-  const results = scanConfigResults(page);
-
+/**
+ * Presses Launch, confirms the cost where the workflow asks, and waits for the call.
+ * A seed that names the cost has the dialog's total read before Confirm.
+ */
+async function launchCampaign(
+  page: Page,
+  fixture: ScanConfigFixture,
+  configuration: ScanConfigCase
+): Promise<void> {
   const launched = callSent(page, LAUNCHES_THE_CAMPAIGN);
-  await results.launch.click(NO_NAVIGATION);
-
-  if (fixture.workflow.confirmsCost) {
-    await expect(results.costConfirm).toBeVisible();
-    await results.costConfirm.click(NO_NAVIGATION);
-  }
+  await scanConfigResults(page).launch.click(NO_NAVIGATION);
+  await confirmCost(page, fixture, configuration);
 
   await expectAccepted(page, launched, 'Launching the campaign');
+}
+
+/**
+ * Presses Launch, confirms the cost, and expects the service to refuse the
+ * call and the app to say why. A launch it refuses reserves no credits: the
+ * app refetches the balance only after one it accepted.
+ */
+async function launchRefused(
+  page: Page,
+  fixture: ScanConfigFixture,
+  configuration: ScanConfigCase,
+  refusal: string
+): Promise<void> {
+  const launched = callSent(page, LAUNCHES_THE_CAMPAIGN);
+  await scanConfigResults(page).launch.click(NO_NAVIGATION);
+  await confirmCost(page, fixture, configuration);
+
+  const outcome = await launched;
+  if (outcome === null || 'dropped' in outcome) {
+    throw new Error(
+      'Launching the campaign never reached the service, so nothing refused it' +
+        `${await whatTheAppSaid(page)}.${alsoSeen(page)}`
+    );
+  }
+  expect(outcome.response.ok(), 'The service accepted a launch the seed expects refused.').toBe(
+    false
+  );
+  await expect(errorNotice(page), 'The app did not say why the launch was refused.').toContainText(
+    refusal
+  );
+}
+
+/** Confirms the cost where the workflow asks, reading the total when the seed names it. */
+async function confirmCost(
+  page: Page,
+  fixture: ScanConfigFixture,
+  configuration: ScanConfigCase
+): Promise<void> {
+  if (!fixture.workflow.confirmsCost) return;
+
+  const results = scanConfigResults(page);
+  await expect(results.costConfirm).toBeVisible();
+  const cost = configuration.expect.cost;
+  if (cost !== undefined) {
+    await expect(results.costTotal, 'The launch is estimated at another cost.').toHaveText(
+      `${cost.toLocaleString('en-US')} credits`
+    );
+  }
+  await results.costConfirm.click(NO_NAVIGATION);
 }
 
 /**
@@ -607,14 +723,18 @@ async function expectAccepted(
   return outcome.response;
 }
 
+/**
+ * The app's error notification. Next.js's route announcer is also
+ * role="alert" and holds the page title; the notification is the alert
+ * carrying antd's close-circle icon.
+ */
+function errorNotice(page: Page): Locator {
+  return page.getByRole('alert').filter({ has: page.getByRole('img', { name: 'close-circle' }) });
+}
+
 async function whatTheAppSaid(page: Page): Promise<string> {
-  // Next.js's route announcer is also role="alert" and holds the page title; the
-  // app's error notification is the alert carrying antd's close-circle icon.
-  const notice = lowCredits(page)
-    .notice.or(
-      page.getByRole('alert').filter({ has: page.getByRole('img', { name: 'close-circle' }) })
-    )
-    .first();
+  // The low-credits notice, when there is one, says more than the generic one.
+  const notice = lowCredits(page).notice.or(errorNotice(page)).first();
 
   const said = await notice
     .innerText()

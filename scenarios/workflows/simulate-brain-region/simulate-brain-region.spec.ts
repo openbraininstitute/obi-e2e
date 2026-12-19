@@ -35,7 +35,8 @@ async function openEditor(
   page: Page,
   context: BrowserContext,
   workspace: Workspace,
-  baseURL: string | undefined
+  baseURL: string | undefined,
+  selection = fixture.selection
 ): Promise<void> {
   const flag = fixture.requires?.featureFlag;
   if (flag && baseURL) await enableFeature(context, flag, baseURL);
@@ -44,7 +45,7 @@ async function openEditor(
 
   await startWorkflow(page, fixture.activity, fixture.workflow);
 
-  const missing = await chooseEntities(page, fixture.selection);
+  const missing = await chooseEntities(page, selection);
   test.skip(missing !== null, missing ?? '');
 
   await expect(page).toHaveURL(new RegExp(`/configure/${fixture.workflow.type}/`));
@@ -67,7 +68,7 @@ test.describe('Brain region simulation', () => {
       `Generate a simulation campaign without launching it: ${configuration.name}`,
       { tag: campaignTags(configuration) },
       async ({ page, context, workspace, baseURL }) => {
-        await openEditor(page, context, workspace, baseURL);
+        await openEditor(page, context, workspace, baseURL, configuration.selection);
         await runCampaign(page, fixture, configuration);
       }
     );

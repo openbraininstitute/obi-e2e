@@ -4,9 +4,10 @@ import { scanConfigResults } from '@locators/scan-config';
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { NO_NAVIGATION } from '../interactions';
-import type { ScanConfigCase, ScanConfigView } from '../scan-config';
+import type { ScanConfigCase, ScanConfigCompleted, ScanConfigView } from '../scan-config';
 
-const LOG_FILE = 'Task Log';
+/** The file every run logs to. */
+export const LOG_FILE = 'Task Log';
 
 /**
  * How long a file list may take to settle once the run has finished. The
@@ -129,11 +130,8 @@ export async function checkGeneratedFiles(
 /** Checks the files a finished campaign holds, and what each one shows. */
 export async function checkCompletedOutput(
   page: Page,
-  configuration: ScanConfigCase
+  completed: ScanConfigCompleted
 ): Promise<void> {
-  const completed = configuration.expect.completed;
-  if (!completed) return;
-
   const results = scanConfigResults(page);
 
   await checkFiles(results.inputs, completed.inputs);

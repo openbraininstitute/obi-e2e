@@ -12,7 +12,7 @@
  * in the HTML report.
  */
 
-import type { Page, TestInfo } from '@playwright/test';
+import type { Page, Request, TestInfo } from '@playwright/test';
 
 /** Enough to name a cause. More than this is a wall nobody reads. */
 const MAX_PROBLEMS = 25;
@@ -51,6 +51,16 @@ const BACKEND = /\/api\//;
  */
 const SLOW_MS = 15_000;
 
+/**
+ * The start of the error a failed test gets when the page was still waiting
+ * on the backend: the step's clock ran out on a slow service, not on the app.
+ * The config retries such a failure (see `retries` in playwright.config.ts).
+ */
+export const STILL_WAITING = 'the page was still waiting on the backend';
+
+/** A response that streams on purpose is open for as long as the page lives. */
+const STREAM = /\/stream(?:\?|$)/;
+
 /** A campaign task's record or log stream, which says why a run ended in "error". */
 const TASK_LOG = /\/declared\/task\/[^/?]+(?:\/stream)?(?:\?|$)/;
 
@@ -60,6 +70,9 @@ export const PAGE_PROBLEMS = 'page-problems.txt';
 type Problem = { line: string };
 
 const watched = new WeakMap<Page, Problem[]>();
+
+/** The backend calls each page sent and has not had answered yet, with when they left. */
+const pending = new WeakMap<Page, Map<Request, number>>();
 
 /** Everything this page has complained about so far, oldest first. */
 export function pageProblems(page: Page): string[] {
@@ -81,6 +94,15 @@ export function watchPage(page: Page): void {
   watched.set(page, problems);
 
   const seen = new Set<string>();
+
+  const open = new Map<Request, number>();
+  pending.set(page, open);
+  page.on('request', (request) => {
+    const url = request.url();
+    if (BACKEND.test(url) && !STREAM.test(url) && request.resourceType() !== 'eventsource') {
+      open.set(request, Date.now());
+    }
+  });
 
   const add = (line: string): Problem | null => {
     if (problems.length >= MAX_PROBLEMS || seen.has(line)) return null;
@@ -122,6 +144,7 @@ export function watchPage(page: Page): void {
   });
 
   page.on('requestfinished', (request) => {
+    open.delete(request);
     if (!BACKEND.test(request.url())) return;
     const took = request.timing().responseEnd;
     if (took >= SLOW_MS) {
@@ -130,6 +153,7 @@ export function watchPage(page: Page): void {
   });
 
   page.on('requestfailed', (request) => {
+    open.delete(request);
     if (NOT_WORTH_REPORTING.test(request.url())) return;
     add(`${request.method()} ${request.url()} → ${request.failure()?.errorText ?? 'failed'}`);
   });
@@ -164,17 +188,44 @@ export function watchPage(page: Page): void {
   });
 }
 
-/** Puts what the page complained about into the report, when the test failed. */
+/**
+ * The backend calls this page has waited on for `SLOW_MS` or more and still
+ * has no answer to, as `GET <url> for 42 s`: why a step's clock ran out that
+ * no locator can show, since the element it waited for was simply not drawn.
+ */
+export function stillWaitingOn(page: Page, now = Date.now()): string[] {
+  return [...(pending.get(page) ?? [])]
+    .filter(([, since]) => now - since >= SLOW_MS)
+    .map(
+      ([request, since]) =>
+        `${request.method()} ${request.url()} for ${Math.round((now - since) / 1000)} s`
+    );
+}
+
+/**
+ * Puts what the page complained about into the report, when the test failed.
+ *
+ * When the page was still waiting on the backend, it then fails the test once
+ * more, naming those calls: the report leads with the slow service rather than
+ * the locator that timed out, and the config can tell this failure from one
+ * the app caused. Call it before the page's routes are released, which drops
+ * the calls they still hold.
+ */
 export async function attachPageProblems(page: Page, testInfo: TestInfo): Promise<void> {
   if (testInfo.status === testInfo.expectedStatus) return;
 
-  const lines = pageProblems(page);
-  if (lines.length === 0) return;
+  const waiting = stillWaitingOn(page);
+  for (const call of waiting) notePageProblem(page, `waiting: ${call}`);
 
-  await testInfo.attach(PAGE_PROBLEMS, {
-    body: lines.join('\n'),
-    contentType: 'text/plain',
-  });
+  const lines = pageProblems(page);
+  if (lines.length > 0) {
+    await testInfo.attach(PAGE_PROBLEMS, {
+      body: lines.join('\n'),
+      contentType: 'text/plain',
+    });
+  }
+
+  if (waiting.length > 0) throw new Error(`${STILL_WAITING}:\n${waiting.join('\n')}`);
 }
 
 /** The first error a task logged, from its stream (a JSON object a line) or its record. */
@@ -260,6 +311,17 @@ export function causeOf(lines: readonly string[]): string | undefined {
     }
     if (line === 'the browser tab crashed') {
       ranked.push({ rank: 2, text: 'The browser tab crashed.' });
+      continue;
+    }
+
+    const waiting = line.match(/^waiting: (\S+) (\S+) for (.+)$/);
+    if (waiting) {
+      const [, method = '', url = '', open = ''] = waiting;
+      const { service, path } = describeCall(url);
+      ranked.push({
+        rank: 3,
+        text: `${service} had not answered ${method} ${path} after ${open} when the test failed`,
+      });
       continue;
     }
 

@@ -62,7 +62,7 @@ Steps:
 
 1. Open the column chooser
 2. Turn on each column that starts off:
-   "NMODL suffix", "Conductance name", "Max permeability name"
+   "Project", "NMODL suffix", "Conductance name", "Max permeability name"
    "Stochastic", "Strain", "Subject name"
    "Contributors"
 
@@ -83,7 +83,7 @@ Steps:
 
 Expected:
 
-- 9 columns are on and 7 are off
+- 10 columns are on and 8 are off
 - No other column is on offer
 
 ## Every Ion channel model filter narrows the listing

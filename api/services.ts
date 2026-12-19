@@ -36,6 +36,7 @@ const DEFINITIONS: Definition[] = [
     label: 'Virtual lab manager',
     envVar: 'VIRTUAL_LAB_API_URL',
     path: '/virtual-lab-manager',
+    version: '/version',
   },
   {
     key: 'obi-one',
@@ -56,18 +57,21 @@ const DEFINITIONS: Definition[] = [
     label: 'Notebook service',
     envVar: 'NOTEBOOK_API_URL',
     path: '/notebook_service',
+    version: '/version',
   },
   {
     key: 'thumbnail',
     label: 'Thumbnail generation',
     envVar: 'THUMBNAIL_API_URL',
     path: '/thumbnail-generation',
+    version: '/version',
   },
   {
     key: 'simulator',
     label: 'Small scale simulator',
     envVar: 'SMALL_SCALE_SIMULATOR_URL',
     path: '/small-scale-simulator',
+    version: '/version',
   },
   {
     key: 'ai-agent',
@@ -84,6 +88,14 @@ const DEFINITIONS: Definition[] = [
     path: '/auth-manager/v1',
     version: '/version',
     healthBase: (baseUrl) => baseUrl.replace(/\/v\d+$/, ''),
+  },
+  {
+    key: 'logbook',
+    label: 'Logbook',
+    envVar: 'LOGBOOK_URL',
+    path: '/logbook',
+    health: '/healthz',
+    version: '/version',
   },
   {
     key: 'launch-system',

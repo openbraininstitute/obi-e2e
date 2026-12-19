@@ -17,8 +17,7 @@ Steps:
 
 Expected:
 
-- The "Public" and "Project" scopes are both offered
-- The "Public" scope is the one selected
+- The "Public" and "Private" visibility filters are both on
 - At least one notebook is listed
 - There is an "Open JupyterHub" button
 
@@ -126,10 +125,11 @@ Precondition:
 
 Steps:
 
-1. Choose the "Project" scope
+1. Keep only the "Private" visibility filter on
 
 Expected:
 
-- The "Project" scope is the one now selected
+- The "Public" visibility filter is off
+- No public notebook is listed
 - The page stays on the Notebooks page
 - The columns are still showing

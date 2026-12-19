@@ -64,7 +64,7 @@ Steps:
 
 Expected:
 
-- 8 columns are on and 0 are off
+- 9 columns are on and 1 is off
 - No other column is on offer
 
 ## Every Single neuron filter narrows the listing

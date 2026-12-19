@@ -1,3 +1,4 @@
+import { WHOLE_BRAIN_SCENE } from '@fixtures/interactions';
 import { routes } from '@fixtures/routes';
 import { chooseSpecies } from '@fixtures/steps/choose-species';
 import { AUTHENTICATED } from '@fixtures/tags';
@@ -13,9 +14,10 @@ test.use(WIDE_VIEWPORT);
  * One at a time. This is the only scenario that chooses a species through the
  * selector, and the choice is a preference the app keeps for the user, not for
  * the tab: run in parallel these are twelve writers to one value. Sequential
- * rather than serial, so a failing case does not take the file with it.
+ * rather than serial, so a failing case does not take the file with it. And
+ * never beside the atlas scenario: "All" paints every species' brain.
  */
-test.describe.configure({ mode: 'default' });
+test.describe.configure({ mode: 'default', lock: WHOLE_BRAIN_SCENE });
 
 test.describe('Species and brain regions', () => {
   test.describe('on the Data page', () => {

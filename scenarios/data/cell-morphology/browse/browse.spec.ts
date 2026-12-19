@@ -2,11 +2,13 @@ import { checkFilter } from '@fixtures/checks/filter';
 import { expectListing } from '@fixtures/checks/listing';
 import { checkPagination } from '@fixtures/checks/pagination';
 import { entitySlug, ExtendedEntitiesTypeDict as Type } from '@fixtures/entity-types';
+import { clickUntil } from '@fixtures/interactions';
 import { routes } from '@fixtures/routes';
 import { toggleCount } from '@fixtures/steps/listing-columns';
 import { AUTHENTICATED } from '@fixtures/tags';
 import { expect, test } from '@fixtures/test';
 import { WIDE_VIEWPORT } from '@fixtures/viewport';
+import { scopeControl } from '@locators/helpers';
 import { entityListing } from '@locators/listing';
 
 const COLUMNS = [
@@ -21,6 +23,7 @@ const COLUMNS = [
 ];
 
 const SHOWN_COLUMNS = [
+  'Visibility',
   'Preview',
   'Brain region',
   'Species',
@@ -32,6 +35,7 @@ const SHOWN_COLUMNS = [
 ];
 
 const HIDDEN_COLUMNS: string[] = [
+  'Project',
   'Generation type',
   'Protocol design',
   'Protocol name',
@@ -95,7 +99,9 @@ test.describe('Morphology listing', () => {
     await listing.columns.click();
     await expect(listing.columnsMenu).toBeVisible();
 
-    for (const column of SHOWN_COLUMNS.slice(2)) {
+    // Visibility (core-web-app #1998) and the two columns this test always kept stay on.
+
+    for (const column of SHOWN_COLUMNS.slice(3)) {
       await listing.columnToggle(column).click();
     }
 
@@ -141,5 +147,19 @@ test.describe('Morphology listing', () => {
 
   test('Page through the Morphology listing', { tag: AUTHENTICATED }, async ({ page }) => {
     await checkPagination(page);
+  });
+
+  test("Show only my project's morphologies", { tag: AUTHENTICATED }, async ({ page }) => {
+    const listing = entityListing(page);
+    const project = scopeControl(page, 'project');
+    const publicData = scopeControl(page, 'public');
+
+    await expect(publicData.target).toHaveAttribute('aria-pressed', 'true');
+    await expect(project.target).toHaveAttribute('aria-pressed', 'true');
+
+    await clickUntil(project.target, project.shown);
+
+    await expect(publicData.target).toHaveAttribute('aria-pressed', 'false');
+    await expect(listing.visibilityMarks('public')).toHaveCount(0);
   });
 });

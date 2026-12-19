@@ -41,4 +41,5 @@ Expected:
 - The EM mesh's own page is showing
 - These parts of the page are showing:
   "metadata-grid", "subject-details"
-- The action menu offers Copy ID and Download, and nothing else.
+- The action menu offers Copy ID and Download. The "Start workflow" box above it
+  offers Skeletonize EM mesh. Nothing else.

@@ -11,7 +11,7 @@
 
 import { openGroups } from '@fixtures/checks/campaign-output';
 import { clickUntil, NO_NAVIGATION } from '@fixtures/interactions';
-import { film, hideActionLabel, lastFrame } from '@fixtures/recording';
+import { film, lastFrame } from '@fixtures/recording';
 import { callout } from '@fixtures/recording/callout';
 import { focusOn, pullBack } from '@fixtures/recording/camera';
 import { renameEntry } from '@fixtures/recording/steps';
@@ -24,6 +24,7 @@ import {
   openEntityListing,
   openWorkflowsHub,
   pickEntity,
+  pickedEntity,
   searchEntity,
   startWorkflow,
   useChosenEntities,
@@ -77,7 +78,10 @@ const COURTSHIP_FILTER = { column: 'Fru dsx', value: 'coexpress_low' };
 const DIMMED_OPACITY = 25;
 
 const fixture = loadSeed(import.meta.dir);
-const circuitName = fixture.selection.mode === 'none' ? '' : fixture.selection.entities[0];
+const [seedCircuit] = fixture.selection.mode === 'none' ? [] : fixture.selection.entities;
+if (!seedCircuit) throw new Error('The seed names no circuit to film.');
+const circuit = pickedEntity(seedCircuit);
+const circuitName = circuit.name;
 
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 
@@ -89,7 +93,7 @@ async function tourCircuitViewer(page: Page): Promise<void> {
   const viewer = circuitViewer(page);
   const table = nodeTableFilter(page.getByRole('tabpanel', { name: 'configuration' }));
 
-  await expect(sceneLoading(page)).toBeHidden({ timeout: SCENE_READY_WITHIN });
+  await expect(sceneLoading(page)).toHaveCount(0, { timeout: SCENE_READY_WITHIN });
 
   for (const colour of ['Synapse Class', 'Cell Sub Class', 'Cell Type']) {
     await clickUntil(viewer.colourBy, viewer.colourByOption(colour));
@@ -212,7 +216,7 @@ async function tourSpikePlayer(page: Page): Promise<void> {
   // The scene, and under it the firing rate of the population.
   await expect(player.panel).not.toContainText(/neurons selected/);
   await expect(player.panel).toContainText('Rate (Hz)');
-  await expect(sceneLoading(page)).toBeHidden({ timeout: SCENE_READY_WITHIN });
+  await expect(sceneLoading(page)).toHaveCount(0, { timeout: SCENE_READY_WITHIN });
 
   await player.play.click(NO_NAVIGATION);
   await expect(player.pause).toBeVisible();
@@ -264,13 +268,11 @@ test(
   async ({ page, context, baseURL, workspace }) => {
     if (!baseURL) throw new Error('The film needs a base URL to set the feature flag on.');
     await enableFeature(context, MORPHOLOGIES_FLAG, baseURL);
-    await hideActionLabel(page);
-
     await test.step('The fly circuits', async () => {
       const card = entityCard(page);
 
       await page.goto(routes.dataEntity(workspace.labId, workspace.projectId, 'circuit'));
-      const row = await searchEntity(page, circuitName);
+      const row = await searchEntity(page, circuit);
       test.skip(row === null, `This deployment holds no "${circuitName}".`);
       await clickUntil(entityNameCell(row!, circuitName), card.card);
       await expect(card.name).toContainText(circuitName);
@@ -302,7 +304,7 @@ test(
       // The spec's `chooseEntities`, taken apart so the camera can look closer
       // between its steps. The seed names one circuit.
       await focusOn(page, entityListing(page).search);
-      const row = await searchEntity(page, circuitName);
+      const row = await searchEntity(page, circuit);
       test.skip(row === null, `This project holds no "${circuitName}" to simulate.`);
       await expect(row!).toBeVisible();
       await pullBack(page);

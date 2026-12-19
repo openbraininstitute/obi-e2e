@@ -3,7 +3,6 @@ import type { Page } from '@playwright/test';
 
 export function onboardingLocators(page: Page) {
   return {
-    homeHeading: by.testId(page, 'home-hero-heading'),
     virtualLabsLink: by.testId(page, 'virtual-labs-link'),
     profileButton: by.testId(page, 'user-profile-button'),
     // The first-run wizard carries no test ids yet. Its country field is the
@@ -19,7 +18,9 @@ export function onboardingLocators(page: Page) {
     createVirtualLab: page.getByRole('button', { name: 'Create virtual lab' }),
     goToProject: page.getByRole('button', { name: 'Go to project' }),
     currentVirtualLab: by.testId(page, 'current-virtual-lab-name'),
-    currentProject: by.testId(page, 'current-project-name'),
+    // The visible one: a page left behind stays mounted, hidden, with its own
+    // header (Next.js Cache Components, core-web-app #2226).
+    currentProject: by.testId(page, 'current-project-name').filter({ visible: true }),
     projectItem: by.testId(page, 'project-item-selector'),
     addProject: by.testId(page, 'add-project-btn'),
     modalShell: by.testId(page, 'workspace-manager-modal-shell'),

@@ -73,19 +73,19 @@ spec does not already have is written against what you saw, by test id first.
 `scenarios/workflows/simulate-paired-neurons/video-recording.ts` is the shape:
 
 - The top says how it is shot: `const PACE = <Pace>; test.use(film({ pace: PACE }))`.
-- One `test`, tagged from `User:`, titled `<Title>, in one take`. Its first
-  line is `await hideActionLabel(page)`: the film shows the screen, the
+- One `test`, tagged from `User:`, titled `<Title>, in one take`. `film()`
+  already hides Playwright's action captions: the film shows the screen, the
   pointer and the callouts, and nothing else of Playwright's.
 - One `test.step` per scene, titled exactly as the scene, so the report reads
   like the storyboard. Inside it, the scene's steps, then its `Show:` lines as
   `expect`s.
 - `Point at "<element>" as "<title>": "<words>"` is `await callout(page,
-<locator>, '<words>', { title, side, align })` from
+  <locator>, '<words>', { title, side, align })` from
   `@fixtures/recording/callout`, the title and the words exactly as written;
   `side: 'top'` for an element near the bottom, `align: 'end'` for one near the
   right edge. It resolves once the panel is gone.
   { title, side, align })`from`@fixtures/recording/callout`: the scene's name
-as the title, `side: 'top'`for an element near the bottom,`align: 'end'`
+  as the title, `side: 'top'`for an element near the bottom,`align: 'end'`
   for one near the right edge. It resolves once the panel is gone.
 - `Focus on "<element>"` is `await focusOn(page, <locator>)` from
   `@fixtures/recording/camera`, with `{ framing: 'close' }` or `'wide'` when the

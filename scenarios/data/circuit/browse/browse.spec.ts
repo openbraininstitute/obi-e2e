@@ -22,6 +22,7 @@ const COLUMNS = [
 ];
 
 const SHOWN_COLUMNS = [
+  'Visibility',
   'Name',
   'Subcircuits',
   'Description',
@@ -40,6 +41,7 @@ const SHOWN_COLUMNS = [
 ];
 
 const HIDDEN_COLUMNS: string[] = [
+  'Project',
   'Has morphologies',
   'Has point neurons',
   'Has electrical cell models',
@@ -108,7 +110,9 @@ test.describe('Circuit listing', () => {
     await listing.columns.click();
     await expect(listing.columnsMenu).toBeVisible();
 
-    for (const column of SHOWN_COLUMNS.slice(2)) {
+    // Visibility (core-web-app #1998) and the two columns this test always kept stay on.
+
+    for (const column of SHOWN_COLUMNS.slice(3)) {
       await listing.columnToggle(column).click();
     }
 
@@ -145,7 +149,17 @@ test.describe('Circuit listing', () => {
 
   test('Every Circuit filter narrows the listing', { tag: AUTHENTICATED }, async ({ page }) => {
     test.slow();
+    const listing = entityListing(page);
+    const subcircuits = listing.columnHeader('Subcircuits');
     await expectListing(page);
+
+    // The hierarchy view, where the listing opens, fetches no facets
+    // (core-web-app's circuit data source), so only the flat view can filter.
+    await expect(subcircuits).toBeVisible();
+    await expect(async () => {
+      if (await subcircuits.isVisible()) await listing.viewToggle.click({ timeout: 5_000 });
+      await expect(subcircuits).toBeHidden({ timeout: 2_000 });
+    }, 'The flat view never opened.').toPass({ timeout: 45_000 });
 
     for (const column of FILTERS) {
       await test.step(column, () => checkFilter(page, column));
@@ -161,7 +175,13 @@ test.describe('Circuit listing', () => {
 
     await listing.viewToggle.click();
     await expect(subcircuits).toBeHidden();
-    await expect(lifecycle).toBeVisible();
+    // The last column: the grid draws only the columns in view, and since the
+    // Visibility column (core-web-app #1998) this one starts past the right edge.
+    await expect(async () => {
+      await listing.table.hover();
+      await page.mouse.wheel(2_000, 0);
+      await expect(lifecycle).toBeVisible({ timeout: 2_000 });
+    }).toPass();
 
     await listing.viewToggle.click();
     await expect(subcircuits).toBeVisible();

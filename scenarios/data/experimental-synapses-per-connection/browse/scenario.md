@@ -62,7 +62,7 @@ Steps:
 
 1. Open the column chooser
 2. Turn on each column that starts off:
-   "Name", "Brain region", "Brain region acronym"
+   "Project", "Name", "Brain region", "Brain region acronym"
    "Strain", "Subject name"
 
 Expected:
@@ -82,7 +82,7 @@ Steps:
 
 Expected:
 
-- 9 columns are on and 5 are off
+- 10 columns are on and 6 are off
 - No other column is on offer
 
 ## Every Synapse per connection filter narrows the listing

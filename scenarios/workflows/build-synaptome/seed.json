@@ -9,7 +9,12 @@
   "schemaName": "MEModelSynapticModelPlacementScanConfig",
   "selection": {
     "mode": "single",
-    "entities": ["MEM__jy180314_B_idA__dNAD_ltb_VPM_TC"]
+    "entities": [
+      {
+        "name": "MEM__jy180314_B_idA__dNAD_ltb_VPM_TC",
+        "id": "9f521816-d2f5-4257-bf77-7da1de301063"
+      }
+    ]
   },
   "requires": {
     "featureFlag": "build_synaptome_campaign"

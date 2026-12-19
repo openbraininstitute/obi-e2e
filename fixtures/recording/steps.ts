@@ -24,7 +24,7 @@ export async function tourCircuitViewer(page: Page): Promise<void> {
   const viewer = circuitViewer(page);
   const nodes = nodesTable(page.getByRole('tabpanel', { name: 'configuration' }));
 
-  await expect(sceneLoading(page)).toBeHidden({ timeout: SCENE_READY_WITHIN });
+  await expect(sceneLoading(page)).toHaveCount(0, { timeout: SCENE_READY_WITHIN });
 
   await clickUntil(viewer.colourBy, viewer.colourByOption('Mtype'));
   await viewer.colourByOption('Mtype').click(NO_NAVIGATION);
