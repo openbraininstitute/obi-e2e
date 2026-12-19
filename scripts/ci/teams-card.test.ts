@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 
 import { type Summary, buildSummary } from './summarize-results';
 import {
@@ -10,6 +10,7 @@ import {
   buildStoppedPayload,
   buildThreadPayload,
   parseMentions,
+  previousRun,
   TEAMS_PAYLOAD_LIMIT,
 } from './teams-card';
 
@@ -45,8 +46,20 @@ function walk(node: unknown, found: string[]): void {
   for (const value of Object.values(node)) walk(value, found);
 }
 
+/** One failing test of the same file, named `title`. */
+function failure(title: string) {
+  return {
+    title,
+    section: 'data',
+    file: 'scenarios/data/a/a.spec.ts',
+    line: 1,
+    project: 'private',
+    error: 'Error: boom',
+  };
+}
+
 describe('buildCard', () => {
-  test('renders the counts and the services, and no per-test tables', () => {
+  test('renders the counts, one line of services, and no tables', () => {
     const summary = buildSummary(
       {
         suites: [
@@ -81,30 +94,41 @@ describe('buildCard', () => {
 
     expect(found).toContain('schema:1.5');
     expect(found).toContain('width:Full');
-    // The services table is the only one left; the feature tables are gone.
-    expect(found.filter((item) => item === 'Table')).toHaveLength(1);
-    expect(found).toContain('Services');
-    expect(found).toContain('Entity core');
-    expect(found).toContain('1.2.3');
-    expect(found).toContain('● Healthy');
-    expect(found).toContain('● Skipped');
+    // Nothing is down, so no table: the versions are one line, a skipped one left out.
+    expect(found).not.toContain('Table');
+    expect(found).toContain('Services: Entity core 1.2.3');
     expect(found).toContain('Open Brain Institute Platform e2e');
     expect(found).toContain('Passed');
-    expect(found).toContain('reachable only inside the VPC');
 
     // The counts live in the FactSet, whose values walk() does not reach.
     expect(collect(card, (node) => node.type === 'FactSet')[0]?.facts).toEqual([
       { title: 'Result', value: '1 passed · 0 failed · 0 flaky · 0 skipped' },
-      { title: 'Pass rate', value: '100%' },
       { title: 'Duration', value: '3s' },
-      { title: 'App', value: expect.any(String) },
-      { title: 'Commit', value: 'n/a' },
+      { title: 'Compared with', value: 'no earlier run found' },
     ]);
 
     expect(found).not.toContain('Features');
     expect(found).not.toContain('↳ Home page');
     expect(found).not.toContain('▸ site');
     expect(collect(card, (node) => node.type === 'Action.ToggleVisibility')).toHaveLength(0);
+  });
+
+  test('tables only the services that are down', () => {
+    const card = buildCard({
+      ...buildSummary({ suites: [], stats: {} }),
+      services: [
+        { key: 'entitycore', label: 'Entity core', version: '1.2.3', status: 'healthy' },
+        { key: 'obi-one', label: 'OBI one', version: '2.0.0', status: 'down', problem: '502' },
+      ],
+    });
+    const found: string[] = [];
+    walk(card, found);
+
+    expect(found.filter((item) => item === 'Table')).toHaveLength(1);
+    expect(found).toContain('Services down');
+    expect(found).toContain('OBI one');
+    expect(found).toContain('502');
+    expect(found).toContain('Services: Entity core 1.2.3');
   });
 
   test('marks the header failed when a test failed', () => {
@@ -149,16 +173,14 @@ describe('buildCard', () => {
     const found: string[] = [];
     walk(card, found);
     expect(found).toContain('Failed');
-    expect(found).toContain('Sections · 1 failed');
-    expect(found).toContain('site');
-    expect(found).toContain('failed: 1 · passed: 2 · skipped: 0');
-    expect(found).toContain('✗ Home page › boom');
+    // No earlier run to compare with: one group, not a guess at what is new.
+    expect(found).toContain('🔴 Failed · 1');
     expect(found).toContain('timeout');
-    expect(found).toContain('scenarios/site/home/home.spec.ts:4');
+    expect(found).toContain('✗ Home page › boom · scenarios/site/home/home.spec.ts:4');
     expect(found).not.toContain('Table');
   });
 
-  test("puts a failure's likely cause above the test's own error", () => {
+  test('files a service that did not answer under the backend, with its likely cause', () => {
     const card = buildCard({
       passed: 0,
       failed: 1,
@@ -190,14 +212,14 @@ describe('buildCard', () => {
 
     const found: string[] = [];
     walk(card, found);
-    const cause = found.indexOf(
+    expect(found).toContain('⚪ Backend or environment · 1');
+    expect(found).toContain(
       'Likely cause: entitycore did not answer GET /brain-atlas (net::ERR_FAILED)'
     );
-    expect(cause).toBeGreaterThan(-1);
-    expect(cause).toBeLessThan(found.indexOf('Error: expect(locator).toBeVisible() failed'));
+    expect(found).not.toContain('🔴 Failed · 1');
   });
 
-  test('counts every section, and lists the failures of each', () => {
+  test('names one error once, with every test it failed, and counts what is held back', () => {
     const summary: Summary = {
       ...buildSummary({ suites: [], stats: {} }),
       passed: 18,
@@ -256,20 +278,13 @@ describe('buildCard', () => {
     const found: string[] = [];
     walk(buildCard(summary), found);
 
-    // Failing sections first, then the green ones, each with its own counts.
-    expect(found.filter((item) => ['data', 'site', 'workflows'].includes(item))).toEqual([
-      'data',
-      'workflows',
-      'site',
-    ]);
-    expect(found).toContain('failed: 7 · passed: 4 · skipped: 1');
-    expect(found).toContain('failed: 1 · passed: 4 · skipped: 0');
-    expect(found).toContain('failed: 0 · passed: 10 · flaky: 1 · skipped: 1');
-
-    // Five of data's seven, all of workflows' one, and data says what it held back.
+    expect(found).toContain('🔴 Failed · 6');
+    expect(found).toContain('5× timeout');
+    expect(found).toContain('expected 201, got 500');
     expect(found.filter((item) => item.startsWith('✗ Data'))).toHaveLength(5);
-    expect(found).toContain('✗ Workflows › boom');
-    expect(found).toContain('…and 2 more here.');
+    expect(found).toContain('✗ Workflows › boom · scenarios/workflows/scan/scan.spec.ts:7');
+    // The summary held two back; they are counted, not lost.
+    expect(found).toContain('…and 2 more in the report.');
   });
 
   test('keeps a failure that belongs to no section', () => {
@@ -293,9 +308,63 @@ describe('buildCard', () => {
       found
     );
 
-    expect(found).toContain('elsewhere');
-    expect(found).toContain('✗ global setup › signs in');
+    expect(found).toContain('✗ global setup › signs in · setup/auth.setup.ts:12');
     expect(found).toContain('Error: 401 from the token endpoint');
+  });
+
+  test('tells a new failure from one the last run already had', () => {
+    const card = buildCard(
+      {
+        ...buildSummary({ suites: [], stats: {} }),
+        failed: 2,
+        totalFailures: 2,
+        failures: [failure('A › old'), failure('A › fresh')],
+      },
+      'full',
+      [],
+      {
+        run: '2026-12-18-13h44-staging',
+        ids: new Set(['private › scenarios/data/a/a.spec.ts › A › old']),
+      }
+    );
+    const found: string[] = [];
+    walk(card, found);
+
+    expect(found.indexOf('🔴 New since the last run · 1')).toBeLessThan(
+      found.indexOf('🟠 Already failing in the last run · 1')
+    );
+    expect(found.indexOf('✗ A › fresh · scenarios/data/a/a.spec.ts:1')).toBeLessThan(
+      found.indexOf('🟠 Already failing in the last run · 1')
+    );
+    expect(factsOf(card)).toContainEqual({
+      title: 'Compared with',
+      value: '2026-12-18-13h44-staging',
+    });
+  });
+
+  test('keeps a test that passed on a retry apart from the red ones', () => {
+    const found: string[] = [];
+    walk(
+      buildCard({
+        ...buildSummary({ suites: [], stats: {} }),
+        flaky: 1,
+        totalFailures: 1,
+        failures: [
+          {
+            title: 'Atlas › switch',
+            section: 'data',
+            file: 'scenarios/data/atlas/atlas.spec.ts',
+            line: 3,
+            project: 'private',
+            error: 'Error: click never took',
+            flaky: true,
+          },
+        ],
+      }),
+      found
+    );
+    expect(found).toContain('🟡 Flaky: passed on a retry · 1');
+    expect(found).not.toContain('🔴 Failed · 1');
   });
 
   test('renders no feature tables, however many features ran', () => {
@@ -395,21 +464,27 @@ describe('buildCardWithinLimit', () => {
   test('drops detail rather than exceeding the Teams limit', () => {
     const big: Summary = {
       ...summaryWith(1, 1),
-      services: Array.from({ length: 20 }, (_, index) => ({
-        key: `service-${index}`,
-        label: `Service ${index}`,
-        version: '1.0.0',
-        status: 'down' as const,
-        problem: 'x'.repeat(3_000),
+      failed: 400,
+      totalFailures: 400,
+      failures: Array.from({ length: 400 }, (_, index) => ({
+        title: `Data › a test with a long enough name to count, number ${index}`,
+        section: 'data',
+        file: `scenarios/data/case-${index}/case.spec.ts`,
+        line: index,
+        project: 'private',
+        error: 'Error: expect(locator).toBeVisible() failed',
       })),
     };
 
     expect(JSON.stringify(buildCard(big, 'full')).length).toBeGreaterThan(TEAMS_PAYLOAD_LIMIT);
 
-    const { detail, bytes } = buildCardWithinLimit(big);
-    // The services table goes before the failures do.
-    expect(detail).toBe('sections');
+    const { detail, bytes, card } = buildCardWithinLimit(big);
+    // The tests go; the group and its one error stay.
+    expect(detail).toBe('summary');
     expect(bytes).toBeLessThanOrEqual(TEAMS_PAYLOAD_LIMIT);
+    const found: string[] = [];
+    walk(card, found);
+    expect(found).toContain('400× Error: expect(locator).toBeVisible() failed');
   });
 });
 
@@ -421,7 +496,7 @@ describe('buildPosts', () => {
 
     const found: string[] = [];
     walk(posts[0]?.message, found);
-    expect(found).toContain('Services');
+    expect(found).toContain('Services: Entity core 1.2.3');
     expect(found).not.toContain('Feature');
   });
 
@@ -571,11 +646,11 @@ describe('buildParentCard', () => {
 describe('buildBadge', () => {
   const clean: Summary = { ...buildSummary({ suites: [], stats: {} }), passed: 248 };
 
-  test('names the suite and puts the counts in the tooltip', () => {
+  test('names the suite and its verdict, and puts the counts in the tooltip', () => {
     const chip = JSON.parse(buildBadge({ ...clean, durationMs: 41 * 60_000 }, 'Regular'));
     expect(chip).toMatchObject({
       type: 'Badge',
-      text: 'Regular',
+      text: 'Regular · passed',
       style: 'Good',
       tooltip: '248 passed · 0 failed · 41m 0s',
     });
@@ -593,14 +668,26 @@ describe('buildBadge', () => {
   });
 
   test('counts the failures of a failing run', () => {
-    expect(JSON.parse(buildBadge({ ...clean, passed: 3, failed: 5 }, 'Slow')).tooltip).toContain(
-      '5 failed'
+    const chip = JSON.parse(buildBadge({ ...clean, passed: 3, failed: 5 }, 'Slow'));
+    expect(chip.tooltip).toContain('5 failed');
+    expect(chip.text).toBe('Slow · 5 failed');
+  });
+
+  test('says how many failures are new when it knows the last run', () => {
+    const summary = { ...clean, failed: 3, failedIds: ['a', 'b', 'c'] };
+    const previous = { run: 'r', ids: new Set(['a', 'b']) };
+    expect(JSON.parse(buildBadge(summary, 'Regular', previous)).text).toBe(
+      'Regular · 1 new · 2 known'
     );
+    expect(
+      JSON.parse(buildBadge(summary, 'Regular', { run: 'r', ids: new Set(['a', 'b', 'c']) })).text
+    ).toBe('Regular · 3 known');
   });
 
   test('does not call a missing report a pass', () => {
     const chip = JSON.parse(buildBadge({ ...clean, passed: 0, noResults: true }, 'Slow'));
     expect(chip.style).toBe('Warning');
+    expect(chip.text).toBe('Slow · no results');
     expect(chip.tooltip).toContain('No results');
     expect(chip.tooltip).not.toContain('passed');
   });
@@ -617,7 +704,7 @@ describe('buildThreadPayload', () => {
 
     const first: string[] = [];
     walk(cards[0], first);
-    expect(first).toContain('Services');
+    expect(first).toContain('Services: Entity core 1.2.3');
   });
 
   test('a result carries the key, the parent and this suite alone', () => {
@@ -625,7 +712,7 @@ describe('buildThreadPayload', () => {
 
     expect(payload.key).toBe('2026-09-18-schedule-1fe9550');
     expect(payload.parent).toContain(',"{{BADGES}}"');
-    expect(JSON.parse(payload.badge)).toMatchObject({ type: 'Badge', text: 'Regular' });
+    expect(JSON.parse(payload.badge)).toMatchObject({ type: 'Badge', text: 'Regular · passed' });
     expect(payload.cards).toHaveLength(1);
   });
 
@@ -820,77 +907,28 @@ describe('credits on the card', () => {
     expect(JSON.stringify(content)).not.toContain('<at>');
   });
 
-  test('shows what the run was given and what it spent', () => {
+  test('says in one line what the run was given and spent, when all went back', () => {
     const card = buildCard(
-      spentSummary({ required: 2000, assigned: 2000, spent: 800, remaining: 1200 })
+      spentSummary({
+        required: 2000,
+        assigned: 2000,
+        spent: 800,
+        remaining: 1200,
+        reversed: 'ok',
+        returned: 1200,
+      })
     );
-    const text = JSON.stringify(card);
-    expect(text).toContain('Credits spent');
-    expect(text).toContain('800');
+    const found: string[] = [];
+    walk(card, found);
+    expect(found).toContain('Credits: 800 spent of 2000, 1200 left');
+    expect(found).not.toContain('Credits');
   });
 });
 
-function chartIn(card: unknown): Record<string, unknown> | undefined {
-  return collect(card, (node) => node.type === 'Chart.Donut')[0];
-}
-
 describe('the outcome donut', () => {
-  test('charts each status the run actually produced', () => {
-    const card = buildCard({
-      ...buildSummary({ suites: [], stats: {} }),
-      passed: 12,
-      failed: 3,
-      flaky: 1,
-      skipped: 40,
-    });
-
-    expect(chartIn(card)?.data).toEqual([
-      { legend: 'Passed', value: 12, color: 'good' },
-      { legend: 'Failed', value: 3, color: 'attention' },
-      { legend: 'Flaky', value: 1, color: 'warning' },
-      { legend: 'Skipped', value: 40, color: 'neutral' },
-    ]);
-  });
-
-  test('keeps the statuses at zero, so the legend never changes shape', () => {
-    const card = buildCard({ ...buildSummary({ suites: [], stats: {} }), passed: 9 });
-    expect(chartIn(card)?.data).toEqual([
-      { legend: 'Passed', value: 9, color: 'good' },
-      { legend: 'Failed', value: 0, color: 'attention' },
-      { legend: 'Flaky', value: 0, color: 'warning' },
-      { legend: 'Skipped', value: 0, color: 'neutral' },
-    ]);
-  });
-
-  test('draws nothing when the run produced no tests at all', () => {
-    expect(chartIn(buildCard(buildSummary({ suites: [], stats: {} })))).toBeUndefined();
-  });
-
-  test('tells a host that cannot draw it to drop it', () => {
-    const card = buildCard({ ...buildSummary({ suites: [], stats: {} }), passed: 1 });
-    expect(chartIn(card)?.fallback).toBe('drop');
-  });
-
-  test('appears on the summary card only', () => {
-    const summary = {
-      ...buildSummary({ suites: [], stats: {} }),
-      passed: 4,
-      features: [
-        {
-          name: 'Morphology listing',
-          section: 'Data',
-          passed: 4,
-          failed: 0,
-          flaky: 0,
-          skipped: 0,
-          durationMs: 10,
-        },
-      ],
-    };
-
-    const posts = buildPosts(summary);
-    expect(chartIn(posts[0]?.message)).toBeDefined();
-    for (const item of posts.slice(1)) expect(chartIn(item.message)).toBeUndefined();
+  test('is gone: the counts are in the facts', () => {
+    const card = buildCard({ ...buildSummary({ suites: [], stats: {} }), passed: 12, failed: 3 });
+    expect(collect(card, (node) => node.type === 'Chart.Donut')).toEqual([]);
   });
 });
 
@@ -903,7 +941,7 @@ function slices(card: unknown): unknown {
 }
 
 describe('the credits bar', () => {
-  test('splits the budget into spent, returned and stranded', () => {
+  test('stays off when everything went back to the lab', () => {
     const card = buildCard(
       spentSummary({
         required: 2000,
@@ -915,12 +953,7 @@ describe('the credits bar', () => {
       })
     );
 
-    expect(barIn(card)?.title).toBe('Credits · 2000 assigned');
-    expect(slices(card)).toEqual([
-      { legend: 'Spent', value: 812.5, color: 'neutral' },
-      { legend: 'Returned to the lab', value: 1187.5, color: 'good' },
-      { legend: 'Stranded', value: 0, color: 'attention' },
-    ]);
+    expect(barIn(card)).toBeUndefined();
   });
 
   test('shows what a failed transfer stranded', () => {
@@ -935,11 +968,15 @@ describe('the credits bar', () => {
       })
     );
 
+    expect(barIn(card)?.title).toBe('Credits · 2000 assigned');
     expect(slices(card)).toEqual([
       { legend: 'Spent', value: 500, color: 'neutral' },
       { legend: 'Returned to the lab', value: 0, color: 'good' },
       { legend: 'Stranded', value: 1500, color: 'attention' },
     ]);
+    const found: string[] = [];
+    walk(card, found);
+    expect(found).toContain('1500 credits were not returned to the lab.');
   });
 
   test('counts an unfinished teardown as stranded', () => {
@@ -955,11 +992,7 @@ describe('the credits bar', () => {
     const card = buildCard(
       spentSummary({ required: 2000, assigned: 2000, remaining: 900, reversed: 'ok' })
     );
-    expect(slices(card)).toEqual([
-      { legend: 'Spent', value: 1100, color: 'neutral' },
-      { legend: 'Returned to the lab', value: 900, color: 'good' },
-      { legend: 'Stranded', value: 0, color: 'attention' },
-    ]);
+    expect(barIn(card)).toBeUndefined();
   });
 
   test('draws nothing before the teardown has read the balance', () => {
@@ -973,9 +1006,7 @@ describe('the credits bar', () => {
   });
 
   test('tells a host that cannot draw it to drop it', () => {
-    const card = buildCard(
-      spentSummary({ required: 2000, assigned: 2000, spent: 800, remaining: 1200, returned: 1200 })
-    );
+    const card = buildCard(spentSummary({ required: 2000, assigned: 2000, remaining: 900 }));
     expect(barIn(card)?.fallback).toBe('drop');
   });
 });
@@ -993,13 +1024,8 @@ describe('the header', () => {
 
   const badges = collect(card, (node) => node.type === 'Badge');
 
-  test('says what ran, where, and how it ended', () => {
-    expect(badges.map((item) => item.text)).toEqual([
-      'Flaky',
-      'production',
-      'firefox',
-      'Scheduled',
-    ]);
+  test('says how it ended and where; the browser and trigger are on the parent', () => {
+    expect(badges.map((item) => item.text)).toEqual(['Flaky', 'production']);
   });
 
   test('gives the outcome the loudest chip', () => {
@@ -1018,34 +1044,71 @@ describe('the header', () => {
   });
 });
 
-describe('the overview grid', () => {
-  const card = buildCard({ ...buildSummary({ suites: [], stats: {} }), passed: 4 });
-  const [grid] = collect(card, (node) => node.type === 'Layout.AreaGrid');
+/** A report site holding these files, by path under the site. */
+function site(files: Record<string, unknown>): void {
+  globalThis.fetch = (async (url: string | URL | Request) => {
+    const path = String(url).replace('https://site.example/', '');
+    return path in files
+      ? new Response(JSON.stringify(files[path]))
+      : new Response('not found', { status: 404 });
+  }) as typeof fetch;
+}
 
-  test('puts the counts beside the donut once the card is wide enough', () => {
-    expect(grid).toMatchObject({
-      targetWidth: 'atLeast:Standard',
-      columns: [70],
-      areas: [{ name: 'facts' }, { name: 'ring', column: 2 }],
+describe('previousRun', () => {
+  const realFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  const env = { E2E_PAGES_URL: 'https://site.example/', E2E_ENVIRONMENT: 'staging' };
+
+  test('reads the newest run of this environment, skipping one without this suite', async () => {
+    site({
+      'runs.json': [
+        '2026-12-19-15h11-preview',
+        '2026-12-19-14h34-staging',
+        '2026-12-18-13h44-staging',
+      ],
+      'runs/2026-12-18-13h44-staging/slow/summary.json': { failures: [], failedIds: ['x'] },
     });
+
+    const previous = await previousRun({ ...env, E2E_SUITE: 'Slow' });
+    expect(previous?.run).toBe('2026-12-18-13h44-staging');
+    expect([...(previous?.ids ?? [])]).toEqual(['x']);
   });
 
-  test('claims the layout only at standard and above', () => {
-    expect(collect(card, (node) => node.type === 'Layout.AreaGrid')).toHaveLength(1);
+  test('falls back to the listed failures of a summary written before failedIds', async () => {
+    site({
+      'runs.json': ['2026-12-19-14h34-staging'],
+      'runs/2026-12-19-14h34-staging/summary.json': {
+        totalFailures: 2,
+        failures: [
+          { project: 'private', file: 'a.spec.ts', title: 'A › red' },
+          { project: 'private', file: 'a.spec.ts', title: 'A › flaky', flaky: true },
+        ],
+      },
+    });
+
+    const previous = await previousRun({ ...env, E2E_SUITE: 'Regular' });
+    expect([...(previous?.ids ?? [])]).toEqual(['private › a.spec.ts › A › red']);
   });
 
-  test('assigns each panel to an area the grid defines', () => {
-    const areas = ((grid?.areas ?? []) as { name: string }[]).map((area) => area.name);
-    const placed = collect(card, (node) => typeof node['grid.area'] === 'string').map(
-      (node) => node['grid.area'] as string
-    );
-
-    expect(placed).toEqual(['facts', 'ring']);
-    for (const area of placed) expect(areas).toContain(area);
+  test('gives no comparison when the last run listed only some of its failures', async () => {
+    site({
+      'runs.json': ['2026-12-19-14h34-staging'],
+      'runs/2026-12-19-14h34-staging/summary.json': {
+        totalFailures: 41,
+        failures: [{ project: 'private', file: 'a.spec.ts', title: 'A › red' }],
+      },
+    });
+    expect(await previousRun({ ...env, E2E_SUITE: 'Regular' })).toBeUndefined();
   });
 
-  test('leaves the ring area empty when the run produced no tests', () => {
-    const empty = buildCard(buildSummary({ suites: [], stats: {} }));
-    expect(collect(empty, (node) => node['grid.area'] === 'ring')).toHaveLength(0);
+  test('gives no comparison, and no error, when the site does not answer', async () => {
+    globalThis.fetch = (async () => {
+      throw new Error('offline');
+    }) as unknown as typeof fetch;
+    expect(await previousRun(env)).toBeUndefined();
+    expect(await previousRun({})).toBeUndefined();
   });
 });

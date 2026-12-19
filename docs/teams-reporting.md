@@ -12,21 +12,37 @@ and post them
 │  Suites    regular, slow                       │
 │  Started   06:00 UTC                           │
 │  Environment  [staging]                        │  ← a tag, like the suites
-│  Finished  [Regular ✓] [Slow ✗]                │  ← badges grow
+│  Finished  [Regular · passed] [Slow · 2 new · 3 known] │  ← badges grow
 └────────────────────────────────────────────────┘
    └─ reply: the regular suite's summary card
    └─ reply: the slow suite's summary card, hours later
 ```
 
 The parent appears when the run **starts**. Each suite replies when it
-**finishes**, and adds one badge to the parent. Green passed, red failed.
+**finishes**, and adds one badge to the parent. Green passed, red failed. The
+badge names the verdict: `passed`, `N flaky`, `N failed`, or, once it can
+compare with the last run, `N new · M known`. The parent is stored by the flow
+and only its badges change later, so the badge is where the verdict lives.
 
-A suite's reply is **one card**: the run's counts, the services, then one block
-per section — `data · failed: 7 · passed: 48 · flaky: 1 · skipped: 2` — with
-that section's failing tests under it, at most five, and a line counting the
-rest. Failing sections come first.
+A suite's reply is **one card**, and repeats nothing the parent says:
 
-A failing test shows a **Likely cause** above its own error when the page
+- the counts, the duration, and which earlier run it was compared with;
+- credits as one line; the panel and its bar only when something went wrong
+  (a notice, or credits not returned to the lab);
+- services as one line of versions; a table only of the services that are down;
+- the failures, grouped by what to do next — 🔴 **New since the last run**,
+  🟠 **Already failing in the last run**, ⚪ **Backend or environment** (a
+  service that did not answer or answered 5xx, a redeploy, a crash), 🟡 **Flaky**
+  (passed on a retry). Inside a group, one line per distinct error with every
+  test it failed under it.
+
+"New" comes from the previous run of the same environment and suite on the
+report site (`E2E_PAGES_URL`): its `failedIds`, every test that ended red. With
+no site, no earlier run, or an older summary that listed only part of its
+failures, there is no comparison and the app's failures are one 🔴 **Failed**
+group. The summary keeps five failures per section; the rest are counted.
+
+A failing test shows a **Likely cause** under its error when the page
 recorded one while the test ran: a campaign task's own error, a backend 5xx, a
 call no service answered, a refusal, or a call slower than 15 s. The test's
 error says only what it waited for, so without this a service outage reads as a

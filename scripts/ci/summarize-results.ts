@@ -39,7 +39,14 @@ export type Failure = {
   error: string;
   /** What the backend did meanwhile, when the page recorded something telling. */
   cause?: string;
+  /** Failed, then passed on a retry. */
+  flaky?: boolean;
 };
+
+/** One test across runs: the same file, describe trail and project. */
+export function testId(failure: Pick<Failure, 'project' | 'file' | 'title'>): string {
+  return `${failure.project} › ${failure.file} › ${failure.title}`;
+}
 
 export type ServiceSummary = {
   key: string;
@@ -84,6 +91,11 @@ export type Summary = {
   trigger: string;
   failures: Failure[];
   totalFailures: number;
+  /**
+   * Every test that ended red, uncapped, as `testId`: `failures` keeps only a
+   * few per section, too few to tell the next run which of its failures are new.
+   */
+  failedIds?: string[];
   services: ServiceSummary[];
   features: Feature[];
   credits?: CreditReport;
@@ -211,6 +223,7 @@ export function collectFailures(suites: Suite[] = [], parents: string[] = []): F
           project: testCase.projectName ?? '',
           error: firstLine(failed.at(-1)?.error?.message ?? 'No error message'),
           ...(cause ? { cause } : {}),
+          ...(testCase.status === 'flaky' ? { flaky: true } : {}),
         });
       }
     }
@@ -339,15 +352,19 @@ export function buildSummary(
     flaky: stats.flaky ?? 0,
     skipped: stats.skipped ?? 0,
     durationMs: Math.round(stats.duration ?? 0),
-    environment: report.config?.metadata?.environment ?? env.E2E_ENVIRONMENT ?? deploymentEnv(),
+    // The run's own label first: the config's is only staging or production, so
+    // a preview run would be filed, and merged into history, as staging.
+    environment: env.E2E_ENVIRONMENT || report.config?.metadata?.environment || deploymentEnv(),
     baseUrl: report.config?.metadata?.baseUrl ?? env.E2E_BASE_URL ?? baseURL,
     browser: env.PLAYWRIGHT_BROWSER ?? 'chromium',
-    commit: env.GITHUB_SHA ?? '',
+    // The tests that ran: staging checks out `release`, while GITHUB_SHA is `main`.
+    commit: env.E2E_COMMIT || env.GITHUB_SHA || '',
     runUrl: runUrl(env),
     reportUrl: env.E2E_REPORT_URL ?? '',
     trigger: detectTrigger(env.E2E_EVENT || env.GITHUB_EVENT_NAME),
     failures: capPerSection(failures),
     totalFailures: failures.length,
+    failedIds: failures.filter((failure) => !failure.flaky).map(testId),
     services,
     features: collectFeatures(report.suites),
     ...(credits ? { credits } : {}),

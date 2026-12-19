@@ -129,6 +129,9 @@ jobs:
         with:
           ref: ${{ inputs.environment == 'preview' && github.sha || 'release' }}
 
+      # The commit of the tests themselves: `release` here is not GITHUB_SHA.
+      - run: echo "E2E_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.5.0
@@ -234,6 +237,8 @@ jobs:
           E2E_SUITE: Slow
           E2E_SUITES: slow
           TEAMS_ALERT_MENTIONS: ${{ vars.TEAMS_ALERT_MENTIONS }}
+          # Where the card reads the last run back, to tell new failures from known ones.
+          E2E_PAGES_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
         run: bun scripts/ci/teams-card.ts test-results/summary.json
 
   publish:

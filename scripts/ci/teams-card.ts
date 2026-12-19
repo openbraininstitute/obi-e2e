@@ -20,15 +20,13 @@ import '@fixtures/run/env';
 import type { CreditReport } from '@fixtures/run/credit-report';
 
 import {
-  collectSections,
   creditNotice,
   detectTrigger,
   featureStatus,
   formatDuration,
-  passRate,
   runUrl as workflowRunUrl,
+  testId,
   type Failure,
-  type Section,
   type ServiceSummary,
   type Summary,
 } from './summarize-results';
@@ -221,104 +219,117 @@ const MAX = {
   baseUrl: 120,
 } as const;
 
-/** `data — failed: 5 · passed: 10 · skipped: 2`, flakes named only when there were some. */
-function counts(section: Pick<Section, 'passed' | 'failed' | 'flaky' | 'skipped'>): string {
-  return [
-    `failed: ${section.failed}`,
-    `passed: ${section.passed}`,
-    ...(section.flaky > 0 ? [`flaky: ${section.flaky}`] : []),
-    `skipped: ${section.skipped}`,
-  ].join(' · ');
-}
-
-function failureLines(failures: Failure[]): unknown[] {
-  return failures.flatMap((failure) => [
-    text(`✗ ${clamp(failure.title, MAX.failureTitle)}`, {
-      size: 'Small',
-      weight: 'Bolder',
-      spacing: 'Small',
-    }),
-    // The backend's account comes first: the test's own error names only what
-    // it waited for, which is how a service outage read as a broken locator.
-    ...(failure.cause
-      ? [
-          text(`Likely cause: ${clamp(failure.cause, MAX.failureCause)}`, {
-            size: 'Small',
-            weight: 'Bolder',
-            color: 'Warning',
-          }),
-        ]
-      : []),
-    text(clamp(failure.error, MAX.failureError), { size: 'Small', color: 'Attention' }),
-    text(`${clamp(failure.file, MAX.filePath)}:${failure.line}`, {
-      size: 'Small',
-      subtle: true,
-      targetWidth: 'atLeast:Narrow',
-    }),
-  ]);
-}
+/** The run this one is compared with, read back from the report site. */
+export type Previous = { run: string; ids: ReadonlySet<string> };
 
 /**
- * One bordered block per section: its counts, then the failures it has.
- *
- * The summary carries the first few failures of each section, and the section's
- * own `failed` count says how many there were, so the block can name the rest
- * without carrying them.
+ * A failure that is the deployment's, not the app's: a service that did not
+ * answer or answered 5xx, a redeploy during the test, a crashed tab. A task
+ * that failed is left out on purpose: that is the platform's own code failing.
  */
-function sectionPanel(
-  name: string,
-  line: string,
-  status: ReturnType<typeof featureStatus>,
-  failures: Failure[],
-  failed: number
-): unknown {
-  const hidden = failed - failures.length;
+const BACKEND =
+  /did not answer|had not answered|answered 5\d\d|redeployed|crashed|net::ERR_|ChunkLoadError|still waiting on the backend/;
 
-  return panel(
-    [
-      text(clamp(name, MAX.sectionName), { weight: 'Bolder', color: STATUS[status].color }),
-      text(line, { size: 'Small', subtle: true, spacing: 'Small' }),
-      ...failureLines(failures),
-      ...(hidden > 0
-        ? [text(`…and ${hidden} more here.`, { size: 'Small', subtle: true, spacing: 'Small' })]
-        : []),
-    ],
-    { spacing: 'Small' }
-  );
+export type GroupKey = 'new' | 'failed' | 'known' | 'backend' | 'flaky';
+
+/** In the order a reader acts on them: what broke now first, what can wait last. */
+const GROUPS: Record<GroupKey, { title: string; color: TextColor }> = {
+  new: { title: '🔴 New since the last run', color: 'Attention' },
+  failed: { title: '🔴 Failed', color: 'Attention' },
+  known: { title: '🟠 Already failing in the last run', color: 'Warning' },
+  backend: { title: '⚪ Backend or environment', color: 'Default' },
+  flaky: { title: '🟡 Flaky: passed on a retry', color: 'Warning' },
+};
+
+/**
+ * Sorts failures by what they ask of the reader. With no earlier run to compare
+ * with, the app's failures are one "Failed" group rather than guessed as new.
+ */
+export function groupFailures(failures: Failure[], previous?: Previous): Map<GroupKey, Failure[]> {
+  const groups = new Map((Object.keys(GROUPS) as GroupKey[]).map((key) => [key, [] as Failure[]]));
+
+  for (const failure of failures) {
+    const key: GroupKey = failure.flaky
+      ? 'flaky'
+      : BACKEND.test(`${failure.cause ?? ''} ${failure.error}`)
+        ? 'backend'
+        : previous === undefined
+          ? 'failed'
+          : previous.ids.has(testId(failure))
+            ? 'known'
+            : 'new';
+    groups.get(key)?.push(failure);
+  }
+
+  return groups;
 }
 
-/** Failing sections first, so the thing to look at is at the top. */
-function sectionBlocks(summary: Summary, withFailures: boolean): unknown[] {
-  const sections = collectSections(summary.features ?? []).toSorted(
-    (left, right) =>
-      Number(right.failed > 0) - Number(left.failed > 0) || left.name.localeCompare(right.name)
-  );
+/** One error in many tests is one cause: numbers and ids folded out so they match. */
+function errorSignature(failure: Failure): string {
+  return failure.error
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<id>')
+    .replace(/\d+(\.\d+)?/g, '#');
+}
 
-  const placed = new Set(sections.map((section) => section.name));
-  const failuresOf = (name: string): Failure[] =>
-    withFailures ? summary.failures.filter((failure) => failure.section === name) : [];
+/** One bordered block per group; inside it, one line per distinct error, then its tests. */
+function groupBlocks(failures: Failure[], previous: Previous | undefined, withTests: boolean) {
+  const blocks: unknown[] = [];
 
-  const blocks = sections.map((section) =>
-    sectionPanel(
-      section.name,
-      counts(section),
-      featureStatus(section),
-      failuresOf(section.name),
-      section.failed
-    )
-  );
+  for (const [key, members] of groupFailures(failures, previous)) {
+    if (members.length === 0) continue;
 
-  // A failure outside scenarios/ — a setup file, or a run with no feature rows
-  // at all — belongs to no section, and must not vanish with them.
-  const orphans = summary.failures.filter((failure) => !placed.has(failure.section));
-  if (orphans.length > 0 && withFailures) {
+    const bySignature = new Map<string, Failure[]>();
+    for (const failure of members) {
+      const signature = errorSignature(failure);
+      const same = bySignature.get(signature);
+      if (same) same.push(failure);
+      else bySignature.set(signature, [failure]);
+    }
+
+    const lines: unknown[] = [];
+    for (const same of bySignature.values()) {
+      const [first] = same as [Failure, ...Failure[]];
+      lines.push(
+        text(
+          `${same.length > 1 ? `${same.length}× ` : ''}${clamp(first.error, MAX.failureError)}`,
+          {
+            size: 'Small',
+            weight: 'Bolder',
+            spacing: 'Small',
+          }
+        )
+      );
+      // The backend's account: the test's own error names only what it waited for.
+      if (first.cause) {
+        lines.push(
+          text(`Likely cause: ${clamp(first.cause, MAX.failureCause)}`, {
+            size: 'Small',
+            color: 'Warning',
+          })
+        );
+      }
+      if (!withTests) continue;
+      for (const failure of same) {
+        lines.push(
+          text(
+            // The title's trail starts with the spec file, which the line names anyway.
+            `✗ ${clamp(failure.title.replace(`${failure.file} › `, ''), MAX.failureTitle)} · ${clamp(failure.file, MAX.filePath)}:${failure.line}`,
+            { size: 'Small', subtle: true }
+          )
+        );
+      }
+    }
+
     blocks.push(
-      sectionPanel(
-        'elsewhere',
-        `failed: ${orphans.length}`,
-        'failed',
-        orphans,
-        summary.failed > 0 && sections.length === 0 ? summary.failed : orphans.length
+      panel(
+        [
+          text(`${GROUPS[key].title} · ${members.length}`, {
+            weight: 'Bolder',
+            color: GROUPS[key].color,
+          }),
+          ...lines,
+        ],
+        { spacing: 'Small' }
       )
     );
   }
@@ -326,30 +337,58 @@ function sectionBlocks(summary: Summary, withFailures: boolean): unknown[] {
   return blocks;
 }
 
-function outcomeChart(summary: Summary): unknown | null {
-  const slices = [
-    { legend: 'Passed', value: summary.passed, color: 'good' },
-    { legend: 'Failed', value: summary.failed, color: 'attention' },
-    { legend: 'Flaky', value: summary.flaky, color: 'warning' },
-    { legend: 'Skipped', value: summary.skipped, color: 'neutral' },
-  ];
+/**
+ * The failures of the newest run of this environment and suite that the report
+ * site has, as ids. Best effort: no site, no such run, or no answer within five
+ * seconds leaves the card without a comparison, never without a card.
+ */
+export async function previousRun(
+  env: NodeJS.ProcessEnv = process.env
+): Promise<Previous | undefined> {
+  const site = env.E2E_PAGES_URL?.replace(/\/+$/, '');
+  const environment = env.E2E_ENVIRONMENT;
+  if (!site || !environment) return undefined;
+  const suite = env.E2E_SUITE?.toLowerCase() === 'slow' ? '/slow' : '';
 
-  if (slices.every((slice) => slice.value === 0)) return null;
+  const get = async (path: string): Promise<unknown> => {
+    const response = await fetch(`${site}/${path}`, { signal: AbortSignal.timeout(5_000) });
+    return response.ok ? response.json() : undefined;
+  };
 
+  try {
+    const runs = ((await get('runs.json')) ?? []) as string[];
+    // This run is not published yet, so the newest folder is the one before it.
+    // A folder without this suite (a regular-only run, for the slow suite) is skipped.
+    for (const run of runs.filter((name) => name.endsWith(`-${environment}`)).slice(0, 3)) {
+      const summary = (await get(`runs/${run}${suite}/summary.json`)) as Summary | undefined;
+      if (!summary || summary.noResults) continue;
+      // Summaries written before `failedIds` carry only the capped list. A list
+      // that was cut would call the rest new, so then there is no comparison.
+      if (!summary.failedIds && summary.totalFailures > summary.failures.length) return undefined;
+      const ids = summary.failedIds ?? summary.failures.filter((f) => !f.flaky).map(testId);
+      return { run, ids: new Set(ids) };
+    }
+  } catch (error) {
+    console.error(`No earlier run to compare with: ${String(error)}`);
+  }
+  return undefined;
+}
+
+/** What the run was given back to the lab, and what is left stuck in its project. */
+function creditSplit(credits: CreditReport | undefined) {
+  if (!credits || credits.assigned === undefined || credits.remaining === undefined) return null;
+  const returned = credits.returned ?? (credits.reversed === 'ok' ? credits.remaining : 0);
   return {
-    type: 'Chart.Donut',
-    title: 'Tests',
-    fallback: 'drop',
-    data: slices,
+    spent: credits.spent ?? credits.assigned - credits.remaining,
+    returned,
+    stranded: Math.round((credits.remaining - returned) * 100) / 100,
   };
 }
 
 function creditChart(credits: CreditReport | undefined): unknown | null {
-  if (!credits || credits.assigned === undefined || credits.remaining === undefined) return null;
-
-  const spent = credits.spent ?? credits.assigned - credits.remaining;
-  const returned = credits.returned ?? (credits.reversed === 'ok' ? credits.remaining : 0);
-  const stranded = Math.round((credits.remaining - returned) * 100) / 100;
+  const split = creditSplit(credits);
+  if (!credits || !split) return null;
+  const { spent, returned, stranded } = split;
 
   return {
     type: 'Chart.HorizontalBar.Stacked',
@@ -421,8 +460,8 @@ function message(body: unknown[], runUrl: string, extraActions: unknown[] = []) 
 
 export type Post = { label: string; message: ReturnType<typeof message>; bytes: number };
 
-function rootPost(summary: Summary): Post {
-  const { card, bytes } = buildCardWithinLimit(summary);
+function rootPost(summary: Summary, previous?: Previous): Post {
+  const { card, bytes } = buildCardWithinLimit(summary, previous);
   return { label: 'summary', message: card, bytes };
 }
 
@@ -434,8 +473,8 @@ function rootPost(summary: Summary): Post {
  * the flow accepts, and the channel then showed nothing at all. Teams gets the
  * verdict; the run and the report are one click away.
  */
-export function buildPosts(summary: Summary): Post[] {
-  return [rootPost(summary)];
+export function buildPosts(summary: Summary, previous?: Previous): Post[] {
+  return [rootPost(summary, previous)];
 }
 
 /**
@@ -500,7 +539,7 @@ export function buildParentCard(env: NodeJS.ProcessEnv = process.env) {
             ...(release ? [fact('Release', release)] : []),
             // Seven characters, like the seed half of the thread key.
             ...(releaseCommit ? [fact('Commit', releaseCommit.slice(0, 7))] : []),
-            fact('e2e-commit', (env.GITHUB_SHA ?? '').slice(0, 7) || 'n/a'),
+            fact('e2e-commit', (env.E2E_COMMIT || env.GITHUB_SHA || '').slice(0, 7) || 'n/a'),
             // The build the run started on. A build that changes under the run stops it.
             ...(env.E2E_APP_VERSION?.trim() ? [fact('Build', env.E2E_APP_VERSION.trim())] : []),
             fact('Suites', env.E2E_SUITES || '—'),
@@ -531,12 +570,29 @@ export function buildParentCard(env: NodeJS.ProcessEnv = process.env) {
 }
 
 /**
+ * What a suite's badge says after its name: how many failures are new.
+ *
+ * The parent card is stored by the flow and only its badges change later, so
+ * the badge is where the thread's verdict can be read without opening it.
+ */
+export function badgeVerdict(summary: Summary, previous?: Previous): string {
+  if (summary.noResults) return 'no results';
+  if (summary.failed > 0) {
+    const ids = summary.failedIds;
+    if (!previous || !ids) return `${summary.failed} failed`;
+    const fresh = ids.filter((id) => !previous.ids.has(id)).length;
+    return fresh > 0 ? `${fresh} new · ${ids.length - fresh} known` : `${ids.length} known`;
+  }
+  return summary.flaky > 0 ? `${summary.flaky} flaky` : 'passed';
+}
+
+/**
  * One suite's verdict, as the single badge the flow appends to the parent.
  *
- * The badge says which suite and whether it is green; the counts are in its
- * tooltip and, in full, in the card replying underneath it.
+ * The label says which suite and what it found; the counts are in its tooltip
+ * and, grouped, in the card replying underneath it.
  */
-export function buildBadge(summary: Summary, suiteName: string): string {
+export function buildBadge(summary: Summary, suiteName: string, previous?: Previous): string {
   // A run that wrote no report has not passed; it has not reported.
   const verdict = summary.noResults
     ? 'No results'
@@ -555,7 +611,7 @@ export function buildBadge(summary: Summary, suiteName: string): string {
         : 'Good';
 
   return JSON.stringify(
-    badge(suiteName, {
+    badge(`${suiteName} · ${badgeVerdict(summary, previous)}`, {
       style,
       appearance: 'Filled',
       tooltip: `${verdict} · ${formatDuration(summary.durationMs)}`,
@@ -567,12 +623,18 @@ export function buildBadge(summary: Summary, suiteName: string): string {
  * One shape for both calls. Announcing passes no summary: there is no verdict
  * yet, and the empty `cards` leaves the flow's loop with nothing to post.
  */
-export function buildThreadPayload(summary: Summary | null, env: NodeJS.ProcessEnv = process.env) {
+export function buildThreadPayload(
+  summary: Summary | null,
+  env: NodeJS.ProcessEnv = process.env,
+  previous?: Previous
+) {
   return {
     key: env.TEAMS_THREAD_KEY ?? '',
     parent: JSON.stringify(buildParentCard(env)),
-    badge: summary ? buildBadge(summary, env.E2E_SUITE || 'Results') : '',
-    cards: summary ? buildPosts(summary).map((item) => item.message.attachments[0]?.content) : [],
+    badge: summary ? buildBadge(summary, env.E2E_SUITE || 'Results', previous) : '',
+    cards: summary
+      ? buildPosts(summary, previous).map((item) => item.message.attachments[0]?.content)
+      : [],
   };
 }
 
@@ -628,15 +690,22 @@ export function buildStoppedPayload(
   };
 }
 
-export function buildCardWithinLimit(summary: Summary): {
+export function buildCardWithinLimit(
+  summary: Summary,
+  previous?: Previous
+): {
   card: ReturnType<typeof buildCard>;
   detail: Detail;
   bytes: number;
 } {
-  let last = { card: buildCard(summary, 'full'), detail: 'full' as Detail, bytes: 0 };
+  let last = {
+    card: buildCard(summary, 'full', undefined, previous),
+    detail: 'full' as Detail,
+    bytes: 0,
+  };
 
   for (const detail of ['full', 'sections', 'summary'] as const) {
-    const card = buildCard(summary, detail);
+    const card = buildCard(summary, detail, undefined, previous);
     const bytes = JSON.stringify(card).length;
     last = { card, detail, bytes };
     if (bytes <= TEAMS_PAYLOAD_LIMIT) return last;
@@ -650,15 +719,27 @@ export const TEAMS_PAYLOAD_LIMIT = 25_000;
 /**
  * What a card gives up, in order, to fit.
  *
- * `sections` drops the service table; `summary` also drops the failures listed
- * under each section, leaving its counts. The run's own counts never go.
+ * `sections` drops the line of service versions; `summary` also drops the tests
+ * named under each error, leaving the groups and their errors. The run's own
+ * counts never go.
  */
 export type Detail = 'full' | 'sections' | 'summary';
 
-export function buildCard(summary: Summary, detail: Detail = 'full', mentions = parseMentions()) {
+/**
+ * One suite's reply in the thread: what it found, grouped by what to do next.
+ *
+ * Everything the parent already says (deployment, build, trigger, commit) stays
+ * there. Credits and services get a line, and a panel only when something is
+ * wrong with them; the full tables are in the report.
+ */
+export function buildCard(
+  summary: Summary,
+  detail: Detail = 'full',
+  mentions = parseMentions(),
+  previous?: Previous
+) {
   // A run that wrote no report has not passed; it has not reported.
   const ok = !summary.noResults && summary.failed === 0 && summary.flaky === 0;
-  const services = detail === 'full' ? (summary.services ?? []) : [];
 
   const notice = creditNotice(summary.credits, summary.failed);
   const alert = notice && summary.credits?.problem ? mentionBlock(mentions) : null;
@@ -666,7 +747,6 @@ export function buildCard(summary: Summary, detail: Detail = 'full', mentions = 
   const outcome = summary.noResults
     ? ({ label: 'No results', style: 'Attention' } as const)
     : OUTCOME[featureStatus(summary)];
-  const chart = outcomeChart(summary);
 
   const body: unknown[] = [
     {
@@ -692,98 +772,90 @@ export function buildCard(summary: Summary, detail: Detail = 'full', mentions = 
               appearance: 'Filled',
               tooltip: 'How the run ended',
             }),
+            // Kept for a card posted on its own; in a thread the parent says it too.
             badge(summary.environment, { style: 'Accent', tooltip: 'Deployment under test' }),
-            badge(summary.browser, { style: 'Informative', tooltip: 'Browser' }),
-            badge(summary.trigger ?? 'Local', { style: 'Subtle', tooltip: 'What started the run' }),
           ],
         },
       ],
     },
     {
-      type: 'Container',
+      type: 'FactSet',
       spacing: 'Medium',
-      layouts: [
-        {
-          type: 'Layout.AreaGrid',
-          targetWidth: 'atLeast:Standard',
-          columns: [70],
-          columnSpacing: 'Medium',
-          areas: [{ name: 'facts' }, { name: 'ring', column: 2 }],
-        },
-      ],
-      items: [
-        panel(
-          [
-            {
-              type: 'FactSet',
-              facts: [
-                {
-                  title: 'Result',
-                  value: `${summary.passed} passed · ${summary.failed} failed · ${summary.flaky} flaky · ${summary.skipped} skipped`,
-                },
-                { title: 'Pass rate', value: passRate(summary) },
-                { title: 'Duration', value: formatDuration(summary.durationMs) },
-                ...(summary.baseUrl ? [fact('App', clamp(summary.baseUrl, MAX.baseUrl))] : []),
-                fact('Commit', summary.commit.slice(0, 8) || 'n/a'),
-              ],
-            },
-          ],
-          { area: 'facts' }
+      facts: [
+        fact(
+          'Result',
+          `${summary.passed} passed · ${summary.failed} failed · ${summary.flaky} flaky · ${summary.skipped} skipped`
         ),
-        ...(chart ? [panel([chart], { area: 'ring' })] : []),
+        fact('Duration', formatDuration(summary.durationMs)),
+        fact('Compared with', previous ? previous.run : 'no earlier run found'),
       ],
     },
   ];
 
-  if (notice) {
+  const credits = summary.credits;
+  const stranded = creditSplit(credits)?.stranded ?? 0;
+  // The panel and its bar only when money went wrong: a notice, or credits left stuck.
+  if (notice || stranded > 0) {
+    const bar = creditChart(credits);
     body.push({
       type: 'Container',
       style: 'warning',
       spacing: 'Medium',
       items: [
         text('Credits', { weight: 'Bolder', color: 'Warning' }),
-        text(clamp(notice, MAX.failureError), { spacing: 'Small' }),
+        text(
+          clamp(notice ?? `${stranded} credits were not returned to the lab.`, MAX.failureError),
+          { spacing: 'Small' }
+        ),
         ...(alert && alert.text ? [text(alert.text, { spacing: 'Small' })] : []),
+        ...(credits?.assigned === undefined
+          ? []
+          : [
+              {
+                type: 'FactSet',
+                facts: [
+                  fact('Credits assigned', String(credits.assigned)),
+                  fact('Credits spent', credits.spent === undefined ? '—' : String(credits.spent)),
+                  fact(
+                    'Credits left',
+                    credits.remaining === undefined ? '—' : String(credits.remaining)
+                  ),
+                ],
+              },
+            ]),
+        ...(bar ? [bar] : []),
       ],
     });
-  }
-
-  if (summary.credits?.assigned !== undefined) {
-    const { assigned, spent, remaining } = summary.credits;
-    const bar = creditChart(summary.credits);
-
+  } else if (credits?.assigned !== undefined && credits.spent !== undefined) {
     body.push(
-      panel(
-        [
-          {
-            type: 'FactSet',
-            facts: [
-              fact('Credits assigned', String(assigned)),
-              fact('Credits spent', spent === undefined ? '—' : String(spent)),
-              fact('Credits left', remaining === undefined ? '—' : String(remaining)),
-              ...(summary.credits?.returned === undefined
-                ? []
-                : [fact('Returned to the lab', String(summary.credits.returned))]),
-            ],
-          },
-          ...(bar ? [bar] : []),
-        ],
-        { spacing: 'Medium' }
+      text(
+        `Credits: ${credits.spent} spent of ${credits.assigned}${credits.remaining === undefined ? '' : `, ${credits.remaining} left`}`,
+        { size: 'Small', subtle: true, spacing: 'Medium' }
       )
     );
   }
 
-  if (services.length > 0) {
+  const services = summary.services ?? [];
+  const down = services.filter((service) => service.status === 'down');
+  if (down.length > 0) {
     body.push(
-      text('Services', { size: 'Medium', weight: 'Bolder', spacing: 'Medium' }),
+      text('Services down', {
+        size: 'Medium',
+        weight: 'Bolder',
+        color: 'Attention',
+        spacing: 'Medium',
+      }),
       table(
         [3, 2, 2],
         [
           headerRow(['Service', 'Version', 'Status']),
-          ...services.map((endpoint) => ({
+          ...down.map((endpoint) => ({
             type: 'TableRow',
             cells: [
-              cell(endpoint.label, { weight: 'Bolder', note: endpoint.problem }),
+              cell(clamp(endpoint.label, MAX.serviceLabel), {
+                weight: 'Bolder',
+                note: endpoint.problem && clamp(endpoint.problem, MAX.problem),
+              }),
               cell(endpoint.version ?? '—', { subtle: !endpoint.version }),
               statusCell(endpoint.status),
             ],
@@ -792,20 +864,31 @@ export function buildCard(summary: Summary, detail: Detail = 'full', mentions = 
       )
     );
   }
-
-  const blocks = sectionBlocks(summary, detail !== 'summary');
-
-  if (blocks.length > 0) {
+  const answering = services.filter((service) => service.status === 'healthy');
+  if (detail === 'full' && answering.length > 0) {
     body.push(
-      text(`Sections${summary.totalFailures > 0 ? ` · ${summary.totalFailures} failed` : ''}`, {
-        size: 'Medium',
-        weight: 'Bolder',
-        color: summary.totalFailures > 0 ? 'Attention' : 'Default',
-        spacing: 'Medium',
-      }),
-      ...blocks
+      text(
+        `Services: ${answering
+          .map((service) => `${service.label} ${clamp(service.version ?? '?', MAX.serviceVersion)}`)
+          .join(' · ')}`,
+        { size: 'Small', subtle: true, spacing: down.length > 0 ? 'Small' : 'Medium' }
+      )
     );
   }
+
+  const blocks = groupBlocks(summary.failures, previous, detail !== 'summary');
+  // The summary keeps a few failures per section; the rest are counted, not named.
+  const unlisted = summary.totalFailures - summary.failures.length;
+  if (unlisted > 0) {
+    blocks.push(
+      text(`…and ${unlisted} more in the report.`, {
+        size: 'Small',
+        subtle: true,
+        spacing: 'Small',
+      })
+    );
+  }
+  body.push(...blocks);
 
   return {
     type: 'message',
@@ -896,9 +979,10 @@ async function post(): Promise<void> {
   }
 
   const summary = (await Bun.file(summaryPath).json()) as Summary;
+  const previous = await previousRun();
 
   if (process.env.TEAMS_LAYOUT === 'thread') {
-    const payload = buildThreadPayload(summary);
+    const payload = buildThreadPayload(summary, process.env, previous);
     if (!(await send(webhook, payload))) process.exit(1);
     report(
       `Sent ${payload.cards.length} cards in one request for the flow to thread.`,
@@ -908,7 +992,7 @@ async function post(): Promise<void> {
   }
 
   if (process.env.TEAMS_LAYOUT === 'split') {
-    const posts = buildPosts(summary);
+    const posts = buildPosts(summary, previous);
 
     for (const [index, item] of posts.entries()) {
       if (!(await send(webhook, item.message))) {
@@ -926,7 +1010,7 @@ async function post(): Promise<void> {
     return;
   }
 
-  const { card, detail, bytes } = buildCardWithinLimit(summary);
+  const { card, detail, bytes } = buildCardWithinLimit(summary, previous);
 
   if (detail !== 'full') {
     console.error(

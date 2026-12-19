@@ -149,6 +149,21 @@ describe('buildSummary', () => {
     expect(summary.commit).toBe('abcdef123456');
   });
 
+  test('files a preview run as preview, under the commit of the tests it ran', () => {
+    const summary = buildSummary(
+      {
+        suites,
+        stats: { expected: 1, unexpected: 0, flaky: 0, skipped: 0, duration: 1_000 },
+        config: { metadata: { environment: 'staging' } },
+      },
+      [],
+      { E2E_ENVIRONMENT: 'preview', E2E_COMMIT: 'release1234', GITHUB_SHA: 'main5678' }
+    );
+
+    expect(summary.environment).toBe('preview');
+    expect(summary.commit).toBe('release1234');
+  });
+
   test('reports the event the regular suite handed over, not the relaying dispatch', () => {
     const summary = buildSummary(
       { suites, stats: { expected: 2, unexpected: 1, flaky: 0, skipped: 0, duration: 24_000 } },
