@@ -28,6 +28,18 @@ import { CREDITS, SLOW } from '../tags';
 const RUN_MINUTES = 15;
 
 /**
+ * How long a run may sit in the queue ("pending") on top of its own budget.
+ *
+ * Waiting for a machine is the launch system's time, not the run's: with no
+ * free slot it starts one, measured at 38–128 s plus ~20 s of image pull on
+ * 2026-11-17. In CI logs from Sep–Dec 2026, 14 runs were still "Pending" at
+ * their deadline and 3 still "Running", some on budgets of five or six
+ * minutes. Ten minutes covers a cold start a few times over; a run still
+ * pending after that is reported as stuck in the queue.
+ */
+const QUEUE_MINUTES = 10;
+
+/**
  * How long a run marked `slow` may take, when its seed names no budget.
  *
  * Generous on purpose: the point of the mark is that nobody wants to guess the
@@ -112,7 +124,7 @@ export function campaignTags(configuration: ScanConfigCase): string[] {
 /** Time on the clock for the slowest case in a scenario. */
 export function campaignTimeout(fixture: ScanConfigFixture): number {
   const slowest = Math.max(...fixture.cases.map(runMinutes));
-  return (slowest + FORM_MINUTES) * 60_000;
+  return (slowest + QUEUE_MINUTES + FORM_MINUTES) * 60_000;
 }
 
 /**
@@ -778,11 +790,28 @@ async function openTab(
  * of followed from here.
  *
  * `toPass` rather than a single long `toHaveText`, so a run that ends in
- * "error" is reported as that instead of as a timeout with nothing to say.
+ * "error" is reported as that instead of as a timeout with nothing to say. The
+ * clock is the run's own budget plus `QUEUE_MINUTES`, and a run that never left
+ * the queue says so: that is a busy launch system, not a broken app.
  */
+/** Whole minutes since `from`, for a message a person reads. */
+function minutesSince(from: number): number {
+  return Math.round((Date.now() - from) / 60_000);
+}
+
 export async function waitForCampaign(status: Locator, minutes: number): Promise<void> {
+  const since = Date.now();
+  // When the run left the queue; until then the clock it spends is QUEUE_MINUTES'.
+  let started: number | undefined;
+
   await expect(async () => {
     const text = (await status.innerText()).trim();
-    expect(text, `The campaign is still "${text}".`).toMatch(SETTLED);
-  }).toPass({ timeout: minutes * 60_000, intervals: [POLL_INTERVAL] });
+    // Empty while a reload brings the campaign back: neither queued nor running.
+    if (text && !/^(created|pending)$/i.test(text)) started ??= Date.now();
+    const said =
+      started === undefined
+        ? `The campaign waited ${minutesSince(since)} min in the queue ("${text}") and never started.`
+        : `The campaign is still "${text}" after ${minutesSince(started)} min of running.`;
+    expect(text, said).toMatch(SETTLED);
+  }).toPass({ timeout: (minutes + QUEUE_MINUTES) * 60_000, intervals: [POLL_INTERVAL] });
 }
