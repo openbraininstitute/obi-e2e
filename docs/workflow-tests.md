@@ -65,9 +65,45 @@ worth running. Each case becomes a test of its own.
 walks every seed under `bun test`, so a malformed one fails in milliseconds
 rather than halfway through a browser run.
 
+**What it picks.** Each entity in `selection.entities` gives its name and its
+id. The test types the name into the listing's search, as a user would, then
+narrows the listing to the id with the listing's "ID" filter, so the row it
+picks is the one meant: a name can start others ("nbS1" finds "nbS1-HEX0"),
+and the grid draws only the rows in view. Where staging and production hold
+different copies, the id comes per deployment:
+
+```json
+"entities": [
+  { "name": "rCA1-CYLINDER-REF", "id": "95eb1d59-f35f-4577-8282-57f36994655b" },
+  { "name": "nbS1", "id": { "staging": "caf9b75d-…", "production": "d0ae393a-…" } }
+]
+```
+
+Only an entity the run itself registers, picked from the project
+(`"scope": "project"`), goes without an id: the spec reads it once the run has
+registered it and passes it to `chooseEntities`.
+
 `ScanConfigDriver` then types it in, field by field. Entry names are made up by
 the editor rather than chosen by the seed, so the driver remembers the name each
 entry was given and resolves references through it.
+
+**One workflow, several circuits.** A case may name its own `entity`, which
+it picks in place of the seed's one. "Extract 10 neurons from nbS1, nbS1-O1 and
+nbS1-HEX0" is then one seed with three cases, each with the results its own
+circuit gives, and three campaigns. This only replaces a `single` pick, the
+same one the app offers: the app cannot scan over circuits inside one campaign.
+
+```json
+"selection": { "mode": "single", "scope": "public", "entities": [{ "name": "nbS1", "id": … }] },
+"cases": [
+  { "name": "10 neurons of nbS1", "config": { … }, "expect": { … } },
+  { "name": "10 neurons of nbS1-O1", "entity": { "name": "nbS1-O1", "id": … }, "config": { … }, "expect": { … } }
+]
+```
+
+A spec picks with `chooseEntities(page, configuration.selection)`, never
+`fixture.selection`, inside its case loop: the seed's own pick is for the test
+that only opens the form.
 
 For the file format, see [tools/casebook/README.md](../tools/casebook/README.md).
 
@@ -107,6 +143,45 @@ registered, read property by property:
 Only names seen on a real run belong in a seed. A workflow nobody has run
 through leaves `completed` out, and the test then only asks that the campaign
 starts.
+
+### More a seed can expect
+
+These are optional, and a seed that leaves them out is checked as before.
+
+- **`expect.cost`** is the total the cost dialog prints, in whole credits. It
+  is read before "Confirm" is pressed. A workflow with no cost dialog
+  (`workflow.confirmsCost: false`) cannot name one.
+- **`expect.refused`** is a case whose launch the service turns down, such as
+  an extraction too large to run. It holds words the app's notice must contain.
+  The coordinate must still read `created` afterwards, and such a case names no
+  `completed`.
+- **`expect.completed` as a list** gives one entry per coordinate, in the
+  order the results tab shows them, which is the order of the scanned values.
+  Each coordinate is then followed to `done` and read on its own. A single
+  object is the first coordinate only, which is how the older scan seeds still
+  read.
+- **`completed.populations`** maps a population type to the nodes the
+  circuit's nodes table counts for it, for example
+  `{ "biophysical": 520, "point_process": 1789 }`.
+- **`completed.populationNames`** lists every node population the circuit
+  holds, by name. Virtual populations all share one type, so their names are
+  what tell them apart.
+- **`completed.provenance`** is `{ "root": …, "parent": … }`, the circuits a
+  derived circuit's details page says it came from.
+
+The first three are read by the shared campaign steps, so they work in any
+workflow. The last three describe a circuit, and the shared steps never read
+them: they are checked on the circuit's own pages, which a spec opens at the
+point that suits it. A spec reads them through `expectedPopulations`,
+`expectedPopulationNames` and `checkProvenance`. A seed that names one of them
+needs a spec beside it calling its reader, and a unit test walking every seed
+fails when none does, so a field is never accepted and left unchecked. Any
+workflow that registers a circuit can use them, a build as well as an
+extraction.
+
+The circuit extraction specs under `scenarios/workflows/extract-circuit/` use
+all of them, and read a count from a card with `cardCount` and one
+coordinate's entry with `completedRun`.
 
 ## Runs that take longer than a test
 

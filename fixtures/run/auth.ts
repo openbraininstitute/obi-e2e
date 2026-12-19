@@ -6,6 +6,7 @@ import { authStatePath, credentials, type Role, tokenPath } from './env';
 
 const LOGIN_FORM = '#kc-form-login';
 const SUBMIT_BUTTON = '#kc-login';
+const HTML_PARSED = { waitUntil: 'domcontentloaded' } as const;
 
 async function submitCredentials(page: Page, role: Role): Promise<void> {
   const { username, password } = credentials(role);
@@ -52,7 +53,7 @@ async function clearRequiredActions(page: Page): Promise<void> {
     const accept = page.getByRole('button', { name: /accept|confirm|submit/i }).first();
     await accept.waitFor({ state: 'visible' });
     await accept.click();
-    await page.waitForURL((url) => url.href !== current);
+    await page.waitForURL((url) => url.href !== current, HTML_PARSED);
   }
 }
 
@@ -71,12 +72,12 @@ async function readAccessToken(page: Page, role: Role): Promise<string> {
 
 /** Signs the user in, then saves its session and access token for the run. */
 export async function signIn(page: Page, context: BrowserContext, role: Role): Promise<void> {
-  await page.goto('/app/log-in', { waitUntil: 'domcontentloaded' });
+  await page.goto('/app/log-in', HTML_PARSED);
   await page.waitForURL('**/auth/realms/**');
 
   await submitCredentials(page, role);
 
-  await page.waitForURL((url) => !url.pathname.includes('/openid-connect/'));
+  await page.waitForURL((url) => !url.pathname.includes('/openid-connect/'), HTML_PARSED);
   await failOnRejectedCredentials(page, role);
   await clearRequiredActions(page);
   // Any app page but the log-in one. A callback NextAuth cannot complete sends
@@ -84,7 +85,8 @@ export async function signIn(page: Page, context: BrowserContext, role: Role): P
   // signs in again by itself; `**/app/**` took that stop for the landing, and
   // the session read below came back empty: "No access token … Keys: none".
   await page.waitForURL(
-    (url) => url.pathname.startsWith('/app/') && !url.pathname.startsWith('/app/log-in')
+    (url) => url.pathname.startsWith('/app/') && !url.pathname.startsWith('/app/log-in'),
+    HTML_PARSED
   );
 
   await Bun.write(authStatePath(role), JSON.stringify(await context.storageState()));

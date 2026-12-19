@@ -9,7 +9,15 @@
   "schemaName": "CircuitSimulationScanConfig",
   "selection": {
     "mode": "single",
-    "entities": ["nbS1-HEX0"]
+    "entities": [
+      {
+        "name": "nbS1-HEX0",
+        "id": {
+          "staging": "dafb7a05-db52-4828-aa5a-2f3a2fac05d9",
+          "production": "826d8852-e996-4741-a2e0-757c4df8c3a6"
+        }
+      }
+    ]
   },
   "cases": [
     {

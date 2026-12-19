@@ -4,7 +4,9 @@ import { entityName, type EntityTypeName } from '@api/entities';
 import { EntityTypeDict } from '@fixtures/entity-types';
 import {
   type MechanismModel,
+  neuronIdCount,
   scanConfigAmplitudes,
+  scanConfigCombination,
   scanConfigControl,
   scanConfigEditor,
   scanConfigEModelMechanisms,
@@ -12,6 +14,7 @@ import {
   scanConfigField,
   scanConfigHeld,
   scanConfigModelPicker,
+  scanConfigNeuronIds,
   scanConfigOptionalNumber,
   scanConfigOptions,
   scanConfigPropertyFilter,
@@ -22,10 +25,10 @@ import {
   sectionTypeLabel,
   uiElementOf,
 } from '@locators/scan-config';
-import { morphologyLocations, morphologyViewer, sceneLoading } from '@locators/viewer';
+import { morphologyLocations, morphologyViewer } from '@locators/viewer';
 import { expect, type Locator, type Page } from '@playwright/test';
 
-import { clickUntil, NO_NAVIGATION } from '../interactions';
+import { clickUntil, NO_NAVIGATION, untilResponsive } from '../interactions';
 import type { ScanConfigCase } from './index';
 import { ScanConfigUiElement } from './ui-elements';
 
@@ -45,19 +48,19 @@ const MULTIPLE_VALUE_CONTROL = '[data-scan-config-block-element$="__multiple"]';
 const OPENS_WITHIN = 5_000;
 
 /**
- * How long one section type may take to pick. A swallowed click costs a retry
- * or two; past this the list is not coming, and the rest of the test's clock
- * would be spent typing into it.
+ * How long one value may take to pick from a list: a section type, or an option
+ * of a dropdown. A swallowed click costs a retry or two; past this the list is
+ * not coming, and the rest of the test's clock would be spent typing into it.
  */
 const PICKS_WITHIN = 45_000;
 
 /**
- * How long the scene beside the form is given to finish drawing.
+ * How long the scene beside the form may hold the main thread while it paints.
  *
- * Editing a block redraws the scene, so the wait belongs before each add
- * rather than once before the form is touched at all.
+ * A paint, not a download: the scene's data loads in a worker, and the form
+ * needs none of it, so how big a circuit is never sets how long a test waits.
  */
-const SCENE_DRAWS_WITHIN = 180_000;
+const SCENE_PAINTS_WITHIN = 180_000;
 
 /**
  * The type obi-one gives the e-model optimisation form's Mechanisms section.
@@ -125,19 +128,24 @@ export class ScanConfigDriver {
   private async addAnEntry(rootElement: string): Promise<void> {
     const add = this.editor.addEntry(rootElement);
 
-    await expect(
-      sceneLoading(this.page),
-      'The scene never finished drawing, so the page never answered again.'
-    ).toBeHidden({ timeout: SCENE_DRAWS_WITHIN });
-
     await expect(async () => {
+      /*
+       * The scene beside the form paints on the main thread: when its data
+       * arrives, and again after an edit such as this "add". A frozen page
+       * cannot even be searched for the button, so on CI every 5 s attempt
+       * below ran out with it on screen (nbS1, 2026-12-11 and 2026-12-17).
+       * Each attempt waits for five quick frames first, ~80 ms on an idle page.
+       * Never for the scene to finish loading: nbS1's is a 726 MB download
+       * the form does not use, and a larger circuit would only wait longer.
+       */
+      await untilResponsive(this.page, SCENE_PAINTS_WITHIN);
       await add.scrollIntoViewIfNeeded({ timeout: 5_000 });
       await add.click({ ...NO_NAVIGATION, timeout: 5_000 });
       await expect(this.editor.variants.first()).toBeVisible({
         timeout: 5_000,
       });
     }, `The editor never offered anything to add to "${rootElement}".`).toPass({
-      timeout: 60_000,
+      timeout: SCENE_PAINTS_WITHIN,
     });
   }
 
@@ -302,6 +310,12 @@ export class ScanConfigDriver {
       case ScanConfigUiElement.NeuronPropertyFilter:
         await this.setPropertyFilter(field, value, at);
         return;
+      case ScanConfigUiElement.NeuronIds:
+        await this.setNeuronIds(field, value, at);
+        return;
+      case ScanConfigUiElement.NeuronSetCombination:
+        await this.setCombination(field, value, at);
+        return;
 
       // What the browse step already chose arrives filled in, and a fixture that
       // names nothing leaves it that way.
@@ -318,6 +332,68 @@ export class ScanConfigDriver {
           `${at}: the editor rendered ui_element "${uiElement ?? 'none'}", which this driver ` +
             'does not know how to set. Add a case rather than skipping it.'
         );
+    }
+  }
+
+  /**
+   * Types the neuron IDs into the field's editor and applies them.
+   *
+   * The field then reads how many it holds, which is what proves the editor
+   * took them: a list the editor could not read leaves "No IDs" or a lower count.
+   */
+  private async setNeuronIds(field: Locator, value: unknown, at: string): Promise<void> {
+    if (
+      !Array.isArray(value) ||
+      value.length === 0 ||
+      !value.every((id) => Number.isInteger(id) && id >= 0)
+    ) {
+      throw new Error(`${at}: needs a list of neuron IDs, such as [0] for the first neuron`);
+    }
+    // The field counts each ID once, so a repeated one would read as a wrong count.
+    if (new Set(value).size !== value.length) {
+      throw new Error(`${at}: names a neuron ID twice`);
+    }
+    const ids = scanConfigNeuronIds(field);
+    await ids.edit.click(NO_NAVIGATION);
+    await ids.editor.focus();
+    // Inserted in one event, not typed: under load the editor drops and reorders
+    // keystrokes, and twenty five-digit IDs once came out as fifteen.
+    await this.page.keyboard.insertText(value.join(', '));
+    await ids.apply.click(NO_NAVIGATION);
+    await expect(
+      ids.count,
+      `${at}: the field does not hold the ${value.length} IDs typed`
+    ).toContainText(neuronIdCount(value.length));
+  }
+
+  /**
+   * Adds one "Combine with" row per entry, `[<neuron set>, "union"]`, and picks
+   * its neuron set. The operator is left at "Union", its default, and checked:
+   * the dropdown draws its other choices with nothing but classes to tell them
+   * apart, so a seed asking for another one is stopped rather than guessed at.
+   */
+  private async setCombination(field: Locator, value: unknown, at: string): Promise<void> {
+    if (!Array.isArray(value) || value.length === 0) {
+      throw new Error(`${at}: needs [[<neuron set>, "union"], …], one entry per operation`);
+    }
+    const combination = scanConfigCombination(field);
+    for (const [index, entry] of value.entries()) {
+      const where = `${at}[${index}]`;
+      if (!Array.isArray(entry) || entry.length !== 2) {
+        throw new Error(`${where}: needs [<neuron set>, "union"]`);
+      }
+      const [neuronSet, operation] = entry as [unknown, unknown];
+      if (operation !== 'union') {
+        throw new Error(
+          `${where}: the driver sets "union" only, the operator's default; ` +
+            `"${String(operation)}" needs a test id on the dropdown's choices first`
+        );
+      }
+      await combination.add.click(NO_NAVIGATION);
+      const row = combination.operation(index + 1);
+      await expect(row, `${where}: pressing "Add operation" added no row.`).toBeVisible();
+      await expect(combination.operator(row, 'Union')).toBeVisible();
+      await this.setSelection(row, neuronSet, where);
     }
   }
 
@@ -674,7 +750,10 @@ export class ScanConfigDriver {
     const catalogue = picker.panel;
     await expect(catalogue).toBeVisible();
 
-    if (scope !== undefined) await picker.scope(scope).click(NO_NAVIGATION);
+    if (scope !== undefined) {
+      const control = picker.scope(scope);
+      await clickUntil(control.target, control.shown);
+    }
 
     await catalogue.getByRole('textbox', { name: 'Search' }).fill(entity.name);
 
@@ -903,6 +982,8 @@ export class ScanConfigDriver {
     let wanted = options.option(option);
 
     const held = scanConfigHeld(control, option);
+    // The list's search box, where the control has one.
+    const search = control.getByRole('combobox');
 
     await expect(async () => {
       // A field arrives filled in when it has one thing to reference, and a list
@@ -914,12 +995,27 @@ export class ScanConfigDriver {
 
       options = await scanConfigOptions(control);
       wanted = options.option(option);
+
+      // A long list renders only the options in view, so one further down is
+      // not on the page to click: typing it into the list's search brings it up.
+      if (!(await wanted.isVisible()) && (await search.count()) > 0) {
+        await search.pressSequentially(option);
+      }
       await expect(wanted).toBeVisible({ timeout: OPENS_WITHIN });
       await wanted.click({ ...NO_NAVIGATION, timeout: OPENS_WITHIN });
 
       await expect(held).toHaveCount(1, { timeout: OPENS_WITHIN });
-    }, `${at}: "${option}" could not be picked from the control.`).toPass();
+    }, `${at}: "${option}" could not be picked from the control.`).toPass({
+      // Bounded: without a limit, a value the list never offers held a slow
+      // case's page for its whole four hours.
+      timeout: PICKS_WITHIN,
+    });
 
+    // A search filters out what else the list holds, the option the app chose
+    // by itself among it; cleared, the list shows it again to be dropped.
+    if ((await search.count()) > 0 && (await search.inputValue()) !== '') {
+      await search.fill('');
+    }
     await this.keepOnly(field, options.chosenBesides(option, wanted));
 
     await expect(control).not.toHaveText(/^Select /);

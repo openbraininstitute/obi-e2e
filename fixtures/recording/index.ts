@@ -75,7 +75,18 @@ export function film(options: Film): { viewport: Size; video: PlaywrightWorkerOp
     video: {
       mode: 'on',
       size: page,
-      show: { actions: { duration: options.pace } },
+      // Smoother than the default 25 for the pointer's travel and the page's
+      // own animations, at half the encoding cost of 60.
+      fps: 30,
+      show: {
+        actions: {
+          duration: options.pace,
+          // Playwright also captions each action ("Click getByRole(…)") in a
+          // corner; the viewer follows the pointer and the highlight, and the
+          // caption is not the screen a scientist sees.
+          style: { title: 'display: none' },
+        },
+      },
     },
   };
 }
@@ -89,23 +100,6 @@ export function film(options: Film): { viewport: Size; video: PlaywrightWorkerOp
  */
 export async function hold(page: Page, ms: number): Promise<void> {
   await page.waitForTimeout(ms);
-}
-
-/**
- * Keeps Playwright's action label off the picture.
- *
- * `show.actions` draws three things before each action: the pointer, the
- * highlight on the target, and a label naming the action, "Click", at a
- * corner. The first two are what a viewer follows; the label is not the
- * screen and has no option of its own. The screencast's overlays share the
- * label's shadow root and are re-added on every new document, so one overlay
- * holding a style rule hides it for the whole film.
- *
- * ponytail: the label's element name, `x-pw-title`, is Playwright's own (read
- * from 1.62). A rename brings the label back, nothing worse.
- */
-export async function hideActionLabel(page: Page): Promise<void> {
-  await page.screencast.showOverlay('<style>x-pw-title { display: none !important; }</style>');
 }
 
 /**

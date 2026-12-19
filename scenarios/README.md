@@ -144,7 +144,7 @@ A workflow scenario skips in two places:
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 
 // one test, when the project holds nothing to work from
-const missing = await chooseEntities(page, fixture.selection);
+const missing = await chooseEntities(page, configuration.selection);
 test.skip(missing !== null, missing ?? '');
 ```
 

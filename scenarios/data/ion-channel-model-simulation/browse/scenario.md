@@ -48,7 +48,7 @@ Steps:
 
 Expected:
 
-- 6 columns are on and 0 are off
+- 7 columns are on and 1 is off
 - No other column is on offer
 
 ## Every Ion channel filter narrows the listing

@@ -62,7 +62,7 @@ Steps:
 
 1. Open the column chooser
 2. Turn on each column that starts off:
-   "ME-model validation status", "Contributors"
+   "Project", "ME-model validation status", "Contributors"
 
 Expected:
 
@@ -81,7 +81,7 @@ Steps:
 
 Expected:
 
-- 10 columns are on and 2 are off
+- 11 columns are on and 3 are off
 - No other column is on offer
 
 ## Every Synaptome (legacy) filter narrows the listing

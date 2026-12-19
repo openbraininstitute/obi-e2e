@@ -33,7 +33,9 @@ side and the link is gone.
 - The scenario. `User:` picks the tag (already set in the stub). `Seed:` names
   the `seed.json` beside the spec that `loadSeed` reads and `ScanConfigDriver`
   fills the form from. `After:` names the case whose steps
-  come first. `For each:` means one test per entry in the seed's `cases[]`.
+  come first. `For each:` means one test per entry in the seed's `cases[]`;
+  each case picks its own entity, so pass `configuration.selection` to
+  `chooseEntities`, not `fixture.selection`.
   `Page:` says where to start looking, and nothing more.
 - `fixtures/` — what exists so you do not write it again. The root holds the
   vocabulary a spec writes with: `test.ts` (the `test` object, with

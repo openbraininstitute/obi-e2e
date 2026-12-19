@@ -62,7 +62,7 @@ Steps:
 
 1. Open the column chooser
 2. Turn on each column that starts off:
-   "Mesh type", "Level of detail", "M-type"
+   "Project", "Mesh type", "Level of detail", "M-type"
    "Dataset published in", "Dataset experiment date", "Strain"
    "Subject name"
 
@@ -83,7 +83,7 @@ Steps:
 
 Expected:
 
-- 7 columns are on and 7 are off
+- 8 columns are on and 8 are off
 - No other column is on offer
 
 ## Every EM mesh filter narrows the listing

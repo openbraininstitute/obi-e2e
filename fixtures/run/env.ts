@@ -47,8 +47,9 @@ export function envOfUrl(url: string | undefined): 'staging' | 'production' | un
 /** Names the keys that came from a file, so a real override is never mistaken for one. */
 const INJECTED_KEYS = 'E2E_ENV_KEYS_FROM_FILES';
 
+const read = (name: string) => parseEnvFile(path.resolve(process.cwd(), name));
+
 function loadEnvFiles(): void {
-  const read = (name: string) => parseEnvFile(path.resolve(process.cwd(), name));
   const shared = read('.env');
 
   const declared = process.env.E2E_ENV ?? shared.get('E2E_ENV');

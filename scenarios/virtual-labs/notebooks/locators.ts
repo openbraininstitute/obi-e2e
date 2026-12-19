@@ -1,3 +1,4 @@
+import { type Scope, scopeControl } from '@locators/helpers';
 import type { Page } from '@playwright/test';
 
 /** The Notebooks page of a project. */
@@ -28,7 +29,7 @@ export function notebooks(page: Page) {
     layout: page.getByTestId('notebooks-layout'),
     openJupyter: page.getByTestId('open-jupyterhub-button'),
 
-    scope: (name: 'public' | 'project') => page.getByTestId(`scope-selector-tab-${name}`),
+    scope: (name: Scope) => scopeControl(page, name),
     row: (name: string) => page.getByTestId(`data-grid-row-${name}`),
 
     detail: {

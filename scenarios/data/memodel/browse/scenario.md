@@ -63,7 +63,7 @@ Steps:
 
 1. Open the column chooser
 2. Turn on each column that starts off:
-   "Morphology name", "Segmented spines", "E-model name"
+   "Project", "Morphology name", "Segmented spines", "E-model name"
    "E-model score", "Strain", "Contributors"
 
 Expected:
@@ -83,7 +83,7 @@ Steps:
 
 Expected:
 
-- 11 columns are on and 6 are off
+- 12 columns are on and 7 are off
 - No other column is on offer
 
 ## Every ME-model filter narrows the listing

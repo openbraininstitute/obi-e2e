@@ -11,6 +11,21 @@ import { requestJson } from './http';
 
 export type EntityTypeName = keyof typeof EntityTypeDict;
 
+/** The entity with this id, as entitycore returns it. */
+export async function readEntity<T extends object>(type: EntityTypeName, id: string): Promise<T> {
+  const url = `${cellApiUrl()}/entitycore/${kebabCase(EntityTypeDict[type])}/${id}`;
+
+  const answer = await requestJson<T>(url, {
+    headers: { Authorization: `Bearer ${await accessToken()}` },
+  });
+
+  if (Result.isError(answer)) {
+    throw new Error(`No ${type} with id ${id}: ${describe(answer.error)}`);
+  }
+
+  return answer.value;
+}
+
 /**
  * The name of the entity with this id.
  *
@@ -19,17 +34,7 @@ export type EntityTypeName = keyof typeof EntityTypeDict;
  * has to be read into one.
  */
 export async function entityName(type: EntityTypeName, id: string): Promise<string> {
-  const url = `${cellApiUrl()}/entitycore/${kebabCase(EntityTypeDict[type])}/${id}`;
-
-  const answer = await requestJson<{ name?: string }>(url, {
-    headers: { Authorization: `Bearer ${await accessToken()}` },
-  });
-
-  if (Result.isError(answer)) {
-    throw new Error(`No ${type} with id ${id}: ${describe(answer.error)}`);
-  }
-
-  const name = answer.value.name;
+  const { name } = await readEntity<{ name?: string }>(type, id);
   if (!name) throw new Error(`The ${type} ${id} has no name, so no picker can be searched for it.`);
 
   return name;

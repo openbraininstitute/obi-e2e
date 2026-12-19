@@ -10,7 +10,7 @@
   "selection": {
     "mode": "single",
     "scope": "project",
-    "entities": ["nbS1-O1-E2PV-maxNsyn-HEX0-L2 (synapse-parameterized)"]
+    "entities": [{ "name": "nbS1-O1-E2PV-maxNsyn-HEX0-L2 (synapse-parameterized)" }]
   },
   "cases": [
     {

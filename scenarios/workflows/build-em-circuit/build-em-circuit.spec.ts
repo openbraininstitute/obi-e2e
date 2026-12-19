@@ -36,7 +36,7 @@ test.describe('Electron microscopy circuit build', () => {
         // is what the seed searches for.
         await openWorkflowsHub(page, workspace);
         await startWorkflow(page, skeletonization.activity, skeletonization.workflow);
-        const noMesh = await chooseEntities(page, skeletonization.selection);
+        const noMesh = await chooseEntities(page, skeletonize.selection);
         test.skip(noMesh !== null, noMesh ?? '');
         await runForItsOutput(page, skeletonization, skeletonize);
         const morphologyId = await registeredId(page, SKELETONIZED_MORPHOLOGY);
@@ -44,7 +44,7 @@ test.describe('Electron microscopy circuit build', () => {
         await openWorkflowsHub(page, workspace);
         await startWorkflow(page, fixture.activity, fixture.workflow);
 
-        const missing = await chooseEntities(page, fixture.selection, morphologyId);
+        const missing = await chooseEntities(page, configuration.selection, morphologyId);
         expect(
           missing,
           'The skeletonization registered the morphology, but the build does not offer it.'

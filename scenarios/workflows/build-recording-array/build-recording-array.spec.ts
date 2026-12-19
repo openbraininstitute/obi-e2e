@@ -23,7 +23,7 @@ test.describe('Extracellular recording array build', () => {
 
         await startWorkflow(page, fixture.activity, fixture.workflow);
 
-        const missing = await chooseEntities(page, fixture.selection);
+        const missing = await chooseEntities(page, configuration.selection);
         test.skip(missing !== null, missing ?? '');
 
         await expect(page).toHaveURL(new RegExp(`/configure/${fixture.workflow.type}/`));

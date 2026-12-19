@@ -25,8 +25,12 @@ export const test = base.extend<Fixtures>({
     // entitycore on every load.
     await cacheAtlas(page);
     await use(page);
-    await releaseAtlas(page);
-    await attachPageProblems(page, testInfo);
+    try {
+      // Before the routes go: releasing them drops the calls they still hold.
+      await attachPageProblems(page, testInfo);
+    } finally {
+      await releaseAtlas(page);
+    }
   },
 });
 

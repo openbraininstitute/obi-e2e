@@ -2,7 +2,7 @@
 
 import { columnFilter, filterKind } from '@locators/column-filter';
 import { entityListing, listingError } from '@locators/listing';
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 
 import { NO_NAVIGATION } from '../interactions';
 import { expectListing } from './listing';
@@ -78,6 +78,19 @@ export async function settledCount(page: Page): Promise<number> {
   return populated ?? (await steady(page, () => true, 30_000).catch(() => resultCount(page)));
 }
 
+/**
+ * Whether this column's own panel is open, asked of its trigger. "Some panel is
+ * open" was wrong: the previous column's panel stays open after its reset, and
+ * reading it checked that column twice instead of this one.
+ */
+async function isOpen(page: Page, column: string): Promise<boolean> {
+  const expanded = await columnFilter(page)
+    .trigger(column)
+    .getAttribute('aria-expanded', { timeout: 2_000 })
+    .catch(() => null);
+  return expanded === 'true';
+}
+
 /** Opens a column filter. Retried, because a re-render closes the panel. */
 async function open(page: Page, column: string) {
   const filter = columnFilter(page);
@@ -85,10 +98,10 @@ async function open(page: Page, column: string) {
   await entityListing(page).table.waitFor();
 
   await expect(async () => {
-    if (!(await filter.panel.isVisible().catch(() => false))) {
-      await filter.trigger(column).click(NO_NAVIGATION);
-    }
-    await expect(filter.apply).toBeVisible({ timeout: 1_500 });
+    if (!(await isOpen(page, column))) await filter.trigger(column).click(NO_NAVIGATION);
+    // Reset, not Apply: every panel has Reset, and a filter that applies on
+    // the click that picks its value has no Apply (core-web-app #2247).
+    await expect(filter.reset).toBeVisible({ timeout: 1_500 });
   }).toPass({ timeout: 45_000 });
 
   return filter;
@@ -109,9 +122,9 @@ async function inPanel(
 ): Promise<void> {
   await expect(async () => {
     const filter = columnFilter(page);
-    if (!(await filter.panel.isVisible().catch(() => false))) {
+    if (!(await isOpen(page, column))) {
       await filter.trigger(column).click(NO_NAVIGATION);
-      await expect(filter.apply).toBeVisible({ timeout: 5_000 });
+      await expect(filter.reset).toBeVisible({ timeout: 5_000 });
     }
     await attempt(filter);
   }, message).toPass({ timeout: 60_000 });
@@ -128,13 +141,32 @@ export async function checkFilter(page: Page, column: string): Promise<void> {
 
   switch (kind) {
     case 'facet': {
-      const arrived = await filter.options
-        .first()
-        .waitFor({ state: 'visible', timeout: 20_000 })
-        .then(() => true)
-        .catch(() => false);
+      // Reopened while waiting: the facets land seconds after the panel opens
+      // (8 s for synthesized morphologies), and that re-render unmounts it,
+      // which read as "no options" and skipped a filter of 342 regions.
+      const arrived = await expect(async () => {
+        if (!(await isOpen(page, column))) {
+          await filter.trigger(column).click({ ...NO_NAVIGATION, timeout: 5_000 });
+        }
+        await expect(filter.options.first()).toBeVisible({ timeout: 2_000 });
+      })
+        .toPass({ timeout: 20_000 })
+        .then(
+          () => true,
+          () => false
+        );
 
-      if (!arrived) break;
+      // Data with no value for this column offers none (neuron densities have
+      // no e-type); a listing with rows says so in the report, not in silence.
+      if (!arrived) {
+        if (before > 0) {
+          test.info().annotations.push({
+            type: 'filter not checked',
+            description: `"${column}" offered no options on a listing of ${before}`,
+          });
+        }
+        break;
+      }
       applied = true;
 
       let expected = Number.NaN;

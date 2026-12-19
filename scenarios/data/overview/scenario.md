@@ -1,7 +1,7 @@
 # Data page
 
-The Data page inside a project: the scopes, the sections, and the data types
-each section holds.
+The Data page inside a project: the sections, and the data types each section
+holds. Public or project data is chosen in each listing, not here.
 
 User: authenticated
 
@@ -17,7 +17,6 @@ Steps:
 
 Expected:
 
-- The "Public" and "Project" scopes are both offered
 - The "Experimental", "Model" and "Simulations" sections are showing
 - "Morphology" is in the list of data types
 - The number of morphologies is showing
@@ -36,19 +35,3 @@ Expected:
 
 - "E-model" is in the list of data types
 - "Morphology" is gone
-
-## Switch to my project's data
-
-Precondition:
-
-1. On the Data page
-
-Steps:
-
-1. Choose the "Project" scope
-
-Expected:
-
-- The "Project" scope is the one now selected
-- The page stays on the Data page
-- The list of data types is still showing

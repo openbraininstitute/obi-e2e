@@ -1,62 +1,47 @@
 /**
- * The action menu on a public entity's detail page, one row per type the
- * data view tests open.
+ * The buttons on a public entity's detail page, one row per type the data
+ * view tests open, by test id without its `data-view-action-` prefix.
  *
- * Taken from core-web-app's `ActionMenu`: Copy ID is always there. Simulate
- * shows when the type is simulatable and a simulate workflow accepts it.
- * Build shows only when the type is marked buildable and a build workflow
- * accepts it, which today is ion channel electrophysiology alone. Download
- * follows `isDownloadable`. Delete is offered only on a morphology the
- * project owns, so a public entity never has it.
- *
- * A circuit-shaped type decides Simulate from the entity (`has_electrical_cell_models`,
- * and for a plain circuit its scale). The published entities these listings
- * open have models, so Simulate is enabled. A draft or disqualified entity
- * would show it disabled instead.
+ * Taken from core-web-app's `ActionMenu`. Copy ID is always there, Download
+ * follows `isDownloadable`, and Delete is offered only on a morphology the
+ * project owns, so a public entity never has it. Since core-web-app #2037 the
+ * "Start workflow" box above holds one button per workflow that takes the
+ * type: Simulate keeps the id `simulate`, every other one is
+ * `<activity>-<target type>`. A public entity can launch all of them.
  */
 
 import { ExtendedEntitiesTypeDict as Type, type TExtendedEntitiesTypeDict } from './entity-types';
 
-export type DetailActionState = 'enabled' | 'disabled' | 'absent';
+const PLAIN = ['copy-id', 'download'] as const;
 
-export type DetailActions = {
-  copyId: 'enabled';
-  simulate: DetailActionState;
-  build: DetailActionState;
-  download: DetailActionState;
-  delete: 'absent';
-};
-
-function row(
-  partial: Partial<Pick<DetailActions, 'simulate' | 'build' | 'download'>> = {}
-): DetailActions {
-  return {
-    copyId: 'enabled',
-    simulate: 'absent',
-    build: 'absent',
-    download: 'absent',
-    delete: 'absent',
-    ...partial,
-  };
-}
-
-const ACTIONS: Partial<Record<TExtendedEntitiesTypeDict, DetailActions>> = {
-  [Type.CellMorphology]: row({ download: 'enabled' }),
-  [Type.Circuit]: row({ simulate: 'enabled', download: 'enabled' }),
-  [Type.ElectricalCellRecording]: row({ download: 'enabled' }),
-  [Type.EMCellMesh]: row({ download: 'enabled' }),
-  [Type.Emodel]: row({ download: 'enabled' }),
-  [Type.ExperimentalBoutonDensity]: row(),
-  [Type.ExperimentalNeuronDensity]: row({ download: 'enabled' }),
-  [Type.ExperimentalSynapsesPerConnection]: row({ download: 'enabled' }),
-  [Type.IonChannelModel]: row({ simulate: 'enabled', download: 'enabled' }),
-  [Type.IonChannelRecording]: row({ build: 'enabled', download: 'enabled' }),
-  [Type.Memodel]: row({ simulate: 'enabled', download: 'enabled' }),
-  [Type.SingleNeuronCircuit]: row({ download: 'enabled' }),
-  [Type.SingleNeuronSimulation]: row({ download: 'enabled' }),
-  [Type.SingleNeuronSynaptome]: row({ simulate: 'enabled', download: 'enabled' }),
-  [Type.SingleNeuronSynaptomeSimulation]: row({ download: 'enabled' }),
-  [Type.SynthesizedCellMorphology]: row({ download: 'enabled' }),
+const ACTIONS: Partial<Record<TExtendedEntitiesTypeDict, readonly string[]>> = {
+  [Type.CellMorphology]: PLAIN,
+  [Type.Circuit]: [
+    'simulate',
+    'build-extracellular_recording_array_campaign',
+    'extract-circuit_extraction_campaign',
+    ...PLAIN,
+  ],
+  [Type.ElectricalCellRecording]: ['extract-efeature_extraction_campaign', ...PLAIN],
+  [Type.EMCellMesh]: ['process-skeletonization_campaign', ...PLAIN],
+  [Type.Emodel]: ['build-memodel_build_campaign', ...PLAIN],
+  [Type.ExperimentalBoutonDensity]: ['copy-id'],
+  [Type.ExperimentalNeuronDensity]: PLAIN,
+  [Type.ExperimentalSynapsesPerConnection]: PLAIN,
+  [Type.IonChannelModel]: ['simulate', ...PLAIN],
+  [Type.IonChannelRecording]: ['build-ion_channel_build_campaign', ...PLAIN],
+  [Type.Memodel]: ['simulate', 'build-build_synaptome_campaign', ...PLAIN],
+  // Simulate too when the circuit has models: see `SIMULATE_IF_MODELS`.
+  [Type.SingleNeuronCircuit]: [
+    'build-extracellular_recording_array_campaign',
+    'build-circuit_synaptic_physiology_campaign',
+    'extract-circuit_extraction_campaign',
+    ...PLAIN,
+  ],
+  [Type.SingleNeuronSimulation]: PLAIN,
+  [Type.SingleNeuronSynaptome]: ['simulate', ...PLAIN],
+  [Type.SingleNeuronSynaptomeSimulation]: PLAIN,
+  [Type.SynthesizedCellMorphology]: ['build-memodel_build_campaign', ...PLAIN],
 };
 
 /**
@@ -73,15 +58,37 @@ const NO_MENU = new Set<TExtendedEntitiesTypeDict>([
   Type.WholeBrainCircuitSimulation,
 ]);
 
-/** The menu a public detail page of this type shows. `null` means the page has none. */
-export function detailActions(type: TExtendedEntitiesTypeDict): DetailActions | null {
+/**
+ * Types whose Simulate core-web-app decides from the entity itself: their
+ * `isSimulatable` is `has_electrical_cell_models`. Which one the listing shows
+ * first changes as circuits are registered (on 18 Dec 2026 the newest gained
+ * models and the button appeared), so the test reads the flag from the entity.
+ */
+const SIMULATE_IF_MODELS = new Set<TExtendedEntitiesTypeDict>([Type.SingleNeuronCircuit]);
+
+/** What `isSimulatable` reads, for a type in `SIMULATE_IF_MODELS`. */
+export type ModelFlags = { has_electrical_cell_models?: boolean };
+
+/**
+ * The buttons a public detail page of this type shows. `null` means the page
+ * has no menu. A type in `SIMULATE_IF_MODELS` needs the opened `entity`.
+ */
+export function detailActions(
+  type: TExtendedEntitiesTypeDict,
+  entity?: ModelFlags
+): readonly string[] | null {
   if (NO_MENU.has(type)) return null;
   const actions = ACTIONS[type];
   if (!actions) {
     throw new Error(
       `No detail-action contract for "${type}". Add one in fixtures/detail-actions.ts ` +
-        'from the type flags in core-web-app, for a public entity.'
+        'from the buttons its detail page shows, for a public entity.'
     );
   }
-  return actions;
+  if (!SIMULATE_IF_MODELS.has(type)) return actions;
+
+  if (!entity) {
+    throw new Error(`A ${type} shows Simulate only when it has models: pass the opened entity.`);
+  }
+  return entity.has_electrical_cell_models ? ['simulate', ...actions] : actions;
 }

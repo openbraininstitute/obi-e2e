@@ -2,16 +2,21 @@
 
 import type { Locator, Page } from '@playwright/test';
 
+import { SHOWN } from './helpers';
+
 /** The phases the veil names itself after, whichever one it is in. */
 const SCENE_IS_BUSY = /Loading visualization|Downloading nodes|Drawing morphologies/;
 
 /**
- * The veil over a scene that is not ready yet.
+ * The veils over a scene that is not ready yet, on screen: a page left behind
+ * keeps its own, hidden (Next.js Cache Components). A viewer can show two at
+ * once, so wait for none with `toHaveCount(0)`.
  */
 export function sceneLoading(page: Page): Locator {
   return page
     .getByTestId('visualization-loading')
-    .or(page.getByRole('status', { name: SCENE_IS_BUSY }));
+    .or(page.getByRole('status', { name: SCENE_IS_BUSY }))
+    .filter(SHOWN);
 }
 
 export function morphologyViewer(page: Page) {

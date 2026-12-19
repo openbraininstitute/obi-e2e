@@ -61,9 +61,21 @@ async function serve(route: Route): Promise<void> {
   }
 
   atlasCacheStats.misses += 1;
-  const response = await route.fetch();
+  /*
+   * No clock of our own. `route.fetch` gives up after 30 s by default, body
+   * included, where the page's own request would have waited: a slow
+   * entitycore sent the headers and was cut off mid-body. And a fetch that
+   * fails must still answer the page, or its request hangs until the test does.
+   */
+  let response;
+  let body;
+  try {
+    response = await route.fetch({ timeout: 0 });
+    body = await response.body();
+  } catch {
+    return route.abort('failed');
+  }
   const status = response.status();
-  const body = await response.body();
   const headers = Object.fromEntries(
     Object.entries(response.headers()).filter(([name]) => !WIRE_HEADERS.has(name.toLowerCase()))
   );

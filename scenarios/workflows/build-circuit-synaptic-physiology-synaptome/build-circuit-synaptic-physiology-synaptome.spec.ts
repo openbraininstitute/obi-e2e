@@ -18,7 +18,7 @@ test.describe('Circuit synaptic physiology build of a synaptome', () => {
         await openWorkflowsHub(page, workspace);
         await startWorkflow(page, fixture.activity, fixture.workflow);
 
-        const missing = await chooseEntities(page, fixture.selection);
+        const missing = await chooseEntities(page, configuration.selection);
         test.skip(missing !== null, missing ?? '');
 
         await expect(page).toHaveURL(new RegExp(`/configure/${fixture.workflow.type}/`));

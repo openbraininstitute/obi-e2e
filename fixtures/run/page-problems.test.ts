@@ -1,6 +1,15 @@
-import { describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import { BUNDLE_CHANGED, CAMPAIGN_REOPENED, causeOf, taskError } from './page-problems';
+import { type Browser, chromium, type Page } from '@playwright/test';
+
+import {
+  BUNDLE_CHANGED,
+  CAMPAIGN_REOPENED,
+  causeOf,
+  stillWaitingOn,
+  taskError,
+  watchPage,
+} from './page-problems';
 
 const ENTITYCORE = 'https://staging.cell-a.openbraininstitute.org/api/entitycore';
 const APP = 'https://main.preview.openbraininstitute.org/app/virtual-lab/lab/project';
@@ -71,6 +80,17 @@ describe('causeOf', () => {
     expect(cause).toBe('obi-one answered 500 to POST /declared/task/estimate: {"detail":"boom"}');
   });
 
+  test('names a call still unanswered when the test failed, ahead of a slow one', () => {
+    const cause = causeOf([
+      'slow: GET https://x/api/entitycore/cell-morphology took 31.0 s',
+      `waiting: GET ${ENTITYCORE}/brain-atlas/abc/regions?page=1 for 42 s`,
+    ]);
+
+    expect(cause).toBe(
+      'entitycore had not answered GET /brain-atlas/abc/regions after 42 s when the test failed'
+    );
+  });
+
   test('reports a slow call when nothing failed outright', () => {
     expect(causeOf(['slow: GET https://x/api/entitycore/cell-morphology took 31.0 s'])).toBe(
       'entitycore took 31.0 s to answer GET /cell-morphology'
@@ -121,5 +141,59 @@ describe('taskError', () => {
     expect(taskError(JSON.stringify({ level: 'ERROR', message }))).toStartWith(
       'obi_one.core.exception.OBIONEError: The EM materialization engine is temporarily unavailable after retries'
     );
+  });
+});
+
+describe('stillWaitingOn', () => {
+  const ORIGIN = 'https://e2e.test';
+  let browser: Browser;
+  let page: Page;
+
+  beforeAll(async () => {
+    browser = await chromium.launch();
+    page = await browser.newPage();
+    watchPage(page);
+    // The page asks for three things: one answers, one never does, and one is
+    // a stream, which stays open by design.
+    await page.route(`${ORIGIN}/**`, (route) => {
+      const url = route.request().url();
+      if (url.endsWith('/app')) {
+        return route.fulfill({
+          contentType: 'text/html',
+          body: `<script>
+            fetch('/api/entitycore/fast');
+            fetch('/api/entitycore/slow');
+            fetch('/api/obi-one/declared/task/1/stream');
+          </script>`,
+        });
+      }
+      if (url.endsWith('/fast')) return route.fulfill({ body: '{}' });
+      // The others are held, never answered.
+      return undefined;
+    });
+    const asked = Promise.all([
+      page.waitForRequest(/\/slow$/),
+      page.waitForRequest(/\/stream$/),
+      // Finished, not answered: the call counts as open until its body is in.
+      page.waitForEvent('requestfinished', (request) => request.url().endsWith('/fast')),
+    ]);
+    await page.goto(`${ORIGIN}/app`);
+    await asked;
+  });
+
+  afterAll(async () => {
+    await browser?.close();
+  });
+
+  test('names nothing while every open call is younger than a slow one', () => {
+    expect(stillWaitingOn(page)).toEqual([]);
+  });
+
+  test('names the call left unanswered, not the answered one or the stream', () => {
+    const later = Date.now() + 16_000;
+
+    expect(stillWaitingOn(page, later)).toEqual([
+      expect.stringMatching(/^GET https:\/\/e2e\.test\/api\/entitycore\/slow for 1[67] s$/),
+    ]);
   });
 });

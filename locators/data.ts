@@ -1,4 +1,4 @@
-/** The Data page: scope tabs, sections, and type links. */
+/** The Data page: sections and type links. */
 
 import type { Page } from '@playwright/test';
 
@@ -9,10 +9,6 @@ export function dataPage(page: Page) {
 
   return {
     layout: page.getByTestId('data-layout'),
-    scope: {
-      public: page.getByTestId('scope-selector-tab-public'),
-      project: page.getByTestId('scope-selector-tab-project'),
-    },
     speciesSelector: page.getByTestId('species-selector'),
     sectionTabs: page.getByTestId('data-type-tabs-container'),
     section: (name: DataSection) => page.getByTestId(`data-type-tab-${name}`),
