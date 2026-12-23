@@ -163,12 +163,9 @@ export default defineConfig({
       use: { ...SCENARIO_USE, storageState: authStatePath('primary') },
     },
     /**
-     * Runs that take longer than the nightly suite can hold: a microcircuit
-     * simulation, a mesh skeletonisation. They are followed to the end, so this
-     * project needs a job with hours rather than minutes — see
-     * `.github/workflows/e2e-slow.yml`. Each test's own timeout comes from its
-     * seed: `expect.completed.within` when the case names one, four hours when
-     * it does not.
+     * Runs that take much longer than the regular suite: a microcircuit
+     * simulation, a two-hour extraction. They have a job of their own, so the
+     * regular results do not wait for them: `.github/workflows/e2e-slow.yml`.
      *
      * Only `--project=slow` runs it (`default: false`), so a plain `bun run
      * test` — the regular CI job, a local run — never launches the slow

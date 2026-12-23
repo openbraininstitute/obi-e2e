@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { afterEach, expect, setSystemTime, test } from 'bun:test';
 
 import type { Locator } from '@playwright/test';
 
@@ -36,7 +36,7 @@ test('a scenario gets the clock its slowest case needs', () => {
   expect(campaignTimeout(slow)).toBe((240 + 10 + 3) * 60_000);
 });
 
-test('a case that names its own budget gets that clock instead', () => {
+test('a case that names its own length gets that clock instead', () => {
   const timed = caseWith({ followed: true, slow: true });
   timed.expect.completed = [{ inputs: [], outputs: [], within: 30 }];
 
@@ -65,7 +65,7 @@ test('a replay carries what the app set on the call and nothing of the browser',
   ]);
 });
 
-test("a scan is given the longest of its coordinates' budgets", () => {
+test("a scan is given the longest of its coordinates' lengths", () => {
   const scan = caseWith({ followed: true });
   scan.expect.coordinateCount = 2;
   scan.expect.completed = [
@@ -76,20 +76,91 @@ test("a scan is given the longest of its coordinates' budgets", () => {
   expect(campaignTimeout(fixture)).toBe((12 + 10 + 3) * 60_000);
 });
 
-/** A status badge that always reads `text`. */
-function badge(text: string): Locator {
-  return { innerText: async () => text } as unknown as Locator;
+const MINUTE = 60_000;
+
+afterEach(() => {
+  setSystemTime();
+});
+
+/** A status badge that reads `text`, or runs what it is given. */
+function badge(text: string | (() => string)): Locator {
+  return {
+    innerText: async () => (typeof text === 'string' ? text : text()),
+  } as unknown as Locator;
 }
 
-/** A launch whose whole clock, queue included, ran out a moment ago: the wait takes one look. */
-const OUT_OF_TIME = Date.now() - (5 + 10) * 60_000;
+/** A test's clock and its annotations, as the wait uses them. */
+function testClock(timeout = 28 * MINUTE) {
+  const clock = {
+    timeout,
+    annotations: [] as { type: string; description?: string }[],
+    longest: timeout,
+    setTimeout(ms: number) {
+      clock.timeout = ms;
+      clock.longest = Math.max(clock.longest, ms);
+    },
+  };
+  return clock;
+}
 
-test('a cancelled campaign fails, saying it was cancelled', async () => {
-  await expect(waitForCampaign(badge('Cancelled'), 5, OUT_OF_TIME)).rejects.toThrow(
+test('a campaign that ends well on time passes and leaves no note', async () => {
+  const clock = testClock();
+  await waitForCampaign(badge('Done'), 15, Date.now() - 20 * MINUTE, clock);
+  expect(clock.annotations).toEqual([]);
+});
+
+test('a campaign that ends well far past its expected length passes, and is noted as slow', async () => {
+  const clock = testClock();
+  await waitForCampaign(badge('Done'), 15, Date.now() - 200 * MINUTE, clock);
+  expect(clock.annotations).toEqual([
+    {
+      type: 'slow run',
+      description: 'took 200 min from launch to done, expected 25 min at most',
+    },
+  ]);
+});
+
+test('the wait asks for hours, and gives the test its own clock back', async () => {
+  const clock = testClock();
+  const status = badge(() => {
+    setSystemTime(Date.now() + 90 * MINUTE);
+    return 'Done';
+  });
+  await waitForCampaign(status, 15, Date.now(), clock);
+  expect(clock.longest).toBeGreaterThan(4 * 60 * MINUTE);
+  expect(Math.round(clock.timeout / MINUTE)).toBe(28 + 90);
+});
+
+test('a cancelled campaign fails at its first look, saying so', async () => {
+  const clock = testClock();
+  await expect(waitForCampaign(badge('Cancelled'), 15, Date.now(), clock)).rejects.toThrow(
     /was cancelled/
   );
 });
 
-test('a finished campaign ends the wait', async () => {
-  await expect(waitForCampaign(badge('Done'), 5, OUT_OF_TIME)).resolves.toBeUndefined();
+test('a late "error" is left to the caller, and is not called slow', async () => {
+  const clock = testClock();
+  await waitForCampaign(badge('Error'), 15, Date.now() - 200 * MINUTE, clock);
+  expect(clock.annotations).toEqual([]);
+});
+
+test('a campaign still running when the suite stops waiting is not finished', async () => {
+  setSystemTime(Date.now() + 6 * 60 * MINUTE);
+  const launched = Date.now() - 300 * MINUTE;
+  await expect(waitForCampaign(badge('Running'), 15, launched, testClock())).rejects.toThrow(
+    /^Not finished: the campaign is still "Running" after 300 min of running/
+  );
+  await expect(waitForCampaign(badge('Pending'), 15, launched, testClock())).rejects.toThrow(
+    /^Not finished: the campaign waited 300 min in the queue/
+  );
+});
+
+test('a page that shows no status is a broken page, not a slow campaign', async () => {
+  const status = badge(() => {
+    setSystemTime(Date.now() + 6 * MINUTE);
+    throw new Error('Target crashed');
+  });
+  await expect(waitForCampaign(status, 15, Date.now(), testClock())).rejects.toThrow(
+    /stopped showing the campaign's status[^]*Target crashed/
+  );
 });

@@ -35,9 +35,12 @@ A suite's reply is **one card**. It leaves out what the parent already says
   down;
 - the failures, grouped by what you do next: 🔴 **New since the last run**,
   🟠 **Already failing in the last run**, ⚪ **Backend or environment** (a
-  service that did not answer or answered 5xx, a redeploy, a crash) and
+  service that did not answer or answered 5xx, a redeploy, a crash, a campaign
+  that had not finished when the run stopped waiting) and
   🟡 **Flaky** (passed on a retry). Each group has one line per distinct error
-  and cause, with the tests it failed under it.
+  and cause, with the tests it failed under it;
+- 🐢 **Passed, but slow**: campaigns that ended well, later than expected. They
+  count as passed, and the badge stays green.
 
 The card finds "new" by reading the previous run of the same environment and
 suite from the report site (`E2E_PAGES_URL`). It takes that run's `failedIds`,

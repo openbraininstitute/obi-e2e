@@ -79,6 +79,6 @@ Steps:
 Expected:
 
 - The coordinate leaves "created"
-- The coordinate reaches "done" (within 5 minutes)
+- The coordinate reaches "done" (5 minutes expected; a later one still passes)
 - Its inputs are exactly: "Launch Config", "OBI-ONE Config", "Circuit directory"
 - Its outputs are exactly: "Task Log", "Afferent-synaptome-864691135476581440"

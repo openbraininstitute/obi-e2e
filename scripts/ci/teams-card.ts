@@ -872,6 +872,24 @@ export function buildCard(
   }
   body.push(...blocks);
 
+  const slowRuns = summary.slowRuns ?? [];
+  if (slowRuns.length > 0) {
+    body.push(
+      panel(
+        [
+          text(`🐢 Passed, but slow · ${slowRuns.length}`, { weight: 'Bolder', color: 'Warning' }),
+          ...(detail === 'summary' ? [] : slowRuns).map((run) =>
+            text(
+              `${clamp(run.title.replace(`${run.file} › `, ''), MAX.failureTitle)}: ${run.note}`,
+              { size: 'Small', spacing: 'Small' }
+            )
+          ),
+        ],
+        { spacing: 'Small' }
+      )
+    );
+  }
+
   return {
     type: 'message',
     attachments: [

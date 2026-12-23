@@ -4,53 +4,71 @@ import { describe } from '@api/errors';
 import { request as send } from '@api/http';
 import { scanConfigEditor, scanConfigResults } from '@locators/scan-config';
 import { lowCredits } from '@locators/workflows';
-import { expect, type Locator, type Page, type Request, type Response } from '@playwright/test';
+import {
+  expect,
+  type Locator,
+  type Page,
+  type Request,
+  type Response,
+  test,
+  type TestInfo,
+} from '@playwright/test';
 import { Result } from 'better-result';
 
 import { checkCompletedOutput, checkGeneratedFiles, LOG_FILE } from '../checks/campaign-output';
 import { clickUntil, NO_NAVIGATION } from '../interactions';
+import { RUN_STARTED_AT } from '../run/env';
 import { CAMPAIGN_REOPENED, notePageProblem, pageProblems } from '../run/page-problems';
+import { NOT_FINISHED, SLOW_RUN } from '../run/verdicts';
 import type { ScanConfigCase, ScanConfigCompleted, ScanConfigFixture } from '../scan-config';
 import { scanConfigWords } from '../scan-config/activities';
 import { ScanConfigDriver } from '../scan-config/driver';
 import { CREDITS, SLOW } from '../tags';
 
 /**
- * How long an ordinary run may take.
+ * How long an ordinary run is expected to take.
  *
- * A ceiling for a run that stalls, not a guess at how long one takes: the wait
- * ends the moment the coordinate settles, so a healthy run never spends it.
- * Since core-web-app #2047 every simulation runs on the launch system, which
- * starts a machine first. Against the preview on 2026-11-11 a small
- * microcircuit took over five minutes, and the five this used to be failed it
- * while it was still running fine.
+ * An expectation, not a limit: a run that takes longer and ends well still
+ * passes, and the report says it was slow (see `waitForCampaign`). Since
+ * core-web-app #2047 every simulation runs on the launch system, which starts
+ * a machine first. Against the preview on 2026-11-11 a small microcircuit took
+ * over five minutes.
  */
 const RUN_MINUTES = 15;
 
 /**
- * Minutes every wait adds on top of a run's own budget, for its time in the
- * queue ("pending"). It only adds time: a `slow` run still gets its four hours.
+ * Minutes every run may spend in the queue ("pending") before it counts as
+ * slow, on top of what it is expected to take.
  *
  * With no free slot the launch system starts a machine: 38 to 128 s plus about
- * 20 s of image pull, measured on 2026-11-17. CI logs from Sep to Dec 2026 show
- * 14 runs still "Pending" at their deadline and 3 still "Running", some on
- * five or six minute budgets. Ten minutes covers a cold start a few times.
- *
- * Queue and run share one clock, so a run that queued long has less left to
- * run. Its failure names both times: since launch, and since it started.
+ * 20 s of image pull, measured on 2026-11-17. Ten minutes covers a cold start a
+ * few times. Queue and run share one clock.
  */
 const QUEUE_MINUTES = 10;
 
-/**
- * How long a run marked `slow` may take, when its seed names no budget.
- *
- * Generous on purpose: the point of the mark is that nobody wants to guess the
- * number. The job that runs these gets six hours, so this leaves it room. A case
- * somebody has actually timed says `expect.completed.within` instead — four
- * hours spent on a run that stalled after two minutes is four hours the rest of
- * the slow suite does not get, and a report nobody reads until the afternoon.
- */
+/** How long a run marked `slow` is expected to take, when its seed names no length. */
 const SLOW_MINUTES = 240;
+
+/**
+ * When this run of the suite stops following campaigns: five hours after it
+ * started.
+ *
+ * GitHub ends a hosted job at six hours, and a job it ends writes no report. The
+ * hour left is for the tests still queued behind a stuck campaign: the whole
+ * regular suite takes about one (56 to 63 minutes, five runs of 21 and 22 Dec
+ * 2026). The longest campaign followed takes two hours. One clock for the run
+ * rather than one per test, because a test can start late.
+ */
+const RUN_STOPS_AT = Date.parse(RUN_STARTED_AT) + 5 * 60 * 60_000;
+
+/**
+ * How long the page may show no status at all before the wait ends.
+ *
+ * A slow campaign still reads "Running". A crashed or frozen tab reads nothing,
+ * and would hold the test for hours. Reopening the campaign after a reload is
+ * given less than this (`keepCampaign`).
+ */
+const OUT_OF_SIGHT = 5 * 60_000;
 
 /** Filling the form either side of the run costs a few minutes of the clock. */
 const FORM_MINUTES = 3;
@@ -75,6 +93,9 @@ const CALL_TIMEOUT = 120_000;
  * as it is (core-web-app `status-badge.tsx`), and `cancelled` is one of them.
  */
 const SETTLED = /^(done|error|cancelled)$/i;
+
+/** Statuses of a coordinate that has not started. */
+const QUEUED = /^(created|pending)$/i;
 
 /** The POST behind the Generate button. Each activity has a grid endpoint of its own. */
 const GENERATES_THE_CAMPAIGN = /scan-config-generate-grid/;
@@ -108,7 +129,7 @@ function isFollowed(configuration: ScanConfigCase): boolean {
   return (configuration.expect.completed?.length ?? 0) > 0;
 }
 
-/** How long this case's run may take: what its seed measured, or its kind's budget. */
+/** How long this case's run is expected to take: what its seed measured, or its kind's length. */
 function runMinutes(configuration: ScanConfigCase): number {
   const blanket = configuration.slow ? SLOW_MINUTES : RUN_MINUTES;
   // The coordinates run side by side, so the case gets the longest of theirs.
@@ -126,7 +147,10 @@ export function campaignTags(configuration: ScanConfigCase): string[] {
   return configuration.slow ? [...CREDITS, SLOW] : CREDITS;
 }
 
-/** Time on the clock for the slowest case in a scenario. */
+/**
+ * Time on the clock for the slowest case in a scenario, when it runs as expected.
+ * A run that takes longer brings its own time (see `waitForCampaign`).
+ */
 export function campaignTimeout(fixture: ScanConfigFixture): number {
   const slowest = Math.max(...fixture.cases.map(runMinutes));
   return (slowest + QUEUE_MINUTES + FORM_MINUTES) * 60_000;
@@ -218,14 +242,17 @@ export async function runCampaign(
     // own: the results tab shows the files of the coordinate selected.
     const completed = configuration.expect.completed ?? [];
     const launched = Date.now();
+    // Checked as each one ends, so a run in "error" is not reported hours later,
+    // once the others are through.
     for (const index of completed.keys()) {
-      await waitForCampaign(coordinateStatus(page, index), runMinutes(configuration), launched);
+      const coordinate = coordinateStatus(page, index);
+      await waitForCampaign(coordinate, runMinutes(configuration), launched);
+      await step(() => expect(coordinate).toHaveText(/^done$/i));
     }
 
     await step(async () => {
       for (const [index, run] of completed.entries()) {
         if (completed.length > 1) await showCoordinate(page, index, run);
-        await expect(coordinateStatus(page, index)).toHaveText(/^done$/i);
         await checkCompletedOutput(page, run);
       }
     });
@@ -792,53 +819,89 @@ function minutesSince(from: number): number {
 }
 
 /**
- * Waits for a coordinate to stop moving.
+ * Follows a coordinate until it ends, however long that takes: how it ends is
+ * the result, and how long it took is only a note in the report.
+ *
+ * A user whose simulation finishes late still has their simulation. So a run
+ * past `minutes` (plus `QUEUE_MINUTES`) is not a failure; when it reaches
+ * "done" it leaves a `SLOW_RUN` annotation, which the summary and the Teams
+ * card show. "error" returns, and the caller's check for "done" fails it.
+ * "cancelled" fails here, saying so.
+ *
+ * The wait is off the test's clock: `info` gets the time back at the end, so
+ * the steps around it keep the short limit that catches a page that hangs.
+ *
+ * Two things end the wait without a result. At `RUN_STOPS_AT` the run is
+ * reported as not finished, naming whether it was queued or running; a campaign
+ * launched near that time still gets its expected length. And a page that shows
+ * no status for `OUT_OF_SIGHT` is a broken page, not a slow campaign.
  *
  * The wait reads whatever the page shows; the editor asks the server itself.
  * A reload mid-wait sends the page back to the campaign (see `keepCampaign`),
- * and the locator then reads the reopened page. A run longer than the `@slow`
- * job can hold has to be picked up from the Workflows activity table instead
- * of followed from here.
+ * and the locator then reads the reopened page.
  *
- * `toPass` rather than a single long `toHaveText`, so a run that ends in
- * "error" is reported as that instead of as a timeout with nothing to say. The
- * clock is the run's own budget plus `QUEUE_MINUTES`. A run that never left
- * the queue says so, which points at the launch system.
  * The coordinates run side by side but the test waits for them in turn, so
  * `since` is the launch and one clock from it covers them all. A coordinate
  * already running at its first look started at launch, as far as the test can
  * tell.
- *
- * An empty status, shown while a reload brings the campaign back, is neither
- * queued nor running.
- *
- * A cancelled run stops the wait at once and fails it, saying so: it will not
- * move again, and waiting out the budget would only report it as still running.
- * One that ends in "error" returns, and the caller's check for "done" fails it.
  */
 export async function waitForCampaign(
   status: Locator,
   minutes: number,
-  since = Date.now()
+  since = Date.now(),
+  info: Pick<TestInfo, 'timeout' | 'setTimeout' | 'annotations'> = test.info()
 ): Promise<void> {
+  const expected = minutes + QUEUE_MINUTES;
+  const from = Date.now();
+  const stopsAt = Math.max(RUN_STOPS_AT, since + expected * 60_000);
+  const longest = Math.max(0, stopsAt - from) + OUT_OF_SIGHT;
+  const clock = info.timeout;
+
   let started: number | undefined;
   let looked = false;
   let text = '';
+  let seen = from;
+  let unread = '';
 
-  await expect(async () => {
-    text = (await status.innerText()).trim();
-    if (text && !/^(created|pending)$/i.test(text)) started ??= looked ? Date.now() : since;
-    looked = true;
-    const said =
-      started === undefined
-        ? `The campaign waited ${minutesSince(since)} min in the queue ("${text}") and never started.`
-        : `The campaign is still "${text}" after ${minutesSince(started)} min of running, ${minutesSince(since)} min since launch.`;
-    expect(text, said).toMatch(SETTLED);
-  }).toPass({
-    timeout: Math.max(1, since + (minutes + QUEUE_MINUTES) * 60_000 - Date.now()),
-    intervals: [POLL_INTERVAL],
-  });
-  expect(text, `The campaign was cancelled, ${minutesSince(since)} min after launch.`).not.toMatch(
-    /^cancelled$/i
-  );
+  info.setTimeout(clock + longest);
+  try {
+    // Every ending returns and is told apart below. One left to `toPass` would
+    // read "Timeout exceeded" whenever its clock ran out during a look.
+    await expect(async () => {
+      try {
+        text = (await status.innerText()).trim();
+      } catch (error) {
+        text = '';
+        unread = `\n${error instanceof Error ? error.message : String(error)}`;
+      }
+      const now = Date.now();
+      if (text) seen = now;
+      if (text && !QUEUED.test(text)) started ??= looked ? now : since;
+      looked = true;
+
+      if (now >= stopsAt || now - seen > OUT_OF_SIGHT) return;
+      expect(text).toMatch(SETTLED);
+    }).toPass({ timeout: longest, intervals: [POLL_INTERVAL] });
+  } finally {
+    info.setTimeout(clock + Date.now() - from);
+  }
+
+  const took = minutesSince(since);
+  expect(
+    text,
+    `The page stopped showing the campaign's status, ${took} min after launch.${unread}`
+  ).not.toBe('');
+  expect(
+    text,
+    started === undefined
+      ? `${NOT_FINISHED}: the campaign waited ${took} min in the queue ("${text}") and never started.`
+      : `${NOT_FINISHED}: the campaign is still "${text}" after ${minutesSince(started)} min of running, ${took} min since launch.`
+  ).toMatch(SETTLED);
+  expect(text, `The campaign was cancelled, ${took} min after launch.`).not.toMatch(/^cancelled$/i);
+  if (/^done$/i.test(text) && took > expected) {
+    info.annotations.push({
+      type: SLOW_RUN,
+      description: `took ${took} min from launch to done, expected ${expected} min at most`,
+    });
+  }
 }

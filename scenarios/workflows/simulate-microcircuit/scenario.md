@@ -11,8 +11,8 @@ test here.
 
 A run takes about thirteen minutes and costs around 300 credits, so the case is
 marked `slow` in the seed and belongs to the slow job rather than the nightly
-suite. The seed gives it forty of those minutes, because one that has stalled
-looks exactly like one that is still going and only the clock tells them apart.
+suite. The seed expects it within forty minutes; a longer one that ends well
+passes and is reported as slow.
 The seed also says which deployments the workflow runs on, so no line here does.
 
 User: credits

@@ -4,6 +4,7 @@ import {
   buildSummary,
   collectFailures,
   collectFeatures,
+  collectSlowRuns,
   creditNotice,
   detectTrigger,
   featureStatus,
@@ -367,5 +368,71 @@ describe('the likely cause', () => {
     ]);
 
     expect(failure).not.toHaveProperty('cause');
+  });
+});
+
+describe('a campaign that took long', () => {
+  const file = 'scenarios/workflows/a/a.spec.ts';
+  const slow = { type: 'slow run', description: 'took 50 min' };
+  const spec = (
+    title: string,
+    status: string,
+    annotations: { type: string }[],
+    error?: string
+  ) => ({
+    title,
+    file,
+    tests: [
+      {
+        status,
+        annotations,
+        results: [
+          status === 'expected'
+            ? { status: 'passed', duration: 1 }
+            : { status: 'failed', duration: 1, error: { message: error } },
+        ],
+      },
+    ],
+  });
+  const campaigns = [
+    {
+      title: file,
+      file,
+      suites: [
+        {
+          title: 'A',
+          specs: [
+            spec('late', 'expected', [slow, slow]),
+            spec('on time', 'expected', [{ type: 'filter not checked' }]),
+            spec('late, then its outputs were wrong', 'unexpected', [slow], 'Error: boom'),
+            spec(
+              'stuck',
+              'unexpected',
+              [],
+              'Error: Not finished: the campaign is still "Running" after 280 min of running, 290 min since launch.'
+            ),
+          ],
+        },
+      ],
+    },
+  ];
+
+  test('is listed once when it passed, and never when it failed', () => {
+    expect(collectSlowRuns(campaigns)).toEqual([
+      { title: `${file} › A › late`, file, note: 'took 50 min' },
+    ]);
+  });
+
+  test('shows in the summary as passed, but slow', () => {
+    const markdown = renderMarkdown(buildSummary({ suites: campaigns }, [], {}));
+    expect(markdown).toContain('### Passed, but slow (1)');
+    expect(markdown).toContain('› late** — took 50 min');
+    expect(renderMarkdown(buildSummary({}, [], {}))).not.toContain('but slow');
+  });
+
+  test('and never ended is the backend, not the app', () => {
+    const summary = buildSummary({ suites: campaigns }, [], {});
+    expect(summary.backendIds).toEqual([` › ${file} › ${file} › A › stuck`]);
+    expect(summary.failedIds).toHaveLength(1);
   });
 });

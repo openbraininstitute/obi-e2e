@@ -272,9 +272,11 @@ jobs:
       # To cancel this run when the build under it changes, to start the run
       # for the new build, and to find the run that tests it.
       actions: write
-    # A 2-core runner gives workersFor() two workers, so the whole suite walks
-    # through 248 tests two at a time. Forty-five minutes cut it off mid-run.
-    timeout-minutes: 120
+    # The GitHub maximum. The suite takes about an hour, but a campaign is
+    # followed until it ends, and a slow backend must not cut it off. The tests
+    # stop waiting at five hours (`RUN_STOPS_AT` in fixtures/steps/campaign.ts),
+    # so the report is written before GitHub ends the job.
+    timeout-minutes: 360
     strategy:
       fail-fast: false
       matrix:
