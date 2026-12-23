@@ -12,21 +12,49 @@ and post them
 │  Suites    regular, slow                       │
 │  Started   06:00 UTC                           │
 │  Environment  [staging]                        │  ← a tag, like the suites
-│  Finished  [Regular ✓] [Slow ✗]                │  ← badges grow
+│  Finished  [Regular · passed] [Slow · 2 new]   │  ← badges grow
 └────────────────────────────────────────────────┘
    └─ reply: the regular suite's summary card
    └─ reply: the slow suite's summary card, hours later
 ```
 
 The parent appears when the run **starts**. Each suite replies when it
-**finishes**, and adds one badge to the parent. Green passed, red failed.
+**finishes**, and adds one badge to the parent. Green passed, red failed. The
+badge carries the verdict: `passed`, `N flaky`, `N failed`, or, once it can
+compare with the last run, `N new · M known · K backend`. The flow stores the
+parent when the run starts and later changes only its badges, so the verdict
+has to live in the badge.
 
-A suite's reply is **one card**: the run's counts, the services, then one block
-per section — `data · failed: 7 · passed: 48 · flaky: 1 · skipped: 2` — with
-that section's failing tests under it, at most five, and a line counting the
-rest. Failing sections come first.
+A suite's reply is **one card**. It leaves out what the parent already says
+(deployment, build, trigger, commit) and shows:
 
-A failing test shows a **Likely cause** above its own error when the page
+- the counts, the duration, and the earlier run it compared with;
+- credits as one line, with the panel and its bar only after a notice or when
+  credits did not go back to the lab;
+- services as one line of versions, with a table only of the services that are
+  down;
+- the failures, grouped by what you do next: 🔴 **New since the last run**,
+  🟠 **Already failing in the last run**, ⚪ **Backend or environment** (a
+  service that did not answer or answered 5xx, a redeploy, a crash, a campaign
+  that had not finished when the run stopped waiting) and
+  🟡 **Flaky** (passed on a retry). Each group has one line per distinct error
+  and cause, with the tests it failed under it;
+- 🐢 **Passed, but slow**: campaigns that ended well, later than expected. They
+  count as passed, and the badge stays green.
+
+The card finds "new" by reading the previous run of the same environment and
+suite from the report site (`E2E_PAGES_URL`). It takes that run's `failedIds`,
+the full list of tests that ended red for the app's own reasons, and looks back
+at most ten folders. A test that failed only because the backend was down stays
+off that list, so the next night its real failure still reads as new. It
+skips a folder this same run wrote on an earlier attempt, and a manual run
+filtered with `grep`, since neither says anything about the whole suite. With
+no site, no earlier run, or an older summary that listed only part of its
+failures, the card makes no comparison and puts the app's failures in one
+🔴 **Failed** group. The summary names five failures per section and counts the
+rest; the "…and N more" line says how many of those are new.
+
+A failing test shows a **Likely cause** under its error when the page
 recorded one while the test ran: a campaign task's own error, a backend 5xx, a
 call no service answered, a refusal, or a call slower than 15 s. The test's
 error says only what it waited for, so without this a service outage reads as a

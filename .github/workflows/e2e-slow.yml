@@ -1,11 +1,10 @@
-# Campaigns that are followed to the end but take longer than the regular suite
-# can hold: a microcircuit simulation, an e-model optimisation. They are tagged
-# `@slow`, and only `--project=slow` defines the project that runs them, so they
-# run here on their own with hours rather than minutes on the clock.
+# Campaigns that take much longer than the regular suite's hour: a microcircuit
+# simulation, a two-hour extraction. They are tagged `@slow`, and only
+# `--project=slow` defines the project that runs them, so they run here on their
+# own and the regular results do not wait for them.
 #
-# Each test's own budget comes from its seed — `expect.completed.within` where
-# the case names one, four hours where it does not — and this job only has to
-# outlast the slowest of them.
+# A campaign is followed until it ends. The tests stop waiting five hours after
+# the run started, so the report is written before GitHub ends the job at six.
 #
 # It has no trigger of its own. `e2e.yml` starts it for every run that includes
 # the slow suite — the 08:00 Zurich schedule, a merge to this repository's main,
@@ -129,6 +128,8 @@ jobs:
         with:
           ref: ${{ inputs.environment == 'preview' && github.sha || 'release' }}
 
+      - run: echo "E2E_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.5.0
@@ -234,6 +235,7 @@ jobs:
           E2E_SUITE: Slow
           E2E_SUITES: slow
           TEAMS_ALERT_MENTIONS: ${{ vars.TEAMS_ALERT_MENTIONS }}
+          E2E_PAGES_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
         run: bun scripts/ci/teams-card.ts test-results/summary.json
 
   publish:

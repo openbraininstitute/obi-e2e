@@ -69,12 +69,11 @@ export type ScanConfigCase = {
 /** What a finished run holds, and how long it is given to get there. */
 export type ScanConfigCompleted = ScanConfigFiles & {
   /**
-   * Minutes the run may take, from a run somebody watched.
+   * Minutes the run is expected to take, from a run somebody watched.
    *
-   * Left out, a case falls back to the blanket budget for its kind, and a `slow`
-   * one is given four hours — long enough that a run which stalls holds the job
-   * until it runs out of clock rather than failing while the reason is still
-   * legible. A case that has been timed says so here instead.
+   * Not a limit: a run that takes longer and ends well passes, and the report
+   * calls it slow. Left out, a case is expected to take what its kind does,
+   * fifteen minutes or, for a `slow` one, four hours.
    */
   within?: number;
   /**
@@ -475,7 +474,7 @@ function parseCompletedList(
   return value.map((entry, index) => parseCompleted(entry, `${at}[${index}]`, fail));
 }
 
-/** The files a finished run holds, and the minutes it is given to finish. */
+/** The files a finished run holds, and the minutes it is expected to take. */
 function parseCompleted(
   value: unknown,
   at: string,
@@ -488,7 +487,7 @@ function parseCompleted(
     within !== undefined &&
     (typeof within !== 'number' || !Number.isFinite(within) || within <= 0)
   ) {
-    fail(`${at}.within must be the number of minutes the run may take`);
+    fail(`${at}.within must be the number of minutes the run is expected to take`);
   }
   const counts = populations as Record<string, unknown> | undefined;
   if (

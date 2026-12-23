@@ -4,11 +4,14 @@ import {
   buildSummary,
   collectFailures,
   collectFeatures,
+  collectSlowRuns,
   creditNotice,
   detectTrigger,
   featureStatus,
   formatDuration,
+  isBackend,
   passRate,
+  testId,
   renderMarkdown,
   type Summary,
 } from './summarize-results';
@@ -149,6 +152,66 @@ describe('buildSummary', () => {
     expect(summary.commit).toBe('abcdef123456');
   });
 
+  test('files a preview run as preview, under the commit of the tests it ran', () => {
+    const summary = buildSummary(
+      {
+        suites,
+        stats: { expected: 1, unexpected: 0, flaky: 0, skipped: 0, duration: 1_000 },
+        config: { metadata: { environment: 'staging' } },
+      },
+      [],
+      { E2E_ENVIRONMENT: 'preview', E2E_COMMIT: 'release1234', GITHUB_SHA: 'main5678' }
+    );
+
+    expect(summary.environment).toBe('preview');
+    expect(summary.commit).toBe('release1234');
+    expect(summary.grep).toBeUndefined();
+    expect(buildSummary({ suites, stats: {} }, [], { E2E_GREP: '@credits' }).grep).toBe('@credits');
+  });
+
+  test('lists every red test by id, the app apart from the backend, past the cap', () => {
+    const file = 'scenarios/data/a/a.spec.ts';
+    const spec = (title: string, status: string, message: string, result = 'failed') => ({
+      title,
+      file,
+      tests: [
+        { status, projectName: 'private', results: [{ status: result, error: { message } }] },
+      ],
+    });
+    const red = Array.from({ length: 6 }, (_, index) =>
+      spec(`app ${index}`, 'unexpected', 'Error: expect(locator).toBeVisible() failed')
+    );
+    const summary = buildSummary(
+      {
+        suites: [
+          {
+            title: file,
+            file,
+            suites: [
+              {
+                title: 'A',
+                specs: [
+                  ...red,
+                  spec('outage', 'unexpected', 'page.goto: net::ERR_CONNECTION_RESET'),
+                  spec('retried', 'flaky', 'Error: boom'),
+                ],
+              },
+            ],
+          },
+        ],
+        stats: { expected: 0, unexpected: 7, flaky: 1, skipped: 0, duration: 1_000 },
+      },
+      [],
+      {}
+    );
+
+    const id = (title: string) =>
+      testId({ project: 'private', file, title: `${file} › A › ${title}` });
+    expect(summary.failures.length).toBeLessThan(8);
+    expect(summary.failedIds).toEqual(red.map((one) => id(one.title)));
+    expect(summary.backendIds).toEqual([id('outage')]);
+  });
+
   test('reports the event the regular suite handed over, not the relaying dispatch', () => {
     const summary = buildSummary(
       { suites, stats: { expected: 2, unexpected: 1, flaky: 0, skipped: 0, duration: 24_000 } },
@@ -157,6 +220,31 @@ describe('buildSummary', () => {
     );
 
     expect(summary.trigger).toBe('Scheduled');
+  });
+});
+
+describe('isBackend', () => {
+  const base = { title: 't', file: 'f', line: 1, project: 'p', section: 's' };
+
+  test('trusts what the page recorded about a service', () => {
+    expect(
+      isBackend({ ...base, error: 'Error: timed out', cause: 'entitycore answered 503 GET /x' })
+    ).toBe(true);
+  });
+
+  test('keeps a click the app ignored with the app', () => {
+    expect(isBackend({ ...base, error: 'The click never took: the page did not answer it.' })).toBe(
+      false
+    );
+  });
+
+  test('keeps a failed task with the app, whatever its log says', () => {
+    const cause = 'The task failed: Simulation crashed: neurodamus exited with signal 9';
+    expect(isBackend({ ...base, error: 'Error: timed out', cause })).toBe(false);
+  });
+
+  test('knows a network error from the test error alone', () => {
+    expect(isBackend({ ...base, error: 'page.goto: net::ERR_CONNECTION_RESET' })).toBe(true);
   });
 });
 
@@ -280,5 +368,71 @@ describe('the likely cause', () => {
     ]);
 
     expect(failure).not.toHaveProperty('cause');
+  });
+});
+
+describe('a campaign that took long', () => {
+  const file = 'scenarios/workflows/a/a.spec.ts';
+  const slow = { type: 'slow run', description: 'took 50 min' };
+  const spec = (
+    title: string,
+    status: string,
+    annotations: { type: string }[],
+    error?: string
+  ) => ({
+    title,
+    file,
+    tests: [
+      {
+        status,
+        annotations,
+        results: [
+          status === 'expected'
+            ? { status: 'passed', duration: 1 }
+            : { status: 'failed', duration: 1, error: { message: error } },
+        ],
+      },
+    ],
+  });
+  const campaigns = [
+    {
+      title: file,
+      file,
+      suites: [
+        {
+          title: 'A',
+          specs: [
+            spec('late', 'expected', [slow, slow]),
+            spec('on time', 'expected', [{ type: 'filter not checked' }]),
+            spec('late, then its outputs were wrong', 'unexpected', [slow], 'Error: boom'),
+            spec(
+              'stuck',
+              'unexpected',
+              [],
+              'Error: Not finished: the campaign is still "Running" after 280 min of running, 290 min since launch.'
+            ),
+          ],
+        },
+      ],
+    },
+  ];
+
+  test('is listed once when it passed, and never when it failed', () => {
+    expect(collectSlowRuns(campaigns)).toEqual([
+      { title: `${file} › A › late`, file, note: 'took 50 min' },
+    ]);
+  });
+
+  test('shows in the summary as passed, but slow', () => {
+    const markdown = renderMarkdown(buildSummary({ suites: campaigns }, [], {}));
+    expect(markdown).toContain('### Passed, but slow (1)');
+    expect(markdown).toContain('› late** — took 50 min');
+    expect(renderMarkdown(buildSummary({}, [], {}))).not.toContain('but slow');
+  });
+
+  test('and never ended is the backend, not the app', () => {
+    const summary = buildSummary({ suites: campaigns }, [], {});
+    expect(summary.backendIds).toEqual([` › ${file} › ${file} › A › stuck`]);
+    expect(summary.failedIds).toHaveLength(1);
   });
 });

@@ -17,7 +17,7 @@ import { focusOn, pullBack } from '@fixtures/recording/camera';
 import { renameEntry } from '@fixtures/recording/steps';
 import { routes } from '@fixtures/routes';
 import { loadSeed, notDeployedHere, runsOnThisDeployment } from '@fixtures/scan-config';
-import { campaignTimeout, runCampaign } from '@fixtures/steps/campaign';
+import { CAMPAIGN_TIMEOUT, runCampaign } from '@fixtures/steps/campaign';
 import { enableFeature } from '@fixtures/steps/feature-flags';
 import {
   entityNameCell,
@@ -86,7 +86,7 @@ const circuitName = circuit.name;
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 
 // The pace is spent on every action, so the film's clock is the spec's plus the holds.
-test.describe.configure({ timeout: campaignTimeout(fixture) + 8 * 60_000 });
+test.describe.configure({ timeout: CAMPAIGN_TIMEOUT + 8 * 60_000 });
 
 /** Colours the cells three ways, shows the settings, and narrows the table twice. */
 async function tourCircuitViewer(page: Page): Promise<void> {

@@ -19,7 +19,7 @@ import {
   tourSpikes,
 } from '@fixtures/recording/steps';
 import { loadSeed, notDeployedHere, runsOnThisDeployment } from '@fixtures/scan-config';
-import { campaignTimeout, runCampaign } from '@fixtures/steps/campaign';
+import { CAMPAIGN_TIMEOUT, runCampaign } from '@fixtures/steps/campaign';
 import {
   entityNameCell,
   openEntityListing,
@@ -54,7 +54,7 @@ const fixture = loadSeed(import.meta.dir);
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 
 // The pace is spent on every action, so the film's clock is the spec's plus the holds.
-test.describe.configure({ timeout: campaignTimeout(fixture) + 5 * 60_000 });
+test.describe.configure({ timeout: CAMPAIGN_TIMEOUT + 5 * 60_000 });
 
 test('Paired neurons simulation, in one take', { tag: CREDITS }, async ({ page, workspace }) => {
   await test.step('The Workflows page', async () => {

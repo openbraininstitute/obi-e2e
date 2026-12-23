@@ -107,7 +107,7 @@ spec does not already have is written against what you saw, by test id first.
   spec, so both import it.
 - The film ends with `await lastFrame(page, PACE)`, the one hold a film adds:
   Playwright holds before each action, never after the last.
-- The clock: the spec's (`campaignTimeout(fixture)` for a campaign) plus the
+- The clock: the spec's (`CAMPAIGN_TIMEOUT` for a campaign) plus the
   holds, a few minutes.
 
 Nothing else sleeps. If a scene cannot be shown as written, say so; do not

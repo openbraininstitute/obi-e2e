@@ -2,8 +2,8 @@ import { expectWillNotGenerate } from '@fixtures/checks/campaign-form';
 import { loadSeed, notDeployedHere, runsOnThisDeployment } from '@fixtures/scan-config';
 import { scanConfigWords } from '@fixtures/scan-config/activities';
 import {
+  CAMPAIGN_TIMEOUT,
   campaignTags,
-  campaignTimeout,
   registeredId,
   runCampaign,
   runForItsOutput,
@@ -22,7 +22,7 @@ const simulation = loadSeed(import.meta.dir, 'simulation.json');
 
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 
-test.describe.configure({ timeout: campaignTimeout(fixture) });
+test.describe.configure({ timeout: CAMPAIGN_TIMEOUT });
 
 /** Starts the workflow and picks the circuit, leaving the form open. */
 async function openEditor(page: Page, selection = fixture.selection): Promise<void> {
@@ -68,8 +68,8 @@ test.describe('Circuit synaptic physiology build', () => {
         throw new Error('The seed and simulation.json each need a configuration, and a circuit.');
       }
 
-      // The build comes first, so the clock covers both runs.
-      test.setTimeout(campaignTimeout(fixture) + campaignTimeout(simulation));
+      // The build comes first, so the clock covers both forms.
+      test.setTimeout(2 * CAMPAIGN_TIMEOUT);
 
       await openEditor(page, build.selection);
       await runForItsOutput(page, fixture, build);

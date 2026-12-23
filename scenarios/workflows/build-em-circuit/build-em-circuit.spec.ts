@@ -1,7 +1,7 @@
 import { loadSeed, notDeployedHere, runsOnThisDeployment } from '@fixtures/scan-config';
 import {
+  CAMPAIGN_TIMEOUT,
   campaignTags,
-  campaignTimeout,
   registeredId,
   runCampaign,
   runForItsOutput,
@@ -19,7 +19,7 @@ const SKELETONIZED_MORPHOLOGY = 'Skeletonized morphology';
 
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 
-test.describe.configure({ timeout: campaignTimeout(fixture) + campaignTimeout(skeletonization) });
+test.describe.configure({ timeout: 2 * CAMPAIGN_TIMEOUT });
 
 test.describe('Electron microscopy circuit build', () => {
   for (const configuration of fixture.cases) {
