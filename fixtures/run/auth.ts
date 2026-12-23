@@ -1,6 +1,8 @@
 /** Signs a user in through Keycloak. */
 
-import type { BrowserContext, Page } from '@playwright/test';
+import * as fs from 'node:fs';
+
+import type { Page } from '@playwright/test';
 
 import { authStatePath, credentials, type Role, tokenPath } from './env';
 
@@ -58,7 +60,11 @@ async function clearRequiredActions(page: Page): Promise<void> {
 }
 
 async function readAccessToken(page: Page, role: Role): Promise<string> {
-  const response = await page.request.get('/api/auth/session');
+  const response = await page.request.get('/api/auth/session').catch((error: unknown) => {
+    // The rest of Playwright's message lists the request's headers, and the
+    // session cookie with them. CI logs of this repository are public.
+    throw new Error(String(error).split('\n')[0]);
+  });
   const session = (await response.json()) as { accessToken?: string };
 
   if (!session.accessToken) {
@@ -70,8 +76,30 @@ async function readAccessToken(page: Page, role: Role): Promise<string> {
   return session.accessToken;
 }
 
+/**
+ * Saves the page's session and access token for the tests that start later and
+ * for the teardown. Reading the session renews it, and the cookies with it.
+ *
+ * Written beside the file and moved over it, so a test that starts meanwhile
+ * never reads half a file. Cookies only: a later test must not start with what
+ * this page keeps in local storage.
+ */
+export async function saveSession(page: Page, role: Role): Promise<void> {
+  const token = await readAccessToken(page, role);
+  const state = JSON.stringify({ cookies: await page.context().cookies(), origins: [] });
+
+  for (const [file, content] of [
+    [authStatePath(role), state],
+    [tokenPath(role), token],
+  ] as const) {
+    const draft = `${file}.${process.pid}`;
+    await Bun.write(draft, content);
+    fs.renameSync(draft, file);
+  }
+}
+
 /** Signs the user in, then saves its session and access token for the run. */
-export async function signIn(page: Page, context: BrowserContext, role: Role): Promise<void> {
+export async function signIn(page: Page, role: Role): Promise<void> {
   await page.goto('/app/log-in', HTML_PARSED);
   await page.waitForURL('**/auth/realms/**');
 
@@ -89,6 +117,5 @@ export async function signIn(page: Page, context: BrowserContext, role: Role): P
     HTML_PARSED
   );
 
-  await Bun.write(authStatePath(role), JSON.stringify(await context.storageState()));
-  await Bun.write(tokenPath(role), await readAccessToken(page, role));
+  await saveSession(page, role);
 }

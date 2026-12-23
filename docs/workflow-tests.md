@@ -198,7 +198,7 @@ coordinate until it ends:
 | --------------------- | --------------------------------------------------------------------------- |
 | "done"                | passes, once its outputs are checked                                        |
 | "done", but late      | passes, and the summary and the Teams card list it under "Passed, but slow" |
-| "error"               | fails at once                                                               |
+| "error"               | fails at once; of several coordinates, when its turn comes                  |
 | "cancelled"           | fails at once, and says so                                                  |
 | still going after 5 h | fails as "Not finished", under "Backend or environment" and not the app's   |
 | no status for 5 min   | fails: the page broke, which is not the same as a slow campaign             |
@@ -233,6 +233,11 @@ after 280 min of running, 290 min since launch`, which points at the run.
 form, the launch and the outputs, thirty minutes for every case
 (`CAMPAIGN_TIMEOUT`), and stands still while the campaign runs. A page that hangs
 on one of those steps still fails within the half hour.
+
+**The saved sign-in is renewed while a campaign runs.** The tests that start later
+and the teardown read the file sign-in wrote, and a session left idle for hours
+dies. So the campaign's page saves its own live session over it every half hour
+(`saveSession`).
 
 **A slow case runs in its own job.** It is tagged `@slow`; `e2e.yml` leaves it
 out and [`e2e-slow.yml`](../.github/workflows/e2e-slow.yml) runs

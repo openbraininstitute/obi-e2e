@@ -17,7 +17,9 @@ import { Result } from 'better-result';
 
 import { checkCompletedOutput, checkGeneratedFiles, LOG_FILE } from '../checks/campaign-output';
 import { clickUntil, NO_NAVIGATION } from '../interactions';
-import { RUN_STARTED_AT } from '../run/env';
+import { saveSession } from '../run/auth';
+import { isCI, RUN_STARTED_AT } from '../run/env';
+import { log } from '../run/logger';
 import { CAMPAIGN_REOPENED, notePageProblem, pageProblems } from '../run/page-problems';
 import { NOT_FINISHED, SLOW_RUN } from '../run/verdicts';
 import type { ScanConfigCase, ScanConfigCompleted, ScanConfigFixture } from '../scan-config';
@@ -57,9 +59,10 @@ const SLOW_MINUTES = 240;
  * hour left is for the tests still queued behind a stuck campaign: the whole
  * regular suite takes about one (56 to 63 minutes, five runs of 21 and 22 Dec
  * 2026). The longest campaign followed takes two hours. One clock for the run
- * rather than one per test, because a test can start late.
+ * rather than one per test, because a test can start late. Off CI no job ends,
+ * and a UI session stays open all day, so there it counts from the worker's start.
  */
-const RUN_STOPS_AT = Date.parse(RUN_STARTED_AT) + 5 * 60 * 60_000;
+const RUN_STOPS_AT = (isCI ? Date.parse(RUN_STARTED_AT) : Date.now()) + 5 * 60 * 60_000;
 
 /**
  * How long the page may show no status at all before the wait ends.
@@ -69,6 +72,15 @@ const RUN_STOPS_AT = Date.parse(RUN_STARTED_AT) + 5 * 60 * 60_000;
  * given less than this (`keepCampaign`).
  */
 const OUT_OF_SIGHT = 5 * 60_000;
+
+/**
+ * How often a followed campaign renews the saved sign-in.
+ *
+ * Every test and the teardown start from the file sign-in wrote. A session left
+ * idle for four hours answered with no token (`fixtures/run/token.ts`), and a
+ * campaign can hold the run for longer. Half the hour an access token lives.
+ */
+const SESSION_RENEWAL = 30 * 60_000;
 
 /**
  * Time on the clock for a campaign test: the form, the launch and the outputs.
@@ -225,13 +237,6 @@ export async function runCampaign(
     }
 
     await launchOnce(page, fixture, configuration, step);
-
-    await step(() =>
-      expect(
-        status,
-        'The launch was accepted, but the coordinate never left "created".'
-      ).not.toHaveText(/^created$/i, { timeout: CALL_TIMEOUT })
-    );
 
     if (!isFollowed(configuration)) return;
 
@@ -462,10 +467,17 @@ async function keepCampaign(
     }
   };
 
+  const renewal = setInterval(() => {
+    saveSession(page, 'primary').catch((error: unknown) => {
+      log.warn({ error: String(error) }, 'the saved sign-in was not renewed');
+    });
+  }, SESSION_RENEWAL);
+
   page.on('domcontentloaded', reopen);
   try {
     await Promise.race([steps(step), gone]);
   } finally {
+    clearInterval(renewal);
     page.off('domcontentloaded', reopen);
   }
 }
@@ -478,7 +490,7 @@ async function keepCampaign(
  * to land, and forced reloads in a local run landed in both. A launch that
  * reached the service may be paid for, and a second press would pay twice, so
  * it is not pressed again: the coordinate leaving "created" says whether it
- * took.
+ * took. Checked here, because the wait that follows reads "created" as queued.
  */
 async function launchOnce(
   page: Page,
@@ -499,6 +511,13 @@ async function launchOnce(
   } finally {
     page.off('request', sends);
   }
+
+  await step(() =>
+    expect(
+      coordinateStatus(page, 0),
+      'The launch was accepted, but the coordinate never left "created".'
+    ).not.toHaveText(/^created$/i, { timeout: CALL_TIMEOUT })
+  );
 }
 
 /**
