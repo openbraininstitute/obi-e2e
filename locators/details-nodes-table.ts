@@ -5,14 +5,12 @@ import { SHOWN, untilTestId } from './helpers';
 import { cssEscape } from './scan-config';
 
 /**
- * The toggle above the viewer, and the table it opens: one row per neuron of
- * the population the menu has chosen.
+ * The table in its pane under the viewer, open from the start (core-web-app
+ * #2265): one row per neuron of the population the menu has chosen.
  *
- * Found by their test ids (core-web-app #2188). Each falls back to its label,
- * role or words until every deployment has the ids: the toggle's label turns to
- * "Hide nodes table" once pressed, and the table is the grid with a "Synapse
- * class" column. A cell names its column with `col-id`, the node property it
- * shows.
+ * Found by its test id (core-web-app #2188). It falls back to its role until
+ * every deployment has the id: the grid with a "Synapse class" column. A cell
+ * names its column with `col-id`, the node property it shows.
  */
 export function detailsNodesTable(page: Page) {
   const grid = page
@@ -47,23 +45,14 @@ export function detailsNodesTable(page: Page) {
       );
 
   return {
-    show: page
-      .getByTestId('viewer-nodes-table-toggle')
-      .or(
-        untilTestId(
-          page.getByRole('button', { name: 'Show nodes table' }),
-          'viewer-nodes-table-toggle'
-        )
-      )
-      .filter(SHOWN),
     grid,
     column: (property: string): Locator =>
       grid.locator(`[role="gridcell"][col-id="${cssEscape(property)}"]`),
-    /** How many nodes the chosen population holds: "20 nodes". */
-    count: page
-      .getByTestId('circuit-nodes-count')
-      .or(untilTestId(page.getByText(/^[\d,]+ nodes$/), 'circuit-nodes-count'))
-      .filter(SHOWN),
+    /**
+     * How many of the chosen population's nodes are ticked, and how many are on
+     * show: "0/20 selected" over "20/20 showing", two spans with nothing between.
+     */
+    count: page.getByTestId('circuit-nodes-count').filter(SHOWN),
     /** The button that opens the populations menu. */
     menuTrigger: page.getByTestId('populations-menu-trigger').filter(SHOWN),
     menu,

@@ -124,8 +124,7 @@ Expected:
 Steps:
 
 1. Close the download panel
-2. Open "View details" on the circuit's card in a new tab
-3. Press "Show nodes table" there
+2. Open "View details" on the circuit's card in a new tab: the nodes table is open in its pane under the 3D view
 
 Expected:
 

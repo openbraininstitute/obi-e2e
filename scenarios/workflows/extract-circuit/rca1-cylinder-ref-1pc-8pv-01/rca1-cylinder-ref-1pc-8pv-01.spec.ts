@@ -1,7 +1,7 @@
 import { expectWillNotGenerate } from '@fixtures/checks/campaign-form';
 import { checkCircuitDownloads } from '@fixtures/checks/circuit-downloads';
 import { checkProvenance } from '@fixtures/checks/provenance';
-import { clickUntil, NO_NAVIGATION } from '@fixtures/interactions';
+import { NO_NAVIGATION } from '@fixtures/interactions';
 import {
   cardCount,
   loadSeed,
@@ -93,7 +93,7 @@ test.describe('Circuit extraction from rCA1-CYLINDER-REF-1PC-8PV-01', () => {
           // In a tab of its own, so the campaign stays here for the next coordinate.
           const details = await openCircuitDetails(page, { newTab: true });
           const nodes = detailsNodesTable(details);
-          await clickUntil(nodes.show, nodes.grid);
+          await expect(nodes.grid).toBeVisible();
           // Every row, each read: a neuron added or dropped fails here as well. A
           // property's column is named after it, so the filter names the column.
           const neurons = cardCount(configuration, 'Number of neurons', index);
