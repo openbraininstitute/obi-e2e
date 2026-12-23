@@ -4,6 +4,12 @@ import type { Page } from '@playwright/test';
 
 import { SHOWN, untilTestId } from './helpers';
 
+/** Column names of a deployment from before core-web-app #2267. */
+const FORMER_NAMES: Record<string, string> = { 'Derived circuits': 'Subcircuits' };
+
+const namesOf = (column: string) =>
+  [column, FORMER_NAMES[column]].filter((name) => name !== undefined);
+
 function startsWith(name: string): RegExp {
   return new RegExp(`^${name.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 }
@@ -46,12 +52,19 @@ export function entityListing(page: Page) {
       .filter(SHOWN),
     advancedFilters: page.getByTestId('advanced-filters-pane').filter(SHOWN),
     columnsMenu,
-    columnToggle: (name: string) =>
-      columnsMenu
-        .getByTestId(`column-chooser-option-${name}`)
-        .or(columnsMenu.getByRole('checkbox', { name, exact: true })),
+    columnToggle: (column: string) =>
+      namesOf(column)
+        .map((name) =>
+          columnsMenu
+            .getByTestId(`column-chooser-option-${name}`)
+            .or(columnsMenu.getByRole('checkbox', { name, exact: true }))
+        )
+        .reduce((all, one) => all.or(one)),
     columnToggles: columnsMenu.getByRole('checkbox'),
-    columnHeader: (column: string) => table.getByRole('columnheader', { name: startsWith(column) }),
+    columnHeader: (column: string) =>
+      namesOf(column)
+        .map((name) => table.getByRole('columnheader', { name: startsWith(name) }))
+        .reduce((all, one) => all.or(one)),
     rows: table.getByRole('row'),
     /**
      * The grid's loading overlay, "Loading entities", drawn over the rows it
