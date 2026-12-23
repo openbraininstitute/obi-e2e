@@ -88,6 +88,12 @@ function summary(failed: number): Summary {
         'TimeoutError: locator.click: Timeout 30000ms exceeded.\nwaiting for getByTestId("launch")',
     })),
     totalFailures: failed,
+    slowRuns: [
+      {
+        title: 'Microcircuit simulation › Generate a simulation campaign and launch it',
+        note: 'took 62 min from launch to done, expected 50 min at most',
+      },
+    ],
     services: [
       {
         key: 'obi-one',

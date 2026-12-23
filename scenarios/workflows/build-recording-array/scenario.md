@@ -77,6 +77,6 @@ Steps:
 Expected:
 
 - The coordinate leaves "created"
-- The coordinate reaches "done" (within 6 minutes)
+- The coordinate reaches "done" (6 minutes expected; a later one still passes)
 - Its inputs are exactly: "Launch Config", "OBI-ONE Config"
 - Its outputs are exactly: "Task Log", the recording array, "weights.h5", "electrode_locations.json", "electrode_array.png"

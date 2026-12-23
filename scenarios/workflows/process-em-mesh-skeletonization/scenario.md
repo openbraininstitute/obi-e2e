@@ -14,8 +14,8 @@ the morphology carries the neuron alone.
 
 One mesh at this resolution took 18 minutes on staging on 2026-12-10, since
 obi-one moved to Ultraliser 3.0.6 (it took about five before). The test follows
-the run to the end and reads the morphology it registered, and gives the run
-30 minutes. It stays in the regular job: obi-one prices it by the mesh's surface
+the run to the end and reads the morphology it registered, and expects the run
+within 30 minutes. It stays in the regular job: obi-one prices it by the mesh's surface
 area, about 1,400 credits, which the slow job's shared budget cannot spare.
 
 The seed also says which deployments the workflow runs on, so no line here does.

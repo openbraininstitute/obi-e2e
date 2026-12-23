@@ -16,7 +16,7 @@ import { callout } from '@fixtures/recording/callout';
 import { focusOn, pullBack } from '@fixtures/recording/camera';
 import { renameEntry } from '@fixtures/recording/steps';
 import { loadSeed, notDeployedHere, runsOnThisDeployment } from '@fixtures/scan-config';
-import { campaignTimeout, runCampaign } from '@fixtures/steps/campaign';
+import { CAMPAIGN_TIMEOUT, runCampaign } from '@fixtures/steps/campaign';
 import { enableFeature } from '@fixtures/steps/feature-flags';
 import {
   entityNameCell,
@@ -63,7 +63,7 @@ const circuitName = circuit.name;
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 
 // The pace is spent on every action, so the film's clock is the spec's plus the holds.
-test.describe.configure({ timeout: campaignTimeout(fixture) + 5 * 60_000 });
+test.describe.configure({ timeout: CAMPAIGN_TIMEOUT + 5 * 60_000 });
 
 /** Colours the neurons by layer, then turns the column with the mouse, as the demo does. */
 async function tourCircuitViewer(page: Page): Promise<void> {

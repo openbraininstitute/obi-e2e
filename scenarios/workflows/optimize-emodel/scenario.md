@@ -111,7 +111,7 @@ Steps:
 Expected:
 
 - The coordinate leaves "created"
-- The coordinate reaches "done" (within 30 minutes)
+- The coordinate reaches "done" (30 minutes expected; a later one still passes)
 - Its inputs are exactly: "Launch Config" and "OBI-ONE Config"
 - Its outputs are exactly: "Task Log", the e-model "E2E_cADpyr", the ME-model
   built from it, "E2E_cADpyr MEModel", and the optimization's "final.json" and

@@ -13,8 +13,9 @@ what the finished extraction registers. The circuit's node set "hex0" holds
 connectivity matrix for every circuit of more than one neuron.
 
 The extraction takes about two hours, so the seed marks the case slow: it runs
-in the slow job, not the nightly one, and is given four hours, as its length may
-vary.
+in the slow job, not the nightly one. Two runs of 18 Dec 2026 took 2.0 hours, so
+the seed expects 150 minutes; a longer one that ends well passes and is reported
+as slow.
 
 Each circuit an extraction registers keeps its provenance: its parent is the
 circuit it was cut from, and its root is the parent's root, or the parent itself

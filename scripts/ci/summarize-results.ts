@@ -12,6 +12,7 @@ import * as path from 'node:path';
 import type { CreditReport } from '@fixtures/run/credit-report';
 import { baseURL, deploymentEnv, RUN_DIR } from '@fixtures/run/env';
 import { causeOf, PAGE_PROBLEMS } from '@fixtures/run/page-problems';
+import { NOT_FINISHED, SLOW_RUN } from '@fixtures/run/verdicts';
 
 type Attachment = { name?: string; body?: string };
 type Result = {
@@ -20,7 +21,13 @@ type Result = {
   error?: { message?: string };
   attachments?: Attachment[];
 };
-type TestCase = { status?: string; projectName?: string; results?: Result[] };
+type Annotation = { type?: string; description?: string };
+type TestCase = {
+  status?: string;
+  projectName?: string;
+  annotations?: Annotation[];
+  results?: Result[];
+};
 type Spec = { title?: string; file?: string; line?: number; tests?: TestCase[] };
 type Suite = { title?: string; file?: string; specs?: Spec[]; suites?: Suite[] };
 type Report = {
@@ -43,6 +50,9 @@ export type Failure = {
   flaky?: boolean;
 };
 
+/** A test that passed on a campaign that took longer than expected. */
+export type SlowRun = { title: string; file: string; note: string };
+
 /**
  * A failure of the deployment, read from what the page recorded: a service that
  * did not answer or answered 5xx, a redeploy during the test, a crashed tab. A
@@ -54,8 +64,12 @@ const BACKEND_CAUSE =
 /**
  * The same, read from the test's own error. Narrower: `clickUntil` says "the
  * page did not answer" about a click the app ignored, which is the app's fault.
+ * A campaign the suite stopped following has no result yet, so it blames nobody
+ * in the app.
  */
-const BACKEND_ERROR = /net::ERR_|ChunkLoadError|crashed|still waiting on the backend/;
+const BACKEND_ERROR = new RegExp(
+  `net::ERR_|ChunkLoadError|crashed|still waiting on the backend|^Error: ${NOT_FINISHED}:`
+);
 
 /** A task's own error (`causeOf`'s "The task failed: …") is free text from its log. */
 const TASK_FAILED = /^The task failed/;
@@ -127,6 +141,8 @@ export type Summary = {
   failedIds?: string[];
   /** Every test that ended red because of the backend (`isBackend`), uncapped. */
   backendIds?: string[];
+  /** Tests that passed on a slow campaign. Absent when there are none. */
+  slowRuns?: SlowRun[];
   /** The test filter of a manual run; a run that ran only some tests is no baseline. */
   grep?: string;
   services: ServiceSummary[];
@@ -267,6 +283,28 @@ export function collectFailures(suites: Suite[] = [], parents: string[] = []): F
   return failures;
 }
 
+/** Every test that passed with a slow campaign behind it. */
+export function collectSlowRuns(suites: Suite[] = [], parents: string[] = []): SlowRun[] {
+  return suites.flatMap((suite) => {
+    const trail = [...parents, suite.title].filter(Boolean) as string[];
+    const own = (suite.specs ?? []).flatMap((spec) =>
+      (spec.tests ?? []).flatMap((testCase) => {
+        if (testCase.status !== 'expected') return [];
+        const notes = (testCase.annotations ?? [])
+          .filter((annotation) => annotation.type === SLOW_RUN)
+          .map((annotation) => annotation.description ?? '');
+        if (notes.length === 0) return [];
+        return {
+          title: [...trail, spec.title].filter(Boolean).join(' › '),
+          file: spec.file ?? 'unknown',
+          note: [...new Set(notes)].join('; '),
+        };
+      })
+    );
+    return [...own, ...collectSlowRuns(suite.suites, trail)];
+  });
+}
+
 function isFilename(title: string | undefined): boolean {
   return Boolean(title?.match(/\.(spec|test|setup)\.[cm]?[jt]sx?$/));
 }
@@ -377,6 +415,7 @@ export function buildSummary(
   credits?: CreditReport
 ): Summary {
   const failures = collectFailures(report.suites);
+  const slowRuns = collectSlowRuns(report.suites);
   const stats = report.stats ?? {};
 
   return {
@@ -396,6 +435,7 @@ export function buildSummary(
     totalFailures: failures.length,
     failedIds: failures.filter((failure) => !failure.flaky && !isBackend(failure)).map(testId),
     backendIds: failures.filter((failure) => !failure.flaky && isBackend(failure)).map(testId),
+    ...(slowRuns.length > 0 ? { slowRuns } : {}),
     ...(env.E2E_GREP ? { grep: env.E2E_GREP } : {}),
     services,
     features: collectFeatures(report.suites),
@@ -511,6 +551,11 @@ export function renderMarkdown(summary: Summary): string {
     if (hidden > 0) {
       lines.push('', `…and ${hidden} more. See the HTML report.`);
     }
+  }
+
+  if (summary.slowRuns) {
+    lines.push('', `### Passed, but slow (${summary.slowRuns.length})`, '');
+    for (const run of summary.slowRuns) lines.push(`- **${run.title}** — ${run.note}`);
   }
 
   return lines.join('\n');

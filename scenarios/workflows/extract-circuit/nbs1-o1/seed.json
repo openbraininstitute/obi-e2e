@@ -49,6 +49,7 @@
         "coordinateCount": 1,
         "cost": 50,
         "completed": {
+          "within": 150,
           "inputs": ["Circuit directory", "Launch Config", "OBI-ONE Config"],
           "outputs": ["Task Log", "nbS1-O1__E2E-hex0-extraction"],
           "views": {

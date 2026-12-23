@@ -11,8 +11,8 @@ import {
 } from '@fixtures/scan-config';
 import { scanConfigWords } from '@fixtures/scan-config/activities';
 import {
+  CAMPAIGN_TIMEOUT,
   campaignTags,
-  campaignTimeout,
   runCampaign,
   showCoordinate,
 } from '@fixtures/steps/campaign';
@@ -51,7 +51,7 @@ function oneOf(values: string[]): RegExp {
 }
 
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
-test.describe.configure({ timeout: campaignTimeout(fixture) });
+test.describe.configure({ timeout: CAMPAIGN_TIMEOUT });
 
 /** Starts the workflow and picks the parent circuit, leaving the form open. */
 async function openEditor(page: Page, selection = fixture.selection): Promise<void> {

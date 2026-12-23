@@ -117,7 +117,7 @@ Steps:
 Expected:
 
 - The coordinate leaves "created"
-- The coordinate reaches "done" (within 15 minutes)
+- The coordinate reaches "done" (15 minutes expected; a later one still passes)
 - Its inputs are exactly:
   "Launch Config", "OBI-ONE Config" and "Circuit directory"
 - Its outputs are exactly:

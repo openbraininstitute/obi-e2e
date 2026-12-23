@@ -150,19 +150,21 @@ lab, move credits into it, and delete it at the end, the same as staging.
 
 ## `e2e-slow.yml`
 
-The campaigns that are followed to the end but take longer than the regular
-suite can hold — a microcircuit simulation, an e-model optimisation. They carry
-`@slow`, and only `--project=slow` defines the project that runs them, so a plain
-`bun run test` — the regular job, a local run — never launches one. This job
-gives them six hours on the clock.
+The campaigns that take much longer than the regular suite's hour — a
+microcircuit simulation, a two-hour extraction. They carry `@slow`, and only
+`--project=slow` defines the project that runs them, so a plain `bun run test` —
+the regular job, a local run — never launches one. The regular results do not
+wait for them.
 
 It has no trigger of its own. The `slow` job of `e2e.yml` starts it with
 `gh workflow run`, handing over the run's thread key, start time, target and
 event, so it starts beside the regular suite and reports as part of the same
 run. Dispatched by hand with no key, it is a run of its own.
 
-A case opts in with one word in its seed — `"slow": true` — and gets four hours
-instead of fifteen minutes. See
+A case opts in with one word in its seed — `"slow": true`. In both suites a
+campaign is followed until it ends, up to five hours after the run started: a
+late success passes and is listed as slow. That is why both jobs have GitHub's
+maximum of six hours. See
 [docs/workflow-tests.md](../../docs/workflow-tests.md).
 
 It publishes too, into `slow/` inside the same run folder as the regular suite,

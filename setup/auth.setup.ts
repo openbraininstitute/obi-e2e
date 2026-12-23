@@ -7,13 +7,13 @@ import { accessToken } from '@fixtures/run/token';
 import { test as setup } from '@playwright/test';
 
 for (const role of ROLES) {
-  setup(`authenticate ${role}`, async ({ page, context }) => {
+  setup(`authenticate ${role}`, async ({ page }) => {
     setup.skip(
       !hasCredentials(role),
       `No credentials configured for the ${role} user; its tests will not run.`
     );
 
-    await signIn(page, context, role);
+    await signIn(page, role);
 
     /*
      * A tour covers the page it introduces with an overlay that takes every

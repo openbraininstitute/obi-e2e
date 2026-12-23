@@ -87,7 +87,7 @@ Steps:
 Expected:
 
 - The coordinate leaves "created"
-- The coordinate reaches "done" (within 15 minutes)
+- The coordinate reaches "done" (15 minutes expected; a later one still passes)
 - Its inputs are exactly: "Launch Config", "OBI-ONE Config" and
   "Circuit directory"
 - Its outputs are exactly: "Task Log" and the circuit the build registered,
@@ -148,7 +148,7 @@ Steps:
 
 Expected:
 
-- The coordinate reaches "done" (within 15 minutes)
+- The coordinate reaches "done" (15 minutes expected; a later one still passes)
 - Its inputs have gained "Launch Config"
 - Its outputs are exactly: "Task Log", "Recording 0" and "S1nonbarrel_neurons", the spikes of the one population
 - "Recording 0" holds the traces of "2 cells recorded", against "Time (ms)" and

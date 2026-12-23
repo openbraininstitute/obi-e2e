@@ -2,8 +2,8 @@ import { expectWillNotGenerate } from '@fixtures/checks/campaign-form';
 import { loadSeed, notDeployedHere, runsOnThisDeployment } from '@fixtures/scan-config';
 import { scanConfigWords } from '@fixtures/scan-config/activities';
 import {
+  CAMPAIGN_TIMEOUT,
   campaignTags,
-  campaignTimeout,
   runCampaign,
   runForItsOutput,
 } from '@fixtures/steps/campaign';
@@ -29,8 +29,8 @@ test.skip(!runsOnThisDeployment(targets), notDeployedHere(targets));
 // parameters the model offers, or obi-one offers these again.
 test.skip(true, 'E-model optimization is off while obi-one rejects the seed (gNaTgbar).');
 
-// Every campaign case extracts its targets first, so the clock covers both runs.
-test.describe.configure({ timeout: campaignTimeout(targets) + campaignTimeout(fixture) });
+// Every campaign case extracts its targets first, so the clock covers both forms.
+test.describe.configure({ timeout: 2 * CAMPAIGN_TIMEOUT });
 
 /** Starts a workflow that browses for nothing, so its form is where starting it lands. */
 async function openForm(page: Page, of: typeof fixture): Promise<void> {

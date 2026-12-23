@@ -1236,3 +1236,22 @@ describe('previousRun', () => {
     expect(await previousRun({})).toBeUndefined();
   });
 });
+
+test('a slow success is named on the card, which stays green', () => {
+  const file = 'scenarios/workflows/a/a.spec.ts';
+  const summary: Summary = {
+    ...buildSummary({ stats: { expected: 1 } }, [], {}),
+    slowRuns: [{ title: `${file} › A › late`, file, note: 'took 50 min' }],
+  };
+  const card = buildCard(summary);
+  const found: string[] = [];
+  walk(card, found);
+  expect(found).toContain('🐢 Passed, but slow · 1');
+  expect(found).toContain('A › late: took 50 min');
+  expect(collect(card, (node) => node.style === 'attention')).toEqual([]);
+  expect(buildBadge(summary, 'Slow')).toContain('passed');
+
+  const without: string[] = [];
+  walk(buildCard({ ...summary, slowRuns: undefined }), without);
+  expect(without.join()).not.toContain('but slow');
+});
