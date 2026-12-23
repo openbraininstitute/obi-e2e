@@ -162,7 +162,7 @@ event, so it starts beside the regular suite and reports as part of the same
 run. Dispatched by hand with no key, it is a run of its own.
 
 A case opts in with one word in its seed — `"slow": true` — and gets four hours
-instead of five minutes. See
+instead of fifteen minutes. See
 [docs/workflow-tests.md](../../docs/workflow-tests.md).
 
 It publishes too, into `slow/` inside the same run folder as the regular suite,

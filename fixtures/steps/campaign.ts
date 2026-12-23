@@ -28,6 +28,20 @@ import { CREDITS, SLOW } from '../tags';
 const RUN_MINUTES = 15;
 
 /**
+ * Minutes every wait adds on top of a run's own budget, for its time in the
+ * queue ("pending"). It only adds time: a `slow` run still gets its four hours.
+ *
+ * With no free slot the launch system starts a machine: 38 to 128 s plus about
+ * 20 s of image pull, measured on 2026-11-17. CI logs from Sep to Dec 2026 show
+ * 14 runs still "Pending" at their deadline and 3 still "Running", some on
+ * five or six minute budgets. Ten minutes covers a cold start a few times.
+ *
+ * Queue and run share one clock, so a run that queued long has less left to
+ * run. Its failure names both times: since launch, and since it started.
+ */
+const QUEUE_MINUTES = 10;
+
+/**
  * How long a run marked `slow` may take, when its seed names no budget.
  *
  * Generous on purpose: the point of the mark is that nobody wants to guess the
@@ -112,7 +126,7 @@ export function campaignTags(configuration: ScanConfigCase): string[] {
 /** Time on the clock for the slowest case in a scenario. */
 export function campaignTimeout(fixture: ScanConfigFixture): number {
   const slowest = Math.max(...fixture.cases.map(runMinutes));
-  return (slowest + FORM_MINUTES) * 60_000;
+  return (slowest + QUEUE_MINUTES + FORM_MINUTES) * 60_000;
 }
 
 /**
@@ -200,8 +214,9 @@ export async function runCampaign(
     // Each coordinate the seed names is followed to "done", then read on its
     // own: the results tab shows the files of the coordinate selected.
     const completed = configuration.expect.completed ?? [];
+    const launched = Date.now();
     for (const index of completed.keys()) {
-      await waitForCampaign(coordinateStatus(page, index), runMinutes(configuration));
+      await waitForCampaign(coordinateStatus(page, index), runMinutes(configuration), launched);
     }
 
     await step(async () => {
@@ -768,6 +783,11 @@ async function openTab(
   await editor.tab(id).click(NO_NAVIGATION);
 }
 
+/** Whole minutes since `from`, for a message a person reads. */
+function minutesSince(from: number): number {
+  return Math.round((Date.now() - from) / 60_000);
+}
+
 /**
  * Waits for a coordinate to stop moving.
  *
@@ -778,11 +798,36 @@ async function openTab(
  * of followed from here.
  *
  * `toPass` rather than a single long `toHaveText`, so a run that ends in
- * "error" is reported as that instead of as a timeout with nothing to say.
+ * "error" is reported as that instead of as a timeout with nothing to say. The
+ * clock is the run's own budget plus `QUEUE_MINUTES`. A run that never left
+ * the queue says so, which points at the launch system.
+ * The coordinates run side by side but the test waits for them in turn, so
+ * `since` is the launch and one clock from it covers them all. A coordinate
+ * already running at its first look started at launch, as far as the test can
+ * tell.
+ *
+ * An empty status, shown while a reload brings the campaign back, is neither
+ * queued nor running.
  */
-export async function waitForCampaign(status: Locator, minutes: number): Promise<void> {
+export async function waitForCampaign(
+  status: Locator,
+  minutes: number,
+  since = Date.now()
+): Promise<void> {
+  let started: number | undefined;
+  let looked = false;
+
   await expect(async () => {
     const text = (await status.innerText()).trim();
-    expect(text, `The campaign is still "${text}".`).toMatch(SETTLED);
-  }).toPass({ timeout: minutes * 60_000, intervals: [POLL_INTERVAL] });
+    if (text && !/^(created|pending)$/i.test(text)) started ??= looked ? Date.now() : since;
+    looked = true;
+    const said =
+      started === undefined
+        ? `The campaign waited ${minutesSince(since)} min in the queue ("${text}") and never started.`
+        : `The campaign is still "${text}" after ${minutesSince(started)} min of running, ${minutesSince(since)} min since launch.`;
+    expect(text, said).toMatch(SETTLED);
+  }).toPass({
+    timeout: Math.max(1, since + (minutes + QUEUE_MINUTES) * 60_000 - Date.now()),
+    intervals: [POLL_INTERVAL],
+  });
 }

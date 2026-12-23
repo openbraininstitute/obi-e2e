@@ -30,8 +30,8 @@ test('a scenario gets the clock its slowest case needs', () => {
     cases: [caseWith({ followed: true }), caseWith({ followed: true, slow: true })],
   } as Parameters<typeof campaignTimeout>[0];
 
-  expect(campaignTimeout(quick)).toBe((15 + 3) * 60_000);
-  expect(campaignTimeout(slow)).toBe((240 + 3) * 60_000);
+  expect(campaignTimeout(quick)).toBe((15 + 10 + 3) * 60_000);
+  expect(campaignTimeout(slow)).toBe((240 + 10 + 3) * 60_000);
 });
 
 test('a case that names its own budget gets that clock instead', () => {
@@ -40,7 +40,7 @@ test('a case that names its own budget gets that clock instead', () => {
 
   const fixture = { cases: [timed] } as Parameters<typeof campaignTimeout>[0];
 
-  expect(campaignTimeout(fixture)).toBe((30 + 3) * 60_000);
+  expect(campaignTimeout(fixture)).toBe((30 + 10 + 3) * 60_000);
 });
 
 test('a replay carries what the app set on the call and nothing of the browser', () => {
@@ -71,5 +71,5 @@ test("a scan is given the longest of its coordinates' budgets", () => {
     { inputs: [], outputs: [], within: 12 },
   ];
   const fixture = { cases: [scan] } as Parameters<typeof campaignTimeout>[0];
-  expect(campaignTimeout(fixture)).toBe((12 + 3) * 60_000);
+  expect(campaignTimeout(fixture)).toBe((12 + 10 + 3) * 60_000);
 });
