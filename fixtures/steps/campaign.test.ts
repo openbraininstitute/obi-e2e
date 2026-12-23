@@ -3,7 +3,7 @@ import { afterEach, expect, setSystemTime, test } from 'bun:test';
 import type { Locator } from '@playwright/test';
 
 import type { ScanConfigCase } from '../scan-config';
-import { campaignTags, campaignTimeout, replayHeaders, waitForCampaign } from './campaign';
+import { campaignTags, replayHeaders, runMinutes, waitForCampaign } from './campaign';
 
 function caseWith(options: { followed?: boolean; slow?: boolean } = {}): ScanConfigCase {
   return {
@@ -26,23 +26,13 @@ test('a case its seed marks slow sits out the nightly suite', () => {
   expect(campaignTags(caseWith({ followed: true, slow: true }))).toContain('@slow');
 });
 
-test('a scenario gets the clock its slowest case needs', () => {
-  const quick = { cases: [caseWith({ followed: true })] } as Parameters<typeof campaignTimeout>[0];
-  const slow = {
-    cases: [caseWith({ followed: true }), caseWith({ followed: true, slow: true })],
-  } as Parameters<typeof campaignTimeout>[0];
+test('a case is expected to take what its kind does, or what its seed names', () => {
+  expect(runMinutes(caseWith({ followed: true }))).toBe(15);
+  expect(runMinutes(caseWith({ followed: true, slow: true }))).toBe(240);
 
-  expect(campaignTimeout(quick)).toBe((15 + 10 + 3) * 60_000);
-  expect(campaignTimeout(slow)).toBe((240 + 10 + 3) * 60_000);
-});
-
-test('a case that names its own length gets that clock instead', () => {
   const timed = caseWith({ followed: true, slow: true });
   timed.expect.completed = [{ inputs: [], outputs: [], within: 30 }];
-
-  const fixture = { cases: [timed] } as Parameters<typeof campaignTimeout>[0];
-
-  expect(campaignTimeout(fixture)).toBe((30 + 10 + 3) * 60_000);
+  expect(runMinutes(timed)).toBe(30);
 });
 
 test('a replay carries what the app set on the call and nothing of the browser', () => {
@@ -65,15 +55,14 @@ test('a replay carries what the app set on the call and nothing of the browser',
   ]);
 });
 
-test("a scan is given the longest of its coordinates' lengths", () => {
+test("a scan is expected to take the longest of its coordinates' lengths", () => {
   const scan = caseWith({ followed: true });
   scan.expect.coordinateCount = 2;
   scan.expect.completed = [
     { inputs: [], outputs: [], within: 5 },
     { inputs: [], outputs: [], within: 12 },
   ];
-  const fixture = { cases: [scan] } as Parameters<typeof campaignTimeout>[0];
-  expect(campaignTimeout(fixture)).toBe((12 + 10 + 3) * 60_000);
+  expect(runMinutes(scan)).toBe(12);
 });
 
 const MINUTE = 60_000;
@@ -152,6 +141,9 @@ test('a campaign still running when the suite stops waiting is not finished', as
   );
   await expect(waitForCampaign(badge('Pending'), 15, launched, testClock())).rejects.toThrow(
     /^Not finished: the campaign waited 300 min in the queue/
+  );
+  await expect(waitForCampaign(badge('Pending'), 15, Date.now(), testClock())).rejects.toThrow(
+    /^Not finished: the campaign waited 0 min in the queue/
   );
 });
 

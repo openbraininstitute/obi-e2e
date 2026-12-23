@@ -2,7 +2,7 @@ import { expectWillNotGenerate } from '@fixtures/checks/campaign-form';
 import { loadSeed, notDeployedHere, runsOnThisDeployment } from '@fixtures/scan-config';
 import { scanConfigWords } from '@fixtures/scan-config/activities';
 import { ScanConfigDriver } from '@fixtures/scan-config/driver';
-import { campaignTags, campaignTimeout } from '@fixtures/steps/campaign';
+import { CAMPAIGN_TIMEOUT, campaignTags } from '@fixtures/steps/campaign';
 import { chooseEntities, openWorkflowsHub, startWorkflow } from '@fixtures/steps/workflows';
 import { CREDITS } from '@fixtures/tags';
 import { expect, test } from '@fixtures/test';
@@ -22,7 +22,7 @@ test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
  */
 test.skip(true, 'Quarantined: Whole brain simulation is on hold.');
 
-test.describe.configure({ timeout: campaignTimeout(fixture) });
+test.describe.configure({ timeout: CAMPAIGN_TIMEOUT });
 
 /** Starts the workflow and picks the circuit, leaving the form open. */
 async function openEditor(page: Page, selection = fixture.selection): Promise<void> {

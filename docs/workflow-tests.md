@@ -230,8 +230,9 @@ started`, which points at the launch system, or `the campaign is still "Running"
 after 280 min of running, 290 min since launch`, which points at the run.
 
 **The wait does not use the test's own time.** The clock on the test covers the
-form, the launch and the outputs, and stands still while the campaign runs. A
-page that hangs on one of those steps still fails in minutes.
+form, the launch and the outputs, thirty minutes for every case
+(`CAMPAIGN_TIMEOUT`), and stands still while the campaign runs. A page that hangs
+on one of those steps still fails within the half hour.
 
 **A slow case runs in its own job.** It is tagged `@slow`; `e2e.yml` leaves it
 out and [`e2e-slow.yml`](../.github/workflows/e2e-slow.yml) runs

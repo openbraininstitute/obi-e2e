@@ -1,7 +1,7 @@
 import { expectWillNotGenerate } from '@fixtures/checks/campaign-form';
 import { loadSeed, notDeployedHere, runsOnThisDeployment } from '@fixtures/scan-config';
 import { scanConfigWords } from '@fixtures/scan-config/activities';
-import { campaignTags, campaignTimeout, runCampaign } from '@fixtures/steps/campaign';
+import { CAMPAIGN_TIMEOUT, campaignTags, runCampaign } from '@fixtures/steps/campaign';
 import { enableFeature } from '@fixtures/steps/feature-flags';
 import { chooseEntities, openWorkflowsHub, startWorkflow } from '@fixtures/steps/workflows';
 import { CREDITS } from '@fixtures/tags';
@@ -22,7 +22,7 @@ test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
  */
 test.skip(true, 'Quarantined: Brain region simulation is on hold.');
 
-test.describe.configure({ timeout: campaignTimeout(fixture) });
+test.describe.configure({ timeout: CAMPAIGN_TIMEOUT });
 
 type Workspace = { labId: string; projectId: string };
 

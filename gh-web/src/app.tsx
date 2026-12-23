@@ -124,6 +124,27 @@ function Overview({ summary }: { summary: Summary }) {
         )}
       </div>
 
+      {summary.slowRuns ? (
+        <Panel>
+          <table className="w-full text-sm">
+            <thead className="border-b border-border">
+              <tr>
+                <Th>Passed, but slow</Th>
+                <Th>Time</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {summary.slowRuns.map((slow) => (
+                <tr key={slow.title}>
+                  <Td>{slow.title}</Td>
+                  <Td>{slow.note}</Td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Panel>
+      ) : null}
+
       {summary.credits?.assigned === undefined ? null : (
         <Panel>
           <table className="w-full text-sm">

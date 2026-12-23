@@ -70,8 +70,14 @@ const RUN_STOPS_AT = Date.parse(RUN_STARTED_AT) + 5 * 60 * 60_000;
  */
 const OUT_OF_SIGHT = 5 * 60_000;
 
-/** Filling the form either side of the run costs a few minutes of the clock. */
-const FORM_MINUTES = 3;
+/**
+ * Time on the clock for a campaign test: the form, the launch and the outputs.
+ *
+ * The campaign's own time is not in it: `waitForCampaign` gives that back. Three
+ * live tests took one to four minutes with their campaign (2026-12-23); the rest
+ * is for a slow server, and a page that hangs still fails within the half hour.
+ */
+export const CAMPAIGN_TIMEOUT = 30 * 60_000;
 
 /** The tab the form itself sits on. Every activity names it the same. */
 const CONFIGURATION_TAB = 'configuration';
@@ -130,7 +136,7 @@ function isFollowed(configuration: ScanConfigCase): boolean {
 }
 
 /** How long this case's run is expected to take: what its seed measured, or its kind's length. */
-function runMinutes(configuration: ScanConfigCase): number {
+export function runMinutes(configuration: ScanConfigCase): number {
   const blanket = configuration.slow ? SLOW_MINUTES : RUN_MINUTES;
   // The coordinates run side by side, so the case gets the longest of theirs.
   const runs = configuration.expect.completed ?? [];
@@ -145,15 +151,6 @@ function runMinutes(configuration: ScanConfigCase): number {
  */
 export function campaignTags(configuration: ScanConfigCase): string[] {
   return configuration.slow ? [...CREDITS, SLOW] : CREDITS;
-}
-
-/**
- * Time on the clock for the slowest case in a scenario, when it runs as expected.
- * A run that takes longer brings its own time (see `waitForCampaign`).
- */
-export function campaignTimeout(fixture: ScanConfigFixture): number {
-  const slowest = Math.max(...fixture.cases.map(runMinutes));
-  return (slowest + QUEUE_MINUTES + FORM_MINUTES) * 60_000;
 }
 
 /**
@@ -233,7 +230,7 @@ export async function runCampaign(
       expect(
         status,
         'The launch was accepted, but the coordinate never left "created".'
-      ).not.toHaveText(/^created$/i)
+      ).not.toHaveText(/^created$/i, { timeout: CALL_TIMEOUT })
     );
 
     if (!isFollowed(configuration)) return;
@@ -832,9 +829,10 @@ function minutesSince(from: number): number {
  * the steps around it keep the short limit that catches a page that hangs.
  *
  * Two things end the wait without a result. At `RUN_STOPS_AT` the run is
- * reported as not finished, naming whether it was queued or running; a campaign
- * launched near that time still gets its expected length. And a page that shows
- * no status for `OUT_OF_SIGHT` is a broken page, not a slow campaign.
+ * reported as not finished, naming whether it was queued or running. A campaign
+ * launched after that gets one look: in an outage every one of them is stuck,
+ * and waiting for each would outlast the job. And a page that shows no status
+ * for `OUT_OF_SIGHT` is a broken page, not a slow campaign.
  *
  * The wait reads whatever the page shows; the editor asks the server itself.
  * A reload mid-wait sends the page back to the campaign (see `keepCampaign`),
@@ -853,8 +851,7 @@ export async function waitForCampaign(
 ): Promise<void> {
   const expected = minutes + QUEUE_MINUTES;
   const from = Date.now();
-  const stopsAt = Math.max(RUN_STOPS_AT, since + expected * 60_000);
-  const longest = Math.max(0, stopsAt - from) + OUT_OF_SIGHT;
+  const longest = Math.max(0, RUN_STOPS_AT - from) + OUT_OF_SIGHT;
   const clock = info.timeout;
 
   let started: number | undefined;
@@ -879,7 +876,7 @@ export async function waitForCampaign(
       if (text && !QUEUED.test(text)) started ??= looked ? now : since;
       looked = true;
 
-      if (now >= stopsAt || now - seen > OUT_OF_SIGHT) return;
+      if (now >= RUN_STOPS_AT || now - seen > OUT_OF_SIGHT) return;
       expect(text).toMatch(SETTLED);
     }).toPass({ timeout: longest, intervals: [POLL_INTERVAL] });
   } finally {

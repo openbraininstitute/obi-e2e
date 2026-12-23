@@ -1,7 +1,7 @@
 import { expectWillNotGenerate } from '@fixtures/checks/campaign-form';
 import { loadSeed, notDeployedHere, runsOnThisDeployment } from '@fixtures/scan-config';
 import { scanConfigWords } from '@fixtures/scan-config/activities';
-import { campaignTags, campaignTimeout, runCampaign } from '@fixtures/steps/campaign';
+import { CAMPAIGN_TIMEOUT, campaignTags, runCampaign } from '@fixtures/steps/campaign';
 import { chooseEntities, openWorkflowsHub, startWorkflow } from '@fixtures/steps/workflows';
 import { CREDITS } from '@fixtures/tags';
 import { expect, test } from '@fixtures/test';
@@ -16,7 +16,7 @@ const FORM_URL = new RegExp(`/configure/${fixture.workflow.type}`);
 
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 
-test.describe.configure({ timeout: campaignTimeout(fixture) });
+test.describe.configure({ timeout: CAMPAIGN_TIMEOUT });
 
 /** Starts the workflow, leaving the form open. */
 async function openEditor(page: Page, selection = fixture.selection): Promise<void> {
