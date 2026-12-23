@@ -11,7 +11,7 @@ const NAVIGATES_WITHIN = 5_000;
 
 /**
  * On a circuit's details page, its Overview: the root it names, then the
- * "Related artifacts" tab, where each of "Root circuit" and "Parent circuit"
+ * "Related artifacts" tab, where each of "Root circuit" and "Derived from"
  * lists that one circuit and no other. Leaves the page on that tab.
  */
 export async function checkProvenance(page: Page, run: ScanConfigCompleted): Promise<void> {
@@ -43,7 +43,7 @@ export async function checkProvenance(page: Page, run: ScanConfigCompleted): Pro
   await expect(details.relatedNamed(provenance.root)).toBeVisible();
   const marks = (await details.marksChoice.count()) > 0;
   for (const [choice, name] of [
-    ['Parent circuit', provenance.parent],
+    ['Derived from', provenance.parent],
     ['Root circuit', provenance.root],
   ] as const) {
     await details.choice(choice).click(NO_NAVIGATION);

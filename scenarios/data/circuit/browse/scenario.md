@@ -18,7 +18,7 @@ Expected:
 
 - The table is showing
 - These columns are showing:
-  "Name", "Subcircuits", "Description"
+  "Name", "Derived circuits", "Description"
   "Brain region", "Species", "Scale"
   "Number of neurons", "Number of synapses", "Number of connections"
   "Build category"
@@ -117,7 +117,7 @@ Precondition:
 
 Expected:
 
-- The "Subcircuits" column is showing
+- The "Derived circuits" column is showing
 
 Steps:
 
@@ -125,7 +125,7 @@ Steps:
 
 Expected:
 
-- The "Subcircuits" column is gone
+- The "Derived circuits" column is gone
 - Scrolled to its right end, the table shows the "Lifecycle status" column
 
 Steps:
@@ -134,4 +134,4 @@ Steps:
 
 Expected:
 
-- The "Subcircuits" column is showing again
+- The "Derived circuits" column is showing again

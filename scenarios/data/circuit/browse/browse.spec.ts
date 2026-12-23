@@ -10,7 +10,7 @@ import { entityListing } from '@locators/listing';
 
 const COLUMNS = [
   'Name',
-  'Subcircuits',
+  'Derived circuits',
   'Description',
   'Brain region',
   'Species',
@@ -24,7 +24,7 @@ const COLUMNS = [
 const SHOWN_COLUMNS = [
   'Visibility',
   'Name',
-  'Subcircuits',
+  'Derived circuits',
   'Description',
   'Brain region',
   'Species',
@@ -150,15 +150,15 @@ test.describe('Circuit listing', () => {
   test('Every Circuit filter narrows the listing', { tag: AUTHENTICATED }, async ({ page }) => {
     test.slow();
     const listing = entityListing(page);
-    const subcircuits = listing.columnHeader('Subcircuits');
+    const derivedCircuits = listing.columnHeader('Derived circuits');
     await expectListing(page);
 
     // The hierarchy view, where the listing opens, fetches no facets
     // (core-web-app's circuit data source), so only the flat view can filter.
-    await expect(subcircuits).toBeVisible();
+    await expect(derivedCircuits).toBeVisible();
     await expect(async () => {
-      if (await subcircuits.isVisible()) await listing.viewToggle.click({ timeout: 5_000 });
-      await expect(subcircuits).toBeHidden({ timeout: 2_000 });
+      if (await derivedCircuits.isVisible()) await listing.viewToggle.click({ timeout: 5_000 });
+      await expect(derivedCircuits).toBeHidden({ timeout: 2_000 });
     }, 'The flat view never opened.').toPass({ timeout: 45_000 });
 
     for (const column of FILTERS) {
@@ -168,13 +168,13 @@ test.describe('Circuit listing', () => {
 
   test('Switch between the flat and hierarchy views', { tag: AUTHENTICATED }, async ({ page }) => {
     const listing = entityListing(page);
-    const subcircuits = listing.columnHeader('Subcircuits');
+    const derivedCircuits = listing.columnHeader('Derived circuits');
     const lifecycle = listing.columnHeader('Lifecycle status');
 
-    await expect(subcircuits).toBeVisible();
+    await expect(derivedCircuits).toBeVisible();
 
     await listing.viewToggle.click();
-    await expect(subcircuits).toBeHidden();
+    await expect(derivedCircuits).toBeHidden();
     // The last column: the grid draws only the columns in view, and since the
     // Visibility column (core-web-app #1998) this one starts past the right edge.
     await expect(async () => {
@@ -184,6 +184,6 @@ test.describe('Circuit listing', () => {
     }).toPass();
 
     await listing.viewToggle.click();
-    await expect(subcircuits).toBeVisible();
+    await expect(derivedCircuits).toBeVisible();
   });
 });

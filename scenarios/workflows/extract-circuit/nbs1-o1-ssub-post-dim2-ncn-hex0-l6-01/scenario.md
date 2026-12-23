@@ -141,10 +141,10 @@ Expected:
 Steps:
 
 1. Open "Related artifacts"
-2. Choose "Parent circuit"
+2. Choose "Derived from"
 3. Choose "Root circuit"
 
 Expected:
 
 - "Root circuit" lists the root circuit the seed names, and no other
-- "Parent circuit" lists the parent circuit the seed names, and no other
+- "Derived from" lists the parent circuit the seed names, and no other
