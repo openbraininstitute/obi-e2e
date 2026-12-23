@@ -190,41 +190,67 @@ minute; a microcircuit takes tens of minutes; a whole brain takes hours. The
 suite handles that in three steps, and `fixtures/steps/campaign.ts` holds all
 of it.
 
-**A case that takes too long says so.** One word in the seed:
+**How the run ends is the result; how long it took is a note.** A user whose
+simulation finishes late still has their simulation, so the test follows the
+coordinate until it ends:
+
+| The coordinate        | The test                                                                    |
+| --------------------- | --------------------------------------------------------------------------- |
+| "done"                | passes, once its outputs are checked                                        |
+| "done", but late      | passes, and the summary and the Teams card list it under "Passed, but slow" |
+| "error"               | fails at once; of several coordinates, when its turn comes                  |
+| "cancelled"           | fails at once, and says so                                                  |
+| still going after 5 h | fails as "Not finished", under "Backend or environment" and not the app's   |
+| no status for 5 min   | fails: the page broke, which is not the same as a slow campaign             |
+
+**A long case says so.** One word in the seed moves it to the slow job:
 
 ```json
 { "name": "one mesh at the default resolution", "slow": true, "config": { … } }
 ```
 
-Nothing else. There is no number to guess: an ordinary case gets five minutes,
-a `slow` one gets four hours.
+An ordinary case is expected to take fifteen minutes, a `slow` one four hours.
 
-**A case somebody has timed names its own budget.** `expect.completed.within`
-is that number, in minutes, and it replaces the blanket one above. Use it once a
-run has been watched from end to end: four hours is the right ceiling for a
-length nobody knows, but it is the wrong one for a thirteen-minute campaign that
-stalls — the test then holds the job for the rest of the morning and the
-failure, which was legible at minute twelve, is read after lunch. Give the
-measured length room for a queue rather than trimming it to the best run seen.
+**A case somebody has timed names its own length.** `expect.completed.within`
+is that number, in minutes, and it replaces the ones above. It only decides when
+the report calls the run slow, so give the measured length some room above the
+best run seen, and no more: a number too high hides a slowdown.
+
+**Time in the queue is extra.** Every case gets ten more minutes
+(`QUEUE_MINUTES`) before it counts as slow, for the time a run spends "pending"
+while the launch system starts a machine: 38 to 128 s plus about 20 s of image
+pull, measured on 2026-11-17.
+
+**Why there is a stop at all.** GitHub ends a hosted job at six hours, and a job
+it ends writes no report. A campaign can also stall for good: on 2026-09-20 one
+finished on the cluster and read "Running" for hours, because nothing recorded
+its end. So five hours after the run started, a test still waiting says `Not
+finished: the campaign waited 290 min in the queue ("Pending") and never
+started`, which points at the launch system, or `the campaign is still "Running"
+after 280 min of running, 290 min since launch`, which points at the run.
+
+**The wait does not use the test's own time.** The clock on the test covers the
+form, the launch and the outputs, thirty minutes for every case
+(`CAMPAIGN_TIMEOUT`), and stands still while the campaign runs. A page that hangs
+on one of those steps still fails within the half hour.
+
+**The saved sign-in is renewed while a campaign runs.** The tests that start later
+and the teardown read the file sign-in wrote, and a session left idle for hours
+dies. So the campaign's page saves its own live session over it every half hour
+(`saveSession`).
 
 **A slow case runs in its own job.** It is tagged `@slow`; `e2e.yml` leaves it
 out and [`e2e-slow.yml`](../.github/workflows/e2e-slow.yml) runs
-`--project=slow` with six hours on the clock instead of forty-five minutes.
-Same spec, same seed — only the job around it changes.
+`--project=slow` beside it, so the regular results do not wait for it. Same
+spec, same seed — only the job around it changes.
 
-**The wait stays on the page that launched the run.** This is the awkward part.
-A campaign lives in the editor's own state, not in the URL, so reloading loses
-it — the page comes back on the configuration tab with no coordinates to read.
-The usual trick of polling a fresh page is therefore not available, and the
-test holds one page for as long as the run takes.
-
-That sets the ceiling. Six hours is what a GitHub job may run, and holding one
-page for even that long is the fragile part rather than the run itself. A
-campaign that cannot finish inside it should not be followed from the editor at
-all: launch it, and read it afterwards from the Workflows activity table, which
-lists every campaign with its status and _is_ addressable by URL. No test does
-that yet — no workflow has needed it — and it wants a project that outlives the
-run, since the one a run creates for itself is given back at the end.
+**The wait stays on the page that launched the run.** When that page reloads,
+the test opens the campaign again by its address and goes on waiting
+(`keepCampaign`). A campaign longer than five hours cannot be followed this way:
+launch it, and read it afterwards from the Workflows activity table. No test
+does that yet, because no workflow has needed it, and it wants a project that
+outlives the run, since the one a run creates for itself is given back at the
+end.
 
 A case that names no `completed` is the third option, and the cheapest: the
 campaign is launched and only has to leave `created`. Use it while nobody has

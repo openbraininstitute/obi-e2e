@@ -1,8 +1,10 @@
 /** Signs a user in through Keycloak. */
 
-import type { BrowserContext, Page } from '@playwright/test';
+import * as fs from 'node:fs';
 
-import { authStatePath, credentials, type Role, tokenPath } from './env';
+import type { Page } from '@playwright/test';
+
+import { authStatePath, baseURL, credentials, type Role, tokenPath } from './env';
 
 const LOGIN_FORM = '#kc-form-login';
 const SUBMIT_BUTTON = '#kc-login';
@@ -57,21 +59,56 @@ async function clearRequiredActions(page: Page): Promise<void> {
   }
 }
 
+/**
+ * Plain `fetch`, not `page.request`: Playwright writes a failed request into the
+ * HTML report with its headers, the session cookie among them, and the report of
+ * this repository is public.
+ */
 async function readAccessToken(page: Page, role: Role): Promise<string> {
-  const response = await page.request.get('/api/auth/session');
-  const session = (await response.json()) as { accessToken?: string };
+  const endpoint = new URL('/api/auth/session', baseURL).href;
+  const cookies = await page.context().cookies(endpoint);
+  const response = await fetch(endpoint, {
+    headers: { cookie: cookies.map(({ name, value }) => `${name}=${value}`).join('; ') },
+    signal: AbortSignal.timeout(30_000),
+  });
+  const session = (await response.json()) as { accessToken?: string; error?: string };
 
-  if (!session.accessToken) {
+  // A session the app could not renew still carries its old token, beside the error.
+  if (!session.accessToken || session.error) {
     throw new Error(
-      `No access token in the ${role} user's session. Keys: ${Object.keys(session).join(', ') || 'none'}`
+      `No access token in the ${role} user's session. ` +
+        `Keys: ${Object.keys(session).join(', ') || 'none'}, error: ${session.error ?? 'none'}`
     );
   }
 
   return session.accessToken;
 }
 
+/**
+ * Saves the page's session and access token for the tests that start later and
+ * for the teardown. The app's page renews its own cookies: it reads its session
+ * every two minutes.
+ *
+ * Written beside the file and moved over it, so a test that starts meanwhile
+ * never reads half a file. Cookies only: a later test must not start with what
+ * this page keeps in local storage.
+ */
+export async function saveSession(page: Page, role: Role): Promise<void> {
+  const token = await readAccessToken(page, role);
+  const state = JSON.stringify({ cookies: await page.context().cookies(), origins: [] });
+
+  for (const [file, content] of [
+    [authStatePath(role), state],
+    [tokenPath(role), token],
+  ] as const) {
+    const draft = `${file}.${process.pid}`;
+    await Bun.write(draft, content);
+    fs.renameSync(draft, file);
+  }
+}
+
 /** Signs the user in, then saves its session and access token for the run. */
-export async function signIn(page: Page, context: BrowserContext, role: Role): Promise<void> {
+export async function signIn(page: Page, role: Role): Promise<void> {
   await page.goto('/app/log-in', HTML_PARSED);
   await page.waitForURL('**/auth/realms/**');
 
@@ -89,6 +126,5 @@ export async function signIn(page: Page, context: BrowserContext, role: Role): P
     HTML_PARSED
   );
 
-  await Bun.write(authStatePath(role), JSON.stringify(await context.storageState()));
-  await Bun.write(tokenPath(role), await readAccessToken(page, role));
+  await saveSession(page, role);
 }

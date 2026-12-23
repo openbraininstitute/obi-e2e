@@ -10,7 +10,7 @@ import {
   runsOnThisDeployment,
 } from '@fixtures/scan-config';
 import { scanConfigWords } from '@fixtures/scan-config/activities';
-import { campaignTags, campaignTimeout, runCampaign } from '@fixtures/steps/campaign';
+import { CAMPAIGN_TIMEOUT, campaignTags, runCampaign } from '@fixtures/steps/campaign';
 import { openCircuitDetails } from '@fixtures/steps/circuit-details';
 import { chooseEntities, openWorkflowsHub, startWorkflow } from '@fixtures/steps/workflows';
 import { CREDITS } from '@fixtures/tags';
@@ -26,7 +26,7 @@ const words = scanConfigWords[fixture.activity];
 const NON_VIRTUAL_TYPES = ['biophysical', 'point_process'];
 
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
-test.describe.configure({ timeout: campaignTimeout(fixture) });
+test.describe.configure({ timeout: CAMPAIGN_TIMEOUT });
 
 /** Starts the workflow and picks the parent circuit, leaving the form open. */
 async function openEditor(page: Page, selection = fixture.selection): Promise<void> {

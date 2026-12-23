@@ -86,6 +86,8 @@ export type Summary = {
   totalFailures: number;
   services: ServiceSummary[];
   features: Feature[];
+  /** Tests that passed on a campaign that took longer than expected. */
+  slowRuns?: { title: string; note: string }[];
   credits?: CreditReport;
   /** No report was written at all, so the zeros above mean "unknown", not "passed". */
   noResults?: boolean;

@@ -4,8 +4,8 @@ import { loadSeed, notDeployedHere, runsOnThisDeployment } from '@fixtures/scan-
 import { scanConfigWords } from '@fixtures/scan-config/activities';
 import { addLocationsFromViewer, ScanConfigDriver } from '@fixtures/scan-config/driver';
 import {
+  CAMPAIGN_TIMEOUT,
   campaignTags,
-  campaignTimeout,
   pressGenerate,
   runCampaign,
 } from '@fixtures/steps/campaign';
@@ -25,7 +25,7 @@ const simpleCase = firstCase(fixture);
 
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 
-test.describe.configure({ timeout: campaignTimeout(fixture) });
+test.describe.configure({ timeout: CAMPAIGN_TIMEOUT });
 
 /** Starts the workflow and picks the ME-model, leaving the form open. */
 async function openEditor(page: Page, selection = fixture.selection): Promise<void> {

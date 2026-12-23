@@ -93,7 +93,7 @@ Steps:
 Expected:
 
 - The first simulation leaves "created"
-- It reaches "done" (within 10 minutes)
+- It reaches "done" (10 minutes expected; a later one still passes)
 - Its outputs are exactly: "Task Log", "Recording 0" and "drosophila", the
   spikes of the one population
 - The task log ends with "Task execution completed."
