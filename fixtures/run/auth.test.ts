@@ -13,7 +13,7 @@ const page = {
 const fetched = spyOn(globalThis, 'fetch');
 
 afterEach(() => {
-  fetched.mockReset();
+  fetched.mockRestore();
 });
 
 test('a session the app could not renew is not saved over the good one', async () => {
