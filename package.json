@@ -26,7 +26,7 @@
     "typecheck": "tsc --noEmit",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
-    "check": "bun run format:check && bun run lint && bun run typecheck && bun run site:check && bun run test:unit",
+    "check": "bun run format:check && bun run lint && bun run casebook && bun run typecheck && bun run site:check && bun run test:unit",
     "scenario": "bun scripts/scenario.ts",
     "casebook": "bun tools/casebook/validator/cli.ts",
     "perf": "bun perf/run.ts",

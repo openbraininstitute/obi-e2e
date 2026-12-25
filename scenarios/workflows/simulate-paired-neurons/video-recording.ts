@@ -160,5 +160,5 @@ test('Paired neurons simulation, in one take', { tag: CREDITS }, async ({ page, 
 
   await test.step('The spikes', () => tourSpikes(page, SPIKES));
 
-  await lastFrame(page, PACE);
+  await lastFrame(PACE);
 });

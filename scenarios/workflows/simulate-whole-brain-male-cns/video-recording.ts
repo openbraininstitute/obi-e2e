@@ -370,6 +370,6 @@ test(
       await tourSpikePlayer(page);
     });
 
-    await lastFrame(page, PACE);
+    await lastFrame(PACE);
   }
 );

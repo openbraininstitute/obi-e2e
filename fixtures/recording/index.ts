@@ -14,7 +14,7 @@
  * The hold is Playwright's, awaited inside the action, so no test code sleeps.
  */
 
-import type { Page, PlaywrightWorkerOptions } from '@playwright/test';
+import type { PlaywrightWorkerOptions } from '@playwright/test';
 
 export type Size = { width: number; height: number };
 
@@ -95,11 +95,11 @@ export function film(options: Film): { viewport: Size; video: PlaywrightWorkerOp
  * Keeps the picture as it is for `ms`.
  *
  * A hold for the viewer, not a wait for the app: nothing in the suite waits
- * on a clock for a page to answer, and this is the one `waitForTimeout` in
- * it. A film spends it on its last picture and on each callout's words.
+ * on a clock for a page to answer. A film spends it on its last picture and on
+ * each callout's words.
  */
-export async function hold(page: Page, ms: number): Promise<void> {
-  await page.waitForTimeout(ms);
+export async function hold(ms: number): Promise<void> {
+  await Bun.sleep(ms);
 }
 
 /**
@@ -107,6 +107,6 @@ export async function hold(page: Page, ms: number): Promise<void> {
  * never after the last one, and the video ends with the test, so the result
  * the whole film led up to would show for the length of its assertion.
  */
-export async function lastFrame(page: Page, pace: number): Promise<void> {
-  await hold(page, pace);
+export async function lastFrame(pace: number): Promise<void> {
+  await hold(pace);
 }

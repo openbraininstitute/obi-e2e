@@ -155,7 +155,7 @@ export async function callout(
 
   const shown = await page.screencast.showOverlay(html);
   try {
-    await hold(page, total);
+    await hold(total);
   } finally {
     await shown.dispose();
   }

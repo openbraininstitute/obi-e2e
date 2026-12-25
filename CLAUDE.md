@@ -11,7 +11,7 @@ workers where the `Bun` global does not exist.
 ## Before you finish
 
 ```bash
-bun run check   # oxfmt --check, oxlint, tsc --noEmit
+bun run check   # oxfmt --check, oxlint, scenario files, tsc --noEmit, unit tests
 bun run test    # or a single spec while iterating
 ```
 
