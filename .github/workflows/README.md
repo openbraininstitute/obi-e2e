@@ -48,6 +48,13 @@ person:
 - When staging or production needs a fix before the next web-app release,
   open the same pull request `main` → `release` by hand and merge it.
 
+On that pull request the `release-gate` job of `check.yml` reads every
+`core-web-app #1234` its commits name, and fails when the build staging serves
+does not have one of them (`scripts/ci/release-gate.ts`): the tests that follow
+it would fail every night until it is deployed. Wait for that release, then
+re-run the job. So a commit that follows a web-app change has to name it that
+way; the gate cannot see one that does not.
+
 The first run after the job lands creates `release` from `main`. The reporting
 scripts under `scripts/ci/` run from the branch that was checked out, so a
 change to them reaches staging runs with the next release PR too.

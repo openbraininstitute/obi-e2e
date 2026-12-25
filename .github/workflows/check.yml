@@ -37,3 +37,27 @@ jobs:
         run: bun run browsers
 
       - run: bun run check
+
+  # A test that follows a web-app change fails on staging until staging serves
+  # it (see "Two branches" in README.md). Skipped, so green, on any other base.
+  release-gate:
+    if: github.base_ref == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The whole history: the gate reads the commits release does not have.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+
+      - run: bun install --frozen-lockfile
+
+      - run: bun scripts/ci/release-gate.ts origin/release "$HEAD_SHA"
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          E2E_BASE_URL: ${{ vars.STAGING_APP_URI }}
+          GH_TOKEN: ${{ github.token }}
