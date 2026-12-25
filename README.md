@@ -207,7 +207,7 @@ bun run test:ui                       # Playwright UI mode
 bun run test scenarios/data --shuffle  # random order: finds tests that lean on another's leftovers
 bun run test scenarios/data/atlas --add-reporter=perfetto  # timeline of the run, test-results/perfetto.json, for ui.perfetto.dev
 bun run report                        # open the last HTML report
-bun run check                         # format, lint, types, unit tests
+bun run check                         # format, lint, scenario files, types, unit tests
 ```
 
 ## What a run does
