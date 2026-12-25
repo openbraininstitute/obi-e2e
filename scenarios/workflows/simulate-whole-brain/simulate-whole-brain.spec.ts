@@ -48,7 +48,7 @@ test.describe('Whole brain simulation', () => {
 
   for (const configuration of fixture.cases) {
     test(
-      `Configure a simulation without generating it: ${configuration.name}`,
+      `Configure a whole brain simulation without generating it: ${configuration.name}`,
       { tag: campaignTags(configuration) },
       async ({ page }) => {
         await openEditor(page, configuration.selection);
