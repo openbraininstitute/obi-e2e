@@ -77,7 +77,7 @@ export function successor(env: NodeJS.ProcessEnv): 'merge' | 'restart' | 'none' 
 }
 
 /** A read that fails is not a change: the next one decides. */
-async function served(baseUrl: string): Promise<Build | null> {
+export async function served(baseUrl: string): Promise<Build | null> {
   const answer = await requestJson<Served>(new URL('/app/version', baseUrl).href);
   return Result.isError(answer) ? null : describeBuild(answer.value);
 }
