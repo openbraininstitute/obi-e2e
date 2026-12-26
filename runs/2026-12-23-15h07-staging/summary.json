@@ -1,0 +1,781 @@
+{
+  "passed": 313,
+  "failed": 60,
+  "flaky": 0,
+  "skipped": 15,
+  "durationMs": 3443692,
+  "environment": "staging",
+  "baseUrl": "https://staging.openbraininstitute.org",
+  "browser": "chromium",
+  "commit": "0a260b2fb0117041e51eda170ec64461047de968",
+  "runUrl": "https://github.com/openbraininstitute/obi-e2e/actions/runs/51359384536",
+  "reportUrl": "",
+  "trigger": "Scheduled",
+  "failures": [
+    {
+      "title": "scenarios/data/cell-morphology/browse/browse.spec.ts › Morphology listing › The Morphology table offers no columns beyond these",
+      "section": "data",
+      "file": "scenarios/data/cell-morphology/browse/browse.spec.ts",
+      "line": 76,
+      "project": "private",
+      "error": "Error: expect(locator).toBeChecked() failed"
+    },
+    {
+      "title": "scenarios/data/cell-morphology/browse/browse.spec.ts › Morphology listing › Add a hidden column to the Morphology table",
+      "section": "data",
+      "file": "scenarios/data/cell-morphology/browse/browse.spec.ts",
+      "line": 96,
+      "project": "private",
+      "error": "TimeoutError: click: Timeout 30000ms exceeded."
+    },
+    {
+      "title": "scenarios/data/cell-morphology/browse/browse.spec.ts › Morphology listing › Show only my project's morphologies",
+      "section": "data",
+      "file": "scenarios/data/cell-morphology/browse/browse.spec.ts",
+      "line": 152,
+      "project": "private",
+      "error": "Error: expect(locator).toHaveAttribute(expected) failed"
+    },
+    {
+      "title": "scenarios/data/circuit/browse/browse.spec.ts › Circuit listing › The Circuit table offers no columns beyond these",
+      "section": "data",
+      "file": "scenarios/data/circuit/browse/browse.spec.ts",
+      "line": 87,
+      "project": "private",
+      "error": "Error: expect(locator).toBeChecked() failed"
+    },
+    {
+      "title": "scenarios/data/circuit/browse/browse.spec.ts › Circuit listing › Add a hidden column to the Circuit table",
+      "section": "data",
+      "file": "scenarios/data/circuit/browse/browse.spec.ts",
+      "line": 107,
+      "project": "private",
+      "error": "TimeoutError: click: Timeout 30000ms exceeded."
+    },
+    {
+      "title": "scenarios/virtual-labs/notebooks/notebooks.spec.ts › Notebooks › See the notebooks the platform publishes",
+      "section": "virtual-labs",
+      "file": "scenarios/virtual-labs/notebooks/notebooks.spec.ts",
+      "line": 38,
+      "project": "private",
+      "error": "Error: expect(locator).toHaveAttribute(expected) failed"
+    },
+    {
+      "title": "scenarios/virtual-labs/notebooks/notebooks.spec.ts › Notebooks › Switching to my project's notebooks",
+      "section": "virtual-labs",
+      "file": "scenarios/virtual-labs/notebooks/notebooks.spec.ts",
+      "line": 132,
+      "project": "private",
+      "error": "Error: The click never took: the page did not answer it."
+    },
+    {
+      "title": "scenarios/workflows/build-circuit-synaptic-physiology/build-circuit-synaptic-physiology.spec.ts › Circuit synaptic physiology build › Simulate the circuit the build registered",
+      "section": "workflows",
+      "file": "scenarios/workflows/build-circuit-synaptic-physiology/build-circuit-synaptic-physiology.spec.ts",
+      "line": 60,
+      "project": "credits",
+      "error": "Error: The click never took: the page did not answer it.",
+      "cause": "obi-one took 90.5 s to answer GET /declared/task/01a2a383-9fd6-75e4-afb0-e99eadf0ecd6/stream"
+    },
+    {
+      "title": "scenarios/workflows/extract-circuit/allen-v1/allen-v1.spec.ts › Circuit extraction from Allen-V1 › The form will not launch until it is complete",
+      "section": "workflows",
+      "file": "scenarios/workflows/extract-circuit/allen-v1/allen-v1.spec.ts",
+      "line": 44,
+      "project": "credits",
+      "error": "Error: The click never took: the page did not answer it."
+    },
+    {
+      "title": "scenarios/workflows/extract-circuit/allen-v1/allen-v1.spec.ts › Circuit extraction from Allen-V1 › Generate an extraction campaign and launch it: the point neurons with IDs 80000 to 80019",
+      "section": "workflows",
+      "file": "scenarios/workflows/extract-circuit/allen-v1/allen-v1.spec.ts",
+      "line": 51,
+      "project": "credits",
+      "error": "Error: The click never took: the page did not answer it."
+    },
+    {
+      "title": "scenarios/workflows/extract-circuit/allen-v1/allen-v1.spec.ts › Circuit extraction from Allen-V1 › Generate an extraction campaign and launch it: 1% of the biophysical and 1% of the point neurons, combined",
+      "section": "workflows",
+      "file": "scenarios/workflows/extract-circuit/allen-v1/allen-v1.spec.ts",
+      "line": 51,
+      "project": "credits",
+      "error": "Error: The click never took: the page did not answer it."
+    },
+    {
+      "title": "scenarios/workflows/extract-circuit/nbs1/nbs1.spec.ts › Circuit extraction from nbS1 › The form will not launch until it is complete",
+      "section": "workflows",
+      "file": "scenarios/workflows/extract-circuit/nbs1/nbs1.spec.ts",
+      "line": 30,
+      "project": "credits",
+      "error": "Error: The click never took: the page did not answer it."
+    }
+  ],
+  "totalFailures": 60,
+  "services": [
+    {
+      "key": "entitycore",
+      "label": "Entity core",
+      "version": "2026.12.6",
+      "status": "healthy"
+    },
+    {
+      "key": "virtual-lab",
+      "label": "Virtual lab manager",
+      "version": "2026.12.11.1",
+      "status": "healthy"
+    },
+    {
+      "key": "obi-one",
+      "label": "OBI One",
+      "version": "2026.12.15",
+      "status": "healthy"
+    },
+    {
+      "key": "circuit",
+      "label": "Circuit",
+      "version": "2026.9.2",
+      "status": "healthy"
+    },
+    {
+      "key": "notebook",
+      "label": "Notebook service",
+      "version": "2026.12.11-1",
+      "status": "healthy"
+    },
+    {
+      "key": "thumbnail",
+      "label": "Thumbnail generation",
+      "version": "2026.12.10.2",
+      "status": "healthy"
+    },
+    {
+      "key": "simulator",
+      "label": "Small scale simulator",
+      "version": "2026.12.22.1",
+      "status": "healthy"
+    },
+    {
+      "key": "ai-agent",
+      "label": "AI agent",
+      "version": "0.7.0",
+      "status": "healthy"
+    },
+    {
+      "key": "auth-manager",
+      "label": "Auth manager",
+      "version": "2026.08.05.1",
+      "status": "healthy"
+    },
+    {
+      "key": "logbook",
+      "label": "Logbook",
+      "version": "2026.12.23.1",
+      "status": "healthy"
+    },
+    {
+      "key": "launch-system",
+      "label": "Launch system",
+      "status": "skipped",
+      "problem": "reachable only inside the VPC"
+    }
+  ],
+  "features": [
+    {
+      "name": "Bouton density listing",
+      "section": "data",
+      "passed": 6,
+      "failed": 2,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 104681
+    },
+    {
+      "name": "Circuit listing",
+      "section": "data",
+      "passed": 7,
+      "failed": 2,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 197138
+    },
+    {
+      "name": "Data page",
+      "section": "data",
+      "passed": 2,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 8418
+    },
+    {
+      "name": "Data types",
+      "section": "data",
+      "passed": 3,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 59647
+    },
+    {
+      "name": "E-model listing",
+      "section": "data",
+      "passed": 7,
+      "failed": 2,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 138695
+    },
+    {
+      "name": "EM mesh listing",
+      "section": "data",
+      "passed": 7,
+      "failed": 2,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 138838
+    },
+    {
+      "name": "Filtering a listing",
+      "section": "data",
+      "passed": 5,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 32212
+    },
+    {
+      "name": "Ion channel electrophysiology listing",
+      "section": "data",
+      "passed": 7,
+      "failed": 2,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 156751
+    },
+    {
+      "name": "Ion channel listing",
+      "section": "data",
+      "passed": 3,
+      "failed": 1,
+      "flaky": 0,
+      "skipped": 2,
+      "durationMs": 137683
+    },
+    {
+      "name": "Ion channel model listing",
+      "section": "data",
+      "passed": 7,
+      "failed": 2,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 129931
+    },
+    {
+      "name": "ME-model listing",
+      "section": "data",
+      "passed": 8,
+      "failed": 2,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 144855
+    },
+    {
+      "name": "Microcircuit listing",
+      "section": "data",
+      "passed": 6,
+      "failed": 1,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 96600
+    },
+    {
+      "name": "Morphology listing",
+      "section": "data",
+      "passed": 7,
+      "failed": 3,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 182538
+    },
+    {
+      "name": "Neuron density listing",
+      "section": "data",
+      "passed": 7,
+      "failed": 2,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 151837
+    },
+    {
+      "name": "on the Data page",
+      "section": "data",
+      "passed": 12,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 99399
+    },
+    {
+      "name": "Paired neurons listing",
+      "section": "data",
+      "passed": 3,
+      "failed": 1,
+      "flaky": 0,
+      "skipped": 2,
+      "durationMs": 179170
+    },
+    {
+      "name": "Single cell electrophysiology listing",
+      "section": "data",
+      "passed": 7,
+      "failed": 2,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 139594
+    },
+    {
+      "name": "Single neuron (legacy) listing",
+      "section": "data",
+      "passed": 3,
+      "failed": 1,
+      "flaky": 0,
+      "skipped": 2,
+      "durationMs": 209665
+    },
+    {
+      "name": "Single neuron listing",
+      "section": "data",
+      "passed": 6,
+      "failed": 1,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 95324
+    },
+    {
+      "name": "Small microcircuit listing",
+      "section": "data",
+      "passed": 6,
+      "failed": 1,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 82358
+    },
+    {
+      "name": "Synapse per connection listing",
+      "section": "data",
+      "passed": 6,
+      "failed": 2,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 114914
+    },
+    {
+      "name": "Synaptome (legacy) listing",
+      "section": "data",
+      "passed": 6,
+      "failed": 2,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 119815
+    },
+    {
+      "name": "Synaptome (legacy) listing",
+      "section": "data",
+      "passed": 3,
+      "failed": 1,
+      "flaky": 0,
+      "skipped": 2,
+      "durationMs": 208530
+    },
+    {
+      "name": "Synaptome listing",
+      "section": "data",
+      "passed": 7,
+      "failed": 1,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 108392
+    },
+    {
+      "name": "Synaptome listing",
+      "section": "data",
+      "passed": 3,
+      "failed": 1,
+      "flaky": 0,
+      "skipped": 2,
+      "durationMs": 173709
+    },
+    {
+      "name": "Synthesized morphology listing",
+      "section": "data",
+      "passed": 7,
+      "failed": 2,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 193370
+    },
+    {
+      "name": "The atlas and its neuron counts",
+      "section": "data",
+      "passed": 4,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 137653
+    },
+    {
+      "name": "What the listing remembers",
+      "section": "data",
+      "passed": 4,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 65084
+    },
+    {
+      "name": "Whole brain circuit listing",
+      "section": "data",
+      "passed": 4,
+      "failed": 2,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 106815
+    },
+    {
+      "name": "About page",
+      "section": "site",
+      "passed": 5,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 21400
+    },
+    {
+      "name": "Contact page",
+      "section": "site",
+      "passed": 2,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 3123
+    },
+    {
+      "name": "Features page",
+      "section": "site",
+      "passed": 4,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 10674
+    },
+    {
+      "name": "Home page",
+      "section": "site",
+      "passed": 12,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 45888
+    },
+    {
+      "name": "Legal pages",
+      "section": "site",
+      "passed": 6,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 9073
+    },
+    {
+      "name": "Mission page",
+      "section": "site",
+      "passed": 3,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 10791
+    },
+    {
+      "name": "News page",
+      "section": "site",
+      "passed": 3,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 5513
+    },
+    {
+      "name": "Our story",
+      "section": "site",
+      "passed": 2,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 2125
+    },
+    {
+      "name": "Pricing page",
+      "section": "site",
+      "passed": 6,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 11767
+    },
+    {
+      "name": "Site footer",
+      "section": "site",
+      "passed": 13,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 41516
+    },
+    {
+      "name": "Site navigation",
+      "section": "site",
+      "passed": 24,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 78059
+    },
+    {
+      "name": "Team page",
+      "section": "site",
+      "passed": 3,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 3835
+    },
+    {
+      "name": "Notebooks",
+      "section": "virtual-labs",
+      "passed": 6,
+      "failed": 2,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 137804
+    },
+    {
+      "name": "OBI Assistant",
+      "section": "virtual-labs",
+      "passed": 3,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 25509
+    },
+    {
+      "name": "Onboarding user",
+      "section": "virtual-labs",
+      "passed": 6,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 32585
+    },
+    {
+      "name": "Project credits",
+      "section": "virtual-labs",
+      "passed": 3,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 1,
+      "durationMs": 49364
+    },
+    {
+      "name": "Brain region simulation",
+      "section": "workflows",
+      "passed": 0,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 1,
+      "durationMs": 0
+    },
+    {
+      "name": "Circuit extraction from Allen-V1",
+      "section": "workflows",
+      "passed": 0,
+      "failed": 17,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 868763
+    },
+    {
+      "name": "Circuit synaptic physiology build",
+      "section": "workflows",
+      "passed": 3,
+      "failed": 1,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 479596
+    },
+    {
+      "name": "Circuit synaptic physiology build of a synaptome",
+      "section": "workflows",
+      "passed": 1,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 100053
+    },
+    {
+      "name": "E-model optimization",
+      "section": "workflows",
+      "passed": 0,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 1,
+      "durationMs": 0
+    },
+    {
+      "name": "EM mesh skeletonization",
+      "section": "workflows",
+      "passed": 0,
+      "failed": 2,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 101945
+    },
+    {
+      "name": "Extracellular recording array build",
+      "section": "workflows",
+      "passed": 1,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 272339
+    },
+    {
+      "name": "Intracellular e-feature extraction",
+      "section": "workflows",
+      "passed": 2,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 200438
+    },
+    {
+      "name": "Ion channel simulation",
+      "section": "workflows",
+      "passed": 2,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 83996
+    },
+    {
+      "name": "Microcircuit simulation",
+      "section": "workflows",
+      "passed": 1,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 11260
+    },
+    {
+      "name": "Microcircuit simulation of layer 4",
+      "section": "workflows",
+      "passed": 2,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 79094
+    },
+    {
+      "name": "Paired neurons simulation",
+      "section": "workflows",
+      "passed": 2,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 74764
+    },
+    {
+      "name": "Single neuron simulation",
+      "section": "workflows",
+      "passed": 3,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 128666
+    },
+    {
+      "name": "Small microcircuit simulation",
+      "section": "workflows",
+      "passed": 2,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 200043
+    },
+    {
+      "name": "Synaptome build",
+      "section": "workflows",
+      "passed": 11,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 306524
+    },
+    {
+      "name": "Synaptome simulation",
+      "section": "workflows",
+      "passed": 2,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 77217
+    },
+    {
+      "name": "Whole brain simulation",
+      "section": "workflows",
+      "passed": 0,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 1,
+      "durationMs": 0
+    },
+    {
+      "name": "Whole brain simulation of the male CNS",
+      "section": "workflows",
+      "passed": 2,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 244974
+    },
+    {
+      "name": "Workflow activities",
+      "section": "workflows",
+      "passed": 4,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 1,
+      "durationMs": 25634
+    },
+    {
+      "name": "Workflows page",
+      "section": "workflows",
+      "passed": 4,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "durationMs": 16428
+    }
+  ],
+  "credits": {
+    "labBalance": 58221.3,
+    "required": 2000,
+    "variable": "E2E_PROJECT_CREDITS",
+    "projectId": "c5f9169d-fd87-47eb-a392-38268fc78ac9",
+    "assigned": 2000,
+    "remaining": 1905.5,
+    "spent": 94.5,
+    "reversed": "ok",
+    "returned": 1905.5,
+    "removed": "ok"
+  }
+}
