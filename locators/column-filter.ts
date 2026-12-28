@@ -21,8 +21,10 @@ export function columnFilter(page: Page) {
     max: panel.getByTestId('column-filter-max').or(panel.getByPlaceholder('Max')),
 
     search: panel.getByTestId('column-filter-search').or(panel.getByPlaceholder('Search…')),
-    options: panel.getByTestId('column-filter-option').or(panel.locator('label')),
+    options: panel.getByTestId('column-filter-option'),
     optionCount: (option: Locator) => option.getByTestId('column-filter-option-count'),
+    noOptions: panel.getByTestId('column-filter-no-options'),
+    optionsError: panel.getByTestId('column-filter-options-error'),
     selectAll: panel
       .getByTestId('column-filter-select-all')
       .or(panel.getByRole('button', { name: 'Select all' })),
