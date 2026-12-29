@@ -173,6 +173,7 @@ export async function checkFilter(page: Page, column: string): Promise<void> {
       applied = true;
 
       let expected = Number.NaN;
+      let offered = 0;
 
       await inPanel(
         page,
@@ -181,6 +182,7 @@ export async function checkFilter(page: Page, column: string): Promise<void> {
           // first(): any option works for this check.
           const option = opened.options.first();
           await expect(option).toBeVisible({ timeout: 10_000 });
+          offered = await opened.options.count();
 
           const badge = opened.optionCount(option);
           const shown =
@@ -207,6 +209,20 @@ export async function checkFilter(page: Page, column: string): Promise<void> {
           `the "${column}" facet promised ${expected} results`
         );
       }
+
+      // A picked list keeps its other values. The facets request is separate
+      // from the rows request: when it fails, the count stays right and every
+      // facet list comes back empty or in error.
+      await inPanel(
+        page,
+        column,
+        async (opened) => {
+          await expect(opened.options).toHaveCount(offered, { timeout: 10_000 });
+          await expect(opened.noOptions).toBeHidden();
+          await expect(opened.optionsError).toBeHidden();
+        },
+        `after a pick, the "${column}" facet no longer offered its ${offered} options`
+      );
       break;
     }
 
