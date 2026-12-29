@@ -161,7 +161,8 @@ format:
 format-check:
 	$(call run_step,check formatting,./node_modules/.bin/oxfmt --check .)
 
-check: format-check lint typecheck test-unit
+check:
+	$(call run_step,run every check,bun run check)
 
 perf:
 	$(call run_step,run lighthouse checks,bun perf/run.ts $(COMMAND_ARGS))
