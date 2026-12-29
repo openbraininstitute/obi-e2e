@@ -151,6 +151,9 @@ jobs:
         run: nohup bun scripts/ci/app-version.ts watch > app-version-watch.log 2>&1 &
 
       - name: Run the slow campaigns
+        env:
+          # To read the release day of each service from GitHub. See `releaseDay` in api/health.ts.
+          GITHUB_TOKEN: ${{ github.token }}
         run: bun run test --project=slow
 
       - name: Stop watching

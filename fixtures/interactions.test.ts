@@ -1,13 +1,13 @@
 /**
- * Tests `untilResponsive` on a page with a blocked main thread. A busy loop replaces the real WebGL
- * viewer, so the result is repeatable.
+ * Tests `untilResponsive` on a page with a blocked main thread, and `clickUntil` on a page with and
+ * without its button. A busy loop replaces the real WebGL viewer, so the result is repeatable.
  */
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
 import { type Browser, chromium, type Page } from '@playwright/test';
 
-import { untilResponsive } from './interactions';
+import { clickUntil, untilResponsive } from './interactions';
 
 let browser: Browser;
 let page: Page;
@@ -62,4 +62,30 @@ describe('untilResponsive', () => {
     await page.setContent(busy(700, 20));
     await expect(untilResponsive(page, 2_000)).rejects.toThrow('The page never came back');
   });
+});
+
+describe('clickUntil', () => {
+  const PANEL = `
+    <button onclick="document.querySelector('p').hidden = false">Open</button>
+    <p hidden>Panel</p>`;
+
+  test('clicks, and returns once what the click opens is on screen', async () => {
+    await page.setContent(PANEL);
+    await clickUntil(page.getByRole('button', { name: 'Open' }), page.getByText('Panel'));
+    expect(await page.getByText('Panel').isVisible()).toBe(true);
+  });
+
+  test(
+    'says the button is missing, not that the page ignored a click',
+    async () => {
+      // A build that does not have the button at all.
+      await page.setContent('<p hidden>Panel</p>');
+      await expect(
+        clickUntil(page.getByRole('button', { name: 'Open' }), page.getByText('Panel'))
+      ).rejects.toThrow('Nothing to click');
+    },
+    // Without a config, Playwright's assertion timeout is 5 s, the same as Bun's default test
+    // timeout.
+    15_000
+  );
 });

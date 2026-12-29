@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 /**
- * Labels in the category picker.
+ * Values of the category filter, in order.
  *
  * "Validate" is missing because the `emodel-validation` feature flag hides it by default.
  */
@@ -13,30 +13,25 @@ export const CATEGORY_OPTIONS = [
   'Optimize',
 ] as const;
 
-/** Types in the type picker for "Build", each with its group. */
-export const BUILD_TYPES = [
-  { group: 'Subcellular', type: 'Ion channel' },
-  { group: 'Cellular', type: 'Single neuron' },
-  { group: 'Circuit', type: 'Electron microscopy circuit' },
-] as const;
-
-/** Types in the type picker for "Simulate". */
-export const SIMULATE_TYPES = ['Ion channel', 'Single neuron', 'Synaptome'] as const;
-
-/** Locators of the category and type pickers above the activity table. */
-export function activityFilters(page: Page) {
-  const selector = page.getByTestId('workflow-category-and-type-selector');
+/** Locators of the table of activities. */
+export function activityTable(page: Page) {
+  const table = page.getByTestId('workflow-activities-table');
 
   return {
-    selector,
-    table: page.getByTestId('workflow-activities-table'),
-
-    category: page.getByTestId('workflow-category-filter'),
-    type: page.getByTestId('workflow-type-filter'),
-
-    option: (label: string) => page.getByRole('option', { name: label, exact: true }),
-    options: page.getByRole('option'),
-    // Exact match: "Cellular" would also match "Subcellular".
-    group: (label: string) => page.getByRole('group', { name: label, exact: true }),
+    table,
+    // The table has two header rows, so match only the rows with cells.
+    entries: table.getByRole('row').filter({ has: page.getByRole('gridcell') }),
+    /** The cells of one column, by the id the app gives the column. */
+    cells: (column: 'category' | 'type') =>
+      table.getByRole('gridcell').and(page.locator(`[col-id="${column}"]`)),
+    /**
+     * What can be done with one activity.
+     *
+     * The grid pins the "Actions" column, and draws its cells in a second row with the same id.
+     */
+    actions: (rowId: string) =>
+      table.locator(`[role="row"][row-id="${rowId}"]`).getByTestId(/^workflow-activity-action-/),
+    // first(): an empty grid says it twice, once for screen readers.
+    empty: table.getByText('No entities to show').first(),
   };
 }

@@ -1,14 +1,14 @@
 # Workflow activities
 
-The list of what a project has launched. Two pickers filter it: one for the
-category, one for the type within that category.
+The list of what a project has launched. One table holds the activities of every
+category and type, and its columns filter it (core-web-app #2248).
 
 If the project has launched nothing, the table is empty, and the cases that need
 an entry skip.
 
 User: authenticated
 
-## Both pickers are offered above the table
+## The list can be searched and filtered
 
 Precondition:
 
@@ -16,16 +16,16 @@ Precondition:
 
 Steps:
 
-1. Look above the list of activities
+1. Look at the list of activities
 
 Expected:
 
-- There is a picker for the category
-- There is a picker for the type
+- The "Category" column has a filter
+- The "Type" column has a filter
 - There is a box to search activities by name
 - There is a way to filter the columns
 
-## The category picker offers all five categories
+## The category filter offers all five categories
 
 Precondition:
 
@@ -33,7 +33,7 @@ Precondition:
 
 Steps:
 
-1. Open the category picker
+1. Open the filter of the "Category" column
 
 Expected:
 
@@ -45,38 +45,36 @@ Expected:
 - Nothing else is offered: "Validate" sits behind the `emodel-validation`
   feature flag, off by default (core-web-app #2034)
 
-## The type picker offers the types of the chosen category
+## The type filter offers the types that were launched
 
 Precondition:
 
-1. On the Workflows page, with "Build" chosen
+1. On the Workflows page, with an activity listed
 
 Steps:
 
-1. Open the type picker
+1. Open the filter of the "Type" column
 
 Expected:
 
-- "Ion channel" is offered under "Subcellular"
-- "Single neuron" is offered under "Cellular"
-- "Electron microscopy circuit" is offered under "Circuit"
+- The type of the first activity is offered, after its category, such as
+  "Simulate · Single neuron"
 
-## Choosing another category changes the type picker
+## Choosing a category lists only its activities
 
 Precondition:
 
-1. On the Workflows page, with "Build" chosen
+1. On the Workflows page
 
 Steps:
 
-1. Note which type is chosen
-2. Choose the "Simulate" category
+1. Open the filter of the "Category" column
+2. Choose "Simulate"
 
 Expected:
 
-- The category chosen is "Simulate"
-- The table is still showing
-- The type chosen is one that "Simulate" offers
+- Every activity listed has the category "Simulate"
+- The filter shows that "Simulate" is chosen
 
 ## An activity offers what can be done with it
 

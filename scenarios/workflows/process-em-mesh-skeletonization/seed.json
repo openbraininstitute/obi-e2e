@@ -40,11 +40,7 @@
           "outputs": ["Task Log", "Skeletonized morphology"],
           "within": 30,
           "views": {
-            "Skeletonized morphology": {
-              "Brain Region": "Temporal lobe",
-              "Species": "Homo sapiens",
-              "Lifecycle status": "Active"
-            }
+            "Skeletonized morphology": ["EM mesh", "Spines", "All arbors"]
           }
         }
       }

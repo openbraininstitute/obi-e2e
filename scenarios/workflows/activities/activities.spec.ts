@@ -2,101 +2,102 @@ import { clickUntil } from '@fixtures/interactions';
 import { routes } from '@fixtures/routes';
 import { AUTHENTICATED } from '@fixtures/tags';
 import { expect, test } from '@fixtures/test';
+import { columnFilter } from '@locators/column-filter';
 import { entityListing } from '@locators/listing';
-import { workflowsHub } from '@locators/workflows';
+import type { Page } from '@playwright/test';
 
-import { activityFilters, BUILD_TYPES, CATEGORY_OPTIONS, SIMULATE_TYPES } from './locators';
+import { activityTable, CATEGORY_OPTIONS } from './locators';
+
+/** Skips the test when the project has launched nothing. Waits for the table to load first. */
+async function needsAnActivity(page: Page): Promise<void> {
+  const { entries, empty } = activityTable(page);
+
+  // first(): any entry proves that the table has loaded.
+  await expect(entries.first().or(empty)).toBeVisible();
+  test.skip(
+    (await entries.count()) === 0,
+    'This project has launched nothing, so there is no activity to check.'
+  );
+}
 
 test.describe('Workflow activities', () => {
   test.beforeEach(async ({ page, workspace }) => {
     await page.goto(routes.workflows(workspace.labId, workspace.projectId));
-    await expect(activityFilters(page).table).toBeVisible();
+    await expect(activityTable(page).table).toBeVisible();
   });
 
-  test('Both pickers are offered above the table', { tag: AUTHENTICATED }, async ({ page }) => {
-    const filters = activityFilters(page);
+  test('The list can be searched and filtered', { tag: AUTHENTICATED }, async ({ page }) => {
+    const filter = columnFilter(page);
     const listing = entityListing(page);
 
-    await expect(filters.category).toBeVisible();
-    await expect(filters.type).toBeVisible();
+    await expect(filter.trigger('Category')).toBeVisible();
+    await expect(filter.trigger('Type')).toBeVisible();
     await expect(listing.search).toBeVisible();
     await expect(listing.filters).toBeVisible();
   });
 
   test(
-    'The category picker offers all five categories',
+    'The category filter offers all five categories',
     { tag: AUTHENTICATED },
     async ({ page }) => {
-      const filters = activityFilters(page);
+      const filter = columnFilter(page);
 
-      // Deployments older than core-web-app #1968 hide Extract behind a feature flag.
-      const extract = workflowsHub(page).category('extract');
-      await expect(workflowsHub(page).category('build')).toBeVisible();
-      test.skip(
-        (await extract.count()) === 0,
-        'Extract is still behind a feature flag on this deployment (ungated by core-web-app #1968).'
-      );
+      // first(): any choice proves that the filter is open.
+      await clickUntil(filter.trigger('Category'), filter.choices.first());
 
-      await clickUntil(filters.category, filters.options.first());
-
-      await expect(filters.options).toHaveCount(CATEGORY_OPTIONS.length);
-      for (const category of CATEGORY_OPTIONS) {
-        await expect(filters.option(category)).toBeVisible();
-      }
+      await expect(filter.choices).toHaveText([...CATEGORY_OPTIONS]);
     }
   );
 
   test(
-    'The type picker offers the types of the chosen category',
+    'The type filter offers the types that were launched',
     { tag: AUTHENTICATED },
     async ({ page }) => {
-      const filters = activityFilters(page);
+      await needsAnActivity(page);
+      const { cells } = activityTable(page);
+      const filter = columnFilter(page);
 
-      await expect(filters.category).toHaveText('Build');
-      await clickUntil(filters.type, filters.options.first());
+      // first(): the newest activity. Any activity works for this check.
+      const category = (await cells('category').first().innerText()).trim();
+      const type = (await cells('type').first().innerText()).trim();
 
-      for (const { group, type } of BUILD_TYPES) {
-        await expect(filters.group(group)).toBeVisible();
-        await expect(
-          filters.group(group).getByRole('option', { name: type, exact: true })
-        ).toBeVisible();
-      }
+      // first(): any choice proves that the filter is open.
+      await clickUntil(filter.trigger('Type'), filter.choices.first());
+
+      await expect(filter.choices.filter({ hasText: `${category} · ${type}` })).toBeVisible();
     }
   );
 
   test(
-    'Choosing another category changes the type picker',
+    'Choosing a category lists only its activities',
     { tag: AUTHENTICATED },
     async ({ page }) => {
-      const filters = activityFilters(page);
+      const { cells, empty, entries } = activityTable(page);
+      const filter = columnFilter(page);
+      const simulate = filter.choices.filter({ hasText: 'Simulate' });
 
-      await expect(filters.category).toHaveText('Build');
-      const wasType = await filters.type.innerText();
+      await clickUntil(filter.trigger('Category'), simulate);
+      await simulate.click();
 
-      await clickUntil(filters.category, filters.option('Simulate'));
-      await filters.option('Simulate').click();
+      await expect(cells('category').filter({ hasNotText: 'Simulate' })).toHaveCount(0);
+      // first(): any entry proves that the table has loaded.
+      await expect(entries.first().or(empty)).toBeVisible();
 
-      await expect(filters.category).toHaveText('Simulate');
-      await expect(filters.table).toBeVisible();
-
-      const nowType = (await filters.type.innerText()).trim();
-      expect(SIMULATE_TYPES).toContain(nowType);
-      expect(nowType).not.toBe(wasType.trim());
+      await clickUntil(filter.trigger('Category'), simulate);
+      await expect(simulate).toHaveAttribute('aria-pressed', 'true');
     }
   );
 
   test('An activity offers what can be done with it', { tag: AUTHENTICATED }, async ({ page }) => {
-    const filters = activityFilters(page);
+    await needsAnActivity(page);
 
-    // The table has two header rows, so count only the rows with cells.
-    const entries = filters.table.getByRole('row').filter({ has: page.getByRole('gridcell') });
-    const count = await entries.count();
-    test.skip(count === 0, 'This project has launched nothing, so there is no activity to act on.');
-
+    // first(): the newest activity. Any activity works for this check.
+    const { actions, entries } = activityTable(page);
     const first = entries.first();
     await first.click();
 
-    const actions = first.getByTestId(/^workflow-activity-action-/);
-    await expect(actions.first()).toBeVisible();
+    const rowId = await first.getAttribute('row-id');
+    // first(): one action is enough.
+    await expect(actions(rowId ?? '').first()).toBeVisible();
   });
 });

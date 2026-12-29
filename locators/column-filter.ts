@@ -23,6 +23,8 @@ export function columnFilter(page: Page) {
 
     search: panel.getByTestId('column-filter-search').or(panel.getByPlaceholder('Search…')),
     options: panel.getByTestId('column-filter-option').or(panel.locator('label')),
+    /** The values of a filter that takes one value and applies it on click (core-web-app #2247). */
+    choices: panel.getByTestId('column-filter-choice'),
     optionCount: (option: Locator) => option.getByTestId('column-filter-option-count'),
     selectAll: panel
       .getByTestId('column-filter-select-all')

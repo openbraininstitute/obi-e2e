@@ -8,6 +8,13 @@ export type Service = {
   baseUrl: string;
   healthUrl: string;
   versionUrl?: string;
+  /**
+   * Public GitHub repository whose tag of this version gives the release day.
+   *
+   * Set only where the version does not hold the day: entitycore `2026.12.7` was released on
+   * 23 December.
+   */
+  repo?: string;
   /** True when the service is reachable only from inside the VPC, so it cannot be checked. */
   vpcOnly: boolean;
 };
@@ -19,6 +26,7 @@ type Definition = {
   path: string;
   health?: string;
   version?: string;
+  repo?: string;
   vpcOnly?: boolean;
   healthBase?: (baseUrl: string) => string;
 };
@@ -30,6 +38,7 @@ const DEFINITIONS: Definition[] = [
     envVar: 'ENTITY_CORE_URL',
     path: '/entitycore',
     version: '/version',
+    repo: 'openbraininstitute/entitycore',
   },
   {
     key: 'virtual-lab',
@@ -44,6 +53,7 @@ const DEFINITIONS: Definition[] = [
     envVar: 'OBI_ONE_URL',
     path: '/obi-one',
     version: '/version',
+    repo: 'openbraininstitute/obi-one',
   },
   {
     key: 'circuit',
@@ -51,6 +61,7 @@ const DEFINITIONS: Definition[] = [
     envVar: 'CELL_API_URL',
     path: '/circuit',
     version: '/version',
+    repo: 'openbraininstitute/sonata-cell-position',
   },
   {
     key: 'notebook',
@@ -124,6 +135,7 @@ export function services(): Service[] {
       baseUrl,
       healthUrl: `${healthBase}${definition.health ?? '/health'}`,
       versionUrl: definition.version ? `${healthBase}${definition.version}` : undefined,
+      repo: definition.repo,
       vpcOnly: definition.vpcOnly ?? false,
     };
   });

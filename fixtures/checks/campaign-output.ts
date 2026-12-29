@@ -143,13 +143,21 @@ export async function checkCompletedOutput(
   }
 }
 
+/**
+ * Maximum time for a file's pane to show its content, in milliseconds.
+ *
+ * Longer than the assertion timeout, because the app may first have to build what it shows: the
+ * service packs a skeletonized morphology when it is first opened.
+ */
+const VIEW_LOADS_WITHIN = 5 * 60_000;
+
 /** Checks the open file: a list is text in the pane, a mapping is the properties on its card. */
 async function checkView(page: Page, shown: ScanConfigView): Promise<void> {
   const results = scanConfigResults(page);
 
   if (Array.isArray(shown)) {
     for (const text of shown) {
-      await expect(results.fileView).toContainText(text);
+      await expect(results.fileView).toContainText(text, { timeout: VIEW_LOADS_WITHIN });
     }
     return;
   }

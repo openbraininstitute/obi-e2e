@@ -44,11 +44,9 @@ test.describe('OBI Assistant', () => {
 
     await panel.close.click();
 
-    await expect(panel.closeQuestion).toContainText('Do you want to close the assistant?');
-
-    await panel.confirmClose.click();
-
-    await expect(panel.question).toBeHidden();
+    // A closed panel stays on the page, moved outside the window, so it is never "hidden".
+    await expect(panel.open).toHaveAttribute('aria-expanded', 'false');
+    await expect(panel.question).not.toBeInViewport();
     await expect(page.getByTestId('project-main-content')).toBeVisible();
   });
 });

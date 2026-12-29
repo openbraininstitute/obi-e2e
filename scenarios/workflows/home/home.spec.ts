@@ -55,8 +55,6 @@ test.describe('Workflows page', () => {
       const activities = activityTable(page);
 
       await expect(activities.table).toBeVisible();
-      await expect(activities.filters).toBeVisible();
-      await expect(activities.filters).toContainText('Build');
 
       for (const column of ACTIVITY_COLUMNS) {
         await expect(activities.column(column)).toBeVisible();

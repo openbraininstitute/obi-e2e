@@ -45,7 +45,7 @@ The reply does not repeat what the parent says. It shows:
 - the counts, the duration, and the earlier run it was compared with;
 - one line for credits. A panel with a chart replaces it when there is a credit problem, or when
   credits did not go back to the lab;
-- one line with the service versions, and a table of the services that are down;
+- a table of the services that are down, if any;
 - the failures, in groups that tell you what to do next:
 
   | Group                                  | Meaning                                                                                                                         |
@@ -58,14 +58,17 @@ The reply does not repeat what the parent says. It shows:
 
 - 🐢 **Passed, but slow**: campaigns that ended well but later than expected. They count as passed.
 
+- a table of the services: the version each one runs and the day it was released, newest first. The
+  day is `—` when neither the version nor a public repository gives it.
+
 In a group, tests with the same error and cause share one line, with the tests listed under it. The
 card names at most five failures per section. The line "…and N more" counts the others and says how
 many of them are new.
 
 **Likely cause.** A failed test shows this line when the page recorded a backend problem during the
 test: a campaign task's own error, a 5xx, a call with no answer, a refusal, or a call slower than
-15 s. The test's error only says what the test waited for, so an outage can look like a broken
-locator. The full list is in `page-problems.txt`, attached to the test in the HTML report.
+15 s. The test's error only says what the test expected and what the page showed, so an outage can look like
+a missing element. The full list is in `page-problems.txt`, attached to the test in the HTML report.
 
 **Passing tests are not listed.** The flow refuses a payload that large, and the channel then shows
 nothing.
