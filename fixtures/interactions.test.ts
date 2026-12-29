@@ -3,7 +3,7 @@
  * without its button. A busy loop replaces the real WebGL viewer, so the result is repeatable.
  */
 
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 
 import { type Browser, chromium, type Page } from '@playwright/test';
 
@@ -14,6 +14,10 @@ let page: Page;
 
 beforeAll(async () => {
   browser = await chromium.launch();
+});
+
+// A new page for each test: a busy loop keeps running after its test, and would block the next one.
+beforeEach(async () => {
   page = await browser.newPage();
 });
 
