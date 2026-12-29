@@ -105,7 +105,7 @@ spec does not already have is written against what you saw, by test id first.
   goes in `fixtures/recording/`. A step the spec also takes is already in
   `fixtures/steps/` — call it; if it is not there yet, move it there from the
   spec, so both import it.
-- The film ends with `await lastFrame(page, PACE)`, the one hold a film adds:
+- The film ends with `await lastFrame(PACE)`, the one hold a film adds:
   Playwright holds before each action, never after the last.
 - The clock: the spec's (`CAMPAIGN_TIMEOUT` for a campaign) plus the
   holds, a few minutes.

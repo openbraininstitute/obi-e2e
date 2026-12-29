@@ -169,6 +169,6 @@ test(
       });
     }
 
-    await lastFrame(page, PACE);
+    await lastFrame(PACE);
   }
 );

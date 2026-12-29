@@ -20,7 +20,14 @@
     "unicorn/prefer-node-protocol": "error",
     "promise/no-return-wrap": "error",
     "eslint/no-await-in-loop": "off",
-    "react/react-in-jsx-scope": "off"
+    "react/react-in-jsx-scope": "off",
+    "no-restricted-properties": [
+      "error",
+      {
+        "property": "waitForTimeout",
+        "message": "Assert what the page should show; web-first assertions already retry."
+      }
+    ]
   },
   "ignorePatterns": [
     "node_modules",
@@ -36,7 +43,6 @@
   "overrides": [
     {
       "files": [
-        "**/*.spec.ts",
         "setup/**",
         "fixtures/steps/**",
         "fixtures/checks/**",
@@ -50,6 +56,74 @@
           "error",
           {
             "patterns": [
+              {
+                "group": [
+                  "@fixtures/recording",
+                  "@fixtures/recording/*",
+                  "**/recording",
+                  "**/recording/*"
+                ],
+                "message": "A test never films. What a film alone needs lives in fixtures/recording; a step both use lives in fixtures/steps."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["scenarios/**"],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "property": "waitForTimeout",
+            "message": "Assert what the page should show; web-first assertions already retry."
+          },
+          {
+            "object": "Bun",
+            "property": "sleep",
+            "message": "Assert what the page should show; web-first assertions already retry."
+          }
+        ],
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@playwright/test",
+                "allowTypeImports": true,
+                "message": "Import test and expect from @fixtures/test: its page records failed calls and caches the atlas. Types may come from here."
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "^(\\.\\./){3}",
+                "message": "Import by alias: @/, @fixtures/, @locators/ or @api/."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // Setting a rule again replaces it, so this repeats what scenarios/** and the test code above refuse.
+      "files": ["**/*.spec.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@playwright/test",
+                "allowTypeImports": true,
+                "message": "Import test and expect from @fixtures/test: its page records failed calls and caches the atlas. Types may come from here."
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "^(\\.\\./){3}",
+                "message": "Import by alias: @/, @fixtures/, @locators/ or @api/."
+              },
               {
                 "group": [
                   "@fixtures/recording",
