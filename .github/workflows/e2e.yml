@@ -344,6 +344,9 @@ jobs:
       # Without `--project=slow`, Playwright does not run the slow campaigns.
       - name: Run tests
         id: tests
+        env:
+          # To read the release day of each service from GitHub. See `releaseDay` in api/health.ts.
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           if [[ -n "$E2E_GREP" ]]; then
             bun run test --grep "$E2E_GREP"

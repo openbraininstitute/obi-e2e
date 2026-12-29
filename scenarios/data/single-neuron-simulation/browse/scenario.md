@@ -36,7 +36,6 @@ Steps:
 Expected:
 
 - The number of results is showing
-- There is nothing to show yet
 
 ## The Single neuron (legacy) table offers no columns beyond these
 

@@ -43,9 +43,9 @@ export const TYPES: Record<
 
 /** Column names of the activity table, in order. */
 export const ACTIVITY_COLUMNS = [
-  'Name',
   'Category',
   'Type',
+  'Name',
   'Date',
   'Created by',
   'Status',
@@ -58,7 +58,6 @@ export function activityTable(page: Page) {
 
   return {
     table,
-    filters: page.getByTestId('workflow-category-and-type-selector'),
     column: (name: string) => table.getByRole('columnheader', { name }),
   };
 }

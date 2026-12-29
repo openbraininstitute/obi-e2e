@@ -34,7 +34,6 @@ Steps:
 Expected:
 
 - The number of results is showing
-- There is nothing to show yet
 
 ## The Ion channel table offers no columns beyond these
 

@@ -8,6 +8,7 @@ import {
   collectSlowRuns,
   creditNotice,
   detectTrigger,
+  errorLine,
   featureStatus,
   formatDuration,
   isBackend,
@@ -87,6 +88,42 @@ describe('collectFeatures', () => {
       failed: 0,
       durationMs: 3_000,
     });
+  });
+});
+
+describe('errorLine', () => {
+  // The messages of the 29 Dec preview run, without their colours and code frames.
+  test('says what was expected and what the page showed', () => {
+    expect(
+      errorLine(
+        'Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n' +
+          "Locator: getByTestId('data-grid-result-count')\n" +
+          'Expected pattern: \u001b[32m/^0 results/\u001b[39m\n' +
+          'Received string:  \u001b[31m"1 results"\u001b[39m\nTimeout: 30000ms\n'
+      )
+    ).toBe(`Expected /^0 results/, got "1 results": getByTestId('data-grid-result-count')`);
+  });
+
+  test('says which element is not on the page', () => {
+    expect(
+      errorLine(
+        "Error: expect(locator).toBeVisible() failed\n\nLocator: getByTestId('workflow-category-filter')\n" +
+          'Expected: visible\nTimeout: 30000ms\nError: element(s) not found\n'
+      )
+    ).toBe(`Not on the page: getByTestId('workflow-category-filter')`);
+  });
+
+  test('says what a step waited for when it timed out', () => {
+    expect(
+      errorLine(
+        "TimeoutError: fill: Timeout 30000ms exceeded.\nCall log:\n  - waiting for getByTestId('picker')\n"
+      )
+    ).toBe(`TimeoutError: fill: Timeout 30000ms exceeded. Waiting for getByTestId('picker')`);
+  });
+
+  test('keeps an error that explains itself', () => {
+    const own = 'Error: The click never took: the page did not answer it.';
+    expect(errorLine(`${own}\n\nclick: Timeout 5000ms exceeded.\nExpected: visible`)).toBe(own);
   });
 });
 

@@ -1,9 +1,9 @@
-import { afterEach, expect, setSystemTime, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
 
-import type { Locator } from '@playwright/test';
+import { type Browser, chromium, type Locator, type Page } from '@playwright/test';
 
 import type { ScanConfigCase } from '../scan-config';
-import { campaignTags, replayHeaders, runMinutes, waitForCampaign } from './campaign';
+import { campaignTags, registeredId, replayHeaders, runMinutes, waitForCampaign } from './campaign';
 
 function caseWith(options: { followed?: boolean; slow?: boolean } = {}): ScanConfigCase {
   return {
@@ -155,4 +155,41 @@ test('a page that shows no status is a broken page, not a slow campaign', async 
   await expect(waitForCampaign(status, 15, Date.now(), testClock())).rejects.toThrow(
     /stopped showing the campaign's status[^]*Target crashed/
   );
+});
+
+/** Builds the row the results tab lists a file as. */
+const row = (id: string, name: string) =>
+  `<button data-testid="task-io-file-item-${id}" data-file-name="${name}">${name}</button>`;
+
+describe('the id of a registered entity', () => {
+  let browser: Browser;
+  let page: Page;
+
+  beforeAll(async () => {
+    browser = await chromium.launch();
+    page = await browser.newPage();
+  });
+
+  afterAll(async () => {
+    await browser?.close();
+  });
+
+  // A skeletonized morphology with spines opens in a 3D view, with no card and no details link.
+  test('is read from its row, whatever the file view shows', async () => {
+    const id = '01a2c286-8daa-71a0-ab34-2335b24071bf';
+    await page.setContent(`
+      ${row('task-logs', 'Task Log')}
+      ${row(id, 'Skeletonized morphology')}
+      <div data-testid="scan-config-file-view">All arbors</div>`);
+
+    expect(await registeredId(page, 'Skeletonized morphology')).toBe(id);
+  });
+
+  test('is refused when the row names no entity', async () => {
+    await page.setContent(row('task-logs', 'Task Log'));
+
+    await expect(registeredId(page, 'Task Log')).rejects.toThrow(
+      'The row of "Task Log" names no entity'
+    );
+  });
 });

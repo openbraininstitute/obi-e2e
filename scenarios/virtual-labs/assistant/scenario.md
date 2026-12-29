@@ -50,13 +50,7 @@ Steps:
 
 Expected:
 
-- The assistant asks "Do you want to close the assistant?"
-
-Steps:
-
-1. Click "Close" in that question
-
-Expected:
-
+- The panel closes at once, without a question: a reply that is still coming in keeps coming
+  (core-web-app #2270)
 - The box to type a question into is gone
 - The page underneath is still showing

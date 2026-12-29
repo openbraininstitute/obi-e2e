@@ -113,5 +113,5 @@ Steps:
 
 Expected:
 
-- It offers a download and a way to view its details
-- Its properties read as the seed says, such as "Brain Region"
+- It is drawn in 3D, with "Spines" and "EM mesh" in the key (core-web-app #2203)
+- A table measures its arbors, with a row for "All arbors"

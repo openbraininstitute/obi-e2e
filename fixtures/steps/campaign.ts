@@ -337,21 +337,20 @@ export async function runForItsOutput(
 /**
  * Returns the id of the entity a finished campaign registered under this name.
  *
- * The id is the last one in the address of the card's details link; the ids before it are the lab
- * and the project. A second workflow must pick the entity by id, because every run of a build
+ * The app puts the id in the test id of the file's row. Do not read it from the file view: what a
+ * file opens depends on its kind, and a skeletonized morphology has no details link there
+ * (core-web-app #2203). A second workflow must pick the entity by id, because every run of a build
  * registers its copy under the same name.
  *
- * @throws If the link of the card holds no id.
+ * @throws If the test id of the row holds no id.
  */
 export async function registeredId(page: Page, name: string): Promise<string> {
-  const results = scanConfigResults(page);
+  const row = scanConfigResults(page).file(name);
+  await expect(row).toBeVisible();
 
-  await results.file(name).click(NO_NAVIGATION);
-  await expect(results.preview.entity.viewDetails).toBeVisible();
-
-  const address = (await results.preview.entity.viewDetails.getAttribute('href')) ?? '';
-  const id = /\/([0-9a-f-]{36})\/?(?:[?#].*)?$/i.exec(address)?.[1];
-  if (!id) throw new Error(`The card of "${name}" links to "${address}", which names no entity.`);
+  const testId = (await row.getAttribute('data-testid')) ?? '';
+  const id = /^task-io-file-item-([0-9a-f-]{36})$/i.exec(testId)?.[1];
+  if (!id) throw new Error(`The row of "${name}" names no entity: its test id is "${testId}".`);
 
   return id;
 }

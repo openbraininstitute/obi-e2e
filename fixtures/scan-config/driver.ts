@@ -736,7 +736,7 @@ export class ScanConfigDriver {
       await clickUntil(control.target, control.shown);
     }
 
-    await catalogue.getByRole('textbox', { name: 'Search' }).fill(entity.name);
+    await catalogue.getByTestId('data-grid-search').fill(entity.name);
 
     await tickRow(picker, entity, at);
     await expect(

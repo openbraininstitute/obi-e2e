@@ -26,6 +26,7 @@ import {
   runUrl as workflowRunUrl,
   testId,
   type Failure,
+  type ServiceSummary,
   type Summary,
 } from './summarize-results';
 
@@ -680,6 +681,33 @@ export function buildStoppedPayload(
   };
 }
 
+const DAY = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' });
+
+/** Builds the table of service versions, the newest release first: a new release can explain a failure. */
+function serviceTable(services: ServiceSummary[]): unknown[] {
+  const newestFirst = services.toSorted((left, right) =>
+    (right.released ?? '').localeCompare(left.released ?? '')
+  );
+
+  return [
+    text('Services', { weight: 'Bolder', spacing: 'Medium' }),
+    table(
+      [3, 2, 2],
+      [
+        headerRow(['Service', 'Version', 'Released']),
+        ...newestFirst.map((service) => ({
+          type: 'TableRow',
+          cells: [
+            cell(clamp(service.label, MAX.serviceLabel)),
+            cell(clamp(service.version ?? '—', MAX.serviceVersion)),
+            cell(service.released ? DAY.format(new Date(service.released)) : '—'),
+          ],
+        })),
+      ]
+    ),
+  ];
+}
+
 /** Builds the card with as much detail as `TEAMS_PAYLOAD_LIMIT` allows. */
 export function buildCardWithinLimit(
   summary: Summary,
@@ -712,7 +740,7 @@ export const TEAMS_PAYLOAD_LIMIT = 25_000;
  * How much detail a card shows.
  *
  * - `full`: everything
- * - `sections`: without the line of service versions
+ * - `sections`: without the table of service versions
  * - `summary`: also without the names of tests and the likely causes
  *
  * The counts of the run are always shown.
@@ -856,18 +884,6 @@ export function buildCard(
       )
     );
   }
-  const answering = services.filter((service) => service.status === 'healthy');
-  if (detail === 'full' && answering.length > 0) {
-    body.push(
-      text(
-        `Services: ${answering
-          .map((service) => `${service.label} ${clamp(service.version ?? '?', MAX.serviceVersion)}`)
-          .join(' · ')}`,
-        { size: 'Small', subtle: true, spacing: down.length > 0 ? 'Small' : 'Medium' }
-      )
-    );
-  }
-
   const blocks = groupBlocks(summary.failures, previous, detail !== 'summary');
   const unlisted = summary.totalFailures - summary.failures.length;
   if (unlisted > 0) {
@@ -902,6 +918,9 @@ export function buildCard(
       )
     );
   }
+
+  const answering = services.filter((service) => service.status === 'healthy');
+  if (detail === 'full' && answering.length > 0) body.push(...serviceTable(answering));
 
   return {
     type: 'message',

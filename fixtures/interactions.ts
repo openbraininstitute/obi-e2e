@@ -33,7 +33,8 @@ export const NO_NAVIGATION = { noWaitAfter: true } as const;
  *
  * @param shows - An element that only this click makes visible, such as the first option of the
  * picker. If it is already visible, the helper returns without clicking.
- * @throws "The click never took" when `shows` is still hidden after 45 s of retries.
+ * @throws "Nothing to click" when neither element is on the page within the assertion timeout. "The
+ * click never took" when `shows` is still hidden after 45 s of retries.
  *
  * @example
  * ```ts
@@ -41,6 +42,12 @@ export const NO_NAVIGATION = { noWaitAfter: true } as const;
  * ```
  */
 export async function clickUntil(target: Locator, shows: Locator): Promise<void> {
+  // `first()`: one of the two is enough, and both can be on the page at the same time.
+  await expect(
+    target.or(shows).first(),
+    'Nothing to click: neither the target nor what it opens is on the page.'
+  ).toBeVisible();
+
   await expect(async () => {
     if (!(await shows.isVisible())) await target.click({ ...NO_NAVIGATION, timeout: 5_000 });
     await expect(shows).toBeVisible({ timeout: 2_000 });

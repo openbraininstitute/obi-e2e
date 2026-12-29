@@ -12,9 +12,6 @@ export function assistant(page: Page) {
   return {
     open: page.getByTestId('ai-assistant-open-button'),
     close: page.getByTestId('ai-assistant-close-button'),
-    // The app asks before it closes the panel. This dialog has no test id.
-    closeQuestion: page.getByRole('alertdialog', { name: 'Close assistant' }),
-    confirmClose: page.getByTestId('ai-assistant-close-confirm'),
 
     heading: page.getByRole('heading', { name: 'OBI Assistant' }),
     question,

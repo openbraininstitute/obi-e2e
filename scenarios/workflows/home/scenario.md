@@ -67,6 +67,5 @@ Steps:
 
 Expected:
 
-- The activities are listed for one category and one type at a time
-- The category chosen is "Build"
-- The columns are "Name", "Category", "Type", "Date", "Created by", "Status" and "Actions"
+- The activities of every category and type are in one list (core-web-app #2248)
+- The columns are "Category", "Type", "Name", "Date", "Created by", "Status" and "Actions"

@@ -47,6 +47,14 @@ function walk(node: unknown, found: string[]): void {
   for (const value of Object.values(node)) walk(value, found);
 }
 
+/** Returns the text of each cell, row by row, of the last table on the card. */
+function tableRows(card: unknown): unknown[][] {
+  const last = collect(card, (node) => node.type === 'Table').at(-1);
+  return collect(last, (node) => node.type === 'TableRow').map((row) =>
+    collect(row, (node) => node.type === 'TextBlock').map((block) => block.text)
+  );
+}
+
 /** Builds a failing test named `title`. All of them are in the same file. */
 function failure(title: string) {
   return {
@@ -60,7 +68,7 @@ function failure(title: string) {
 }
 
 describe('buildCard', () => {
-  test('renders the counts, one line of services, and no tables', () => {
+  test('renders the counts and a table of the services, but no features', () => {
     const summary = buildSummary(
       {
         suites: [
@@ -78,7 +86,21 @@ describe('buildCard', () => {
         stats: { expected: 1, unexpected: 0, flaky: 0, skipped: 0, duration: 3_000 },
       },
       [
-        { key: 'entitycore', label: 'Entity core', version: '1.2.3', status: 'healthy' },
+        { key: 'ai-agent', label: 'AI agent', version: '0.7.0', status: 'healthy' },
+        {
+          key: 'obi-one',
+          label: 'OBI One',
+          version: '2026.12.15',
+          released: '2026-12-22',
+          status: 'healthy',
+        },
+        {
+          key: 'entitycore',
+          label: 'Entity core',
+          version: '2026.12.7',
+          released: '2026-12-23',
+          status: 'healthy',
+        },
         {
           key: 'launch-system',
           label: 'Launch system',
@@ -95,8 +117,13 @@ describe('buildCard', () => {
 
     expect(found).toContain('schema:1.5');
     expect(found).toContain('width:Full');
-    expect(found).not.toContain('Table');
-    expect(found).toContain('Services: Entity core 1.2.3');
+    // The newest release first, and the services without a known day last.
+    expect(tableRows(card)).toEqual([
+      ['Service', 'Version', 'Released'],
+      ['Entity core', '2026.12.7', '23 Dec 2026'],
+      ['OBI One', '2026.12.15', '22 Dec 2026'],
+      ['AI agent', '0.7.0', '—'],
+    ]);
     expect(found).toContain('Open Brain Institute Platform e2e');
     expect(found).toContain('Passed');
 
@@ -113,7 +140,7 @@ describe('buildCard', () => {
     expect(collect(card, (node) => node.type === 'Action.ToggleVisibility')).toHaveLength(0);
   });
 
-  test('tables only the services that are down', () => {
+  test('lists the services that are down in a table of their own', () => {
     const card = buildCard({
       ...buildSummary({ suites: [], stats: {} }),
       services: [
@@ -124,11 +151,14 @@ describe('buildCard', () => {
     const found: string[] = [];
     walk(card, found);
 
-    expect(found.filter((item) => item === 'Table')).toHaveLength(1);
+    expect(found.filter((item) => item === 'Table')).toHaveLength(2);
     expect(found).toContain('Services down');
     expect(found).toContain('OBI one');
     expect(found).toContain('502');
-    expect(found).toContain('Services: Entity core 1.2.3');
+    expect(tableRows(card)).toEqual([
+      ['Service', 'Version', 'Released'],
+      ['Entity core', '1.2.3', '—'],
+    ]);
   });
 
   test('marks the header failed when a test failed', () => {
@@ -536,7 +566,7 @@ describe('buildPosts', () => {
 
     const found: string[] = [];
     walk(posts[0]?.message, found);
-    expect(found).toContain('Services: Entity core 1.2.3');
+    expect(found).toContain('Entity core');
     expect(found).not.toContain('Feature');
   });
 
@@ -772,7 +802,7 @@ describe('buildThreadPayload', () => {
 
     const first: string[] = [];
     walk(cards[0], first);
-    expect(first).toContain('Services: Entity core 1.2.3');
+    expect(first).toContain('Entity core');
   });
 
   test('a result carries the key, the parent and this suite alone', () => {

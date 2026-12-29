@@ -24,6 +24,7 @@ setup('backend services are healthy', async () => {
       key: status.service.key,
       label: status.service.label,
       version: status.version,
+      released: status.released,
       status: status.healthy ? ('healthy' as const) : ('down' as const),
       problem: status.problem,
     })),

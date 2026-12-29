@@ -95,6 +95,8 @@ export type ServiceSummary = {
   key: string;
   label: string;
   version?: string;
+  /** The day this version was released, as `2026-12-23`. */
+  released?: string;
   status: 'healthy' | 'down' | 'skipped';
   problem?: string;
 };
@@ -168,6 +170,32 @@ const ANSI = /\u001B\[[0-9;]*m/g;
 /** Returns the first line of an error message, without terminal colour codes. */
 export function firstLine(message: string): string {
   return (message.replace(ANSI, '').split('\n')[0] ?? '').trim();
+}
+
+/**
+ * Returns the error on one line, with what the test expected and what the page showed.
+ *
+ * The first line of a Playwright error has neither: every missing element reads
+ * "expect(locator).toBeVisible() failed". An error with a message of its own is not changed.
+ */
+export function errorLine(message: string): string {
+  const plain = message.replace(ANSI, '');
+  const first = firstLine(plain);
+  const find = (pattern: RegExp) => pattern.exec(plain)?.[1]?.trim();
+
+  if (first.startsWith('TimeoutError: ')) {
+    const target = find(/^\s*- waiting for (.+)$/m);
+    return target ? `${first} Waiting for ${target}` : first;
+  }
+  if (!first.startsWith('Error: expect(')) return first;
+
+  const locator = find(/^Locator:(.+)$/m);
+  if (locator && plain.includes('element(s) not found')) return `Not on the page: ${locator}`;
+
+  const expected = find(/^Expected[^:\n]*:(.+)$/m);
+  const received = find(/^Received[^:\n]*:(.+)$/m);
+  if (!expected || !received) return locator ? `${first}: ${locator}` : first;
+  return `Expected ${expected}, got ${received}${locator ? `: ${locator}` : ''}`;
 }
 
 /** Formats a duration in milliseconds as `45s` or `3m 20s`. */
@@ -285,7 +313,7 @@ export function collectFailures(suites: Suite[] = [], parents: string[] = []): F
           file: spec.file ?? 'unknown',
           line: spec.line ?? 0,
           project: testCase.projectName ?? '',
-          error: firstLine(failed.at(-1)?.error?.message ?? 'No error message'),
+          error: errorLine(failed.at(-1)?.error?.message ?? 'No error message'),
           ...(cause ? { cause } : {}),
           ...(testCase.status === 'flaky' ? { flaky: true } : {}),
         });

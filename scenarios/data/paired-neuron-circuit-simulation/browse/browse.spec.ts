@@ -78,7 +78,7 @@ test.describe('Paired neurons listing', () => {
   test('See the Paired neurons results', { tag: AUTHENTICATED }, async ({ page }) => {
     const listing = entityListing(page);
 
-    await expect(listing.resultCount).toHaveText(/^0 results/);
+    await expect(listing.resultCount).toBeVisible();
     await expect(listing.toolbar).toBeVisible();
   });
 

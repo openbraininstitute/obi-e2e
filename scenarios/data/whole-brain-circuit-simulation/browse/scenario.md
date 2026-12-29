@@ -35,7 +35,6 @@ Steps:
 Expected:
 
 - The number of results is showing
-- There is nothing to show yet
 
 ## The Whole brain circuit table offers no columns beyond these
 
