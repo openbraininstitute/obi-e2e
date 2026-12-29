@@ -66,7 +66,18 @@ export function circuitProvenance(page: Page) {
     .or(untilTestId(page.getByRole('grid'), 'related-circuits-grid'));
   // Every circuit the chosen relation lists: the header row holds no cell.
   const related = grid.getByRole('row').filter({ has: page.getByRole('gridcell') });
-  const choiceId = { 'Root circuit': 'root', 'Parent circuit': 'parent' } as const;
+  const choices = {
+    'Root circuit': { ids: ['root'], words: ['Root circuit'] },
+    'Derived from': { ids: ['derived-from', 'parent'], words: ['Derived from', 'Parent circuit'] },
+  } as const;
+  const byIds = (name: keyof typeof choices) =>
+    choices[name].ids
+      .map((id) => page.getByTestId(`related-circuits-tab-${id}`))
+      .reduce((all, one) => all.or(one));
+  const byWords = (name: keyof typeof choices) =>
+    choices[name].words
+      .map((words) => page.getByRole('button', { name: words, exact: true }))
+      .reduce((all, one) => all.or(one));
   return {
     tab: (name: 'Overview' | 'Related artifacts') => {
       const id = `data-view-tab-${name === 'Overview' ? 'overview' : 'related-artifacts'}`;
@@ -85,20 +96,13 @@ export function circuitProvenance(page: Page) {
           'metadata-field-root_circuit_id'
         )
       ),
-    choice: (name: keyof typeof choiceId) => {
-      const id = `related-circuits-tab-${choiceId[name]}`;
-      return page
-        .getByTestId(id)
-        .or(untilTestId(page.getByRole('button', { name, exact: true }), id));
-    },
+    choice: (name: keyof typeof choices) =>
+      byIds(name).or(untilTestId(byWords(name), 'related-circuits-tab-*')),
     /**
      * The tab marked as the one shown, `aria-current="true"`. Only a deployment
      * with the test ids marks it, so it says nothing on one from before them.
      */
-    chosen: (name: keyof typeof choiceId) =>
-      page
-        .getByTestId(`related-circuits-tab-${choiceId[name]}`)
-        .and(page.locator('[aria-current="true"]')),
+    chosen: (name: keyof typeof choices) => byIds(name).and(page.locator('[aria-current="true"]')),
     /** Whether this page marks the tab shown: a deployment with the test ids. */
     marksChoice: page.getByTestId(/^related-circuits-tab-/),
     related,
