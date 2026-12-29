@@ -1,12 +1,11 @@
 /**
- * Reads a Casebook file into cases.
+ * Parses a scenario file into cases.
  *
- * Two zones. Under a heading, lines are fields or prose until the first
- * section. Inside a section, lines are steps and results.
+ * Between a heading and the first section, a line is a field or free text. Inside a section, a line
+ * is a step or a result.
  *
- * The section decides what a line means, not the mark in front of it: a dash
- * under `Steps:` is still a step. Only a line the parser cannot place at all
- * is an error. Everything else it takes, and says what it would rather see.
+ * The section decides what a line means, not its mark: a dash under `Steps:` is still a step. A
+ * line that cannot be placed is an error. Any other unusual form is accepted with a warning.
  */
 
 import {
@@ -33,6 +32,7 @@ const CONTINUATION = /^\s{2,}(\S.*?)\s*$/;
 const FENCE = /^\s*```/;
 const GHERKIN_FENCE = /^\s*```gherkin\b/m;
 
+/** The parsed file, and the problems found while parsing. */
 export type ParseResult = { casebook: Casebook; diagnostics: Diagnostic[] };
 type Report = (
   severity: Severity,
@@ -42,7 +42,7 @@ type Report = (
   rest?: Partial<Diagnostic>
 ) => void;
 
-/** Edit distance, for "did you mean". */
+/** Returns the edit distance between two words, used to suggest a correct spelling. */
 export function distance(a: string, b: string): number {
   const rows = Array.from({ length: a.length + 1 }, (_, i) => [i]);
   for (let j = 1; j <= b.length; j++) rows[0]![j] = j;
@@ -61,6 +61,7 @@ export function distance(a: string, b: string): number {
   return rows[a.length]![b.length]!;
 }
 
+/** Returns the field whose name is at most two edits away from `key`, or null. */
 function nearestField(key: string): FieldKey | null {
   const lower = key.toLowerCase();
   let best: { key: FieldKey; score: number } | null = null;
@@ -73,6 +74,11 @@ function nearestField(key: string): FieldKey | null {
   return best !== null && best.score <= 2 ? best.key : null;
 }
 
+/**
+ * Parses the text of a scenario file.
+ *
+ * An old file with a gherkin block is not parsed: the result has `legacy` set and no cases.
+ */
 export function parseCasebook(text: string, file: string): ParseResult {
   const diagnostics: Diagnostic[] = [];
   const casebook: Casebook = {
@@ -160,7 +166,7 @@ export function parseCasebook(text: string, file: string): ParseResult {
       continue;
     }
 
-    // ---- inside a section ----
+    // Inside a section.
     if (section !== null && current !== null) {
       const heading = SECTION.exec(raw);
       if (heading !== null) {
@@ -240,7 +246,7 @@ export function parseCasebook(text: string, file: string): ParseResult {
       continue;
     }
 
-    // ---- under a heading, before the first section ----
+    // Under a heading, before the first section.
     const heading = SECTION.exec(raw);
     if (heading !== null) {
       if (current === null) {
@@ -262,7 +268,7 @@ export function parseCasebook(text: string, file: string): ParseResult {
       const key = fieldKey(rawKey);
 
       if (key === null) {
-        // Not close to any field. It is prose, such as "Warning: slow page".
+        // Not similar to any field, so it is free text, such as "Warning: slow page".
         (current ?? casebook).prose.push(trimmed);
         continue;
       }
@@ -309,12 +315,14 @@ export function parseCasebook(text: string, file: string): ParseResult {
   return { casebook, diagnostics };
 }
 
+/** Returns the field that a key names, exactly or with a small spelling mistake. */
 function fieldKey(rawKey: string): FieldKey | null {
   return (FIELD_KEYS as readonly string[]).includes(rawKey)
     ? (rawKey as FieldKey)
     : nearestField(rawKey);
 }
 
+/** Adds a section to a case, and warns about a repeated or late `Precondition:`. */
 function openSection(
   owner: Case,
   kind: SectionKind,

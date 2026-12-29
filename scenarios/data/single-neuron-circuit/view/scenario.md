@@ -2,8 +2,8 @@
 
 Opening one Synaptome from its listing, under the models section.
 
-A row opens a small panel beside the listing. That panel has a way through to
-the full page, which is where the whole record lives.
+Clicking a row opens a small panel beside the listing. The panel links to the
+full page, which shows the whole record.
 
 User: authenticated
 

@@ -6,6 +6,7 @@ import { describe, type RequestError } from './errors';
 import { request, requestJson } from './http';
 import { checkableServices, type Service } from './services';
 
+/** The result of one service's health check. `problem` is set when it is not healthy. */
 export type ServiceStatus = {
   service: Service;
   healthy: boolean;
@@ -23,7 +24,7 @@ async function readVersion(url: string): Promise<string | undefined> {
   return fields.version ?? fields.app_version;
 }
 
-/** Calls one service's health URL, and its version URL when it has one. */
+/** Calls a service's health URL and, when the service is healthy, reads its version. */
 export async function checkService(service: Service): Promise<ServiceStatus> {
   const health = await request(service.healthUrl);
 
@@ -31,7 +32,7 @@ export async function checkService(service: Service): Promise<ServiceStatus> {
     return { service, healthy: false, problem: describe(health.error as RequestError) };
   }
 
-  // Logbook also sends its version on every reply; it fills in until /version ships.
+  // Logbook also sends its version in a header. Use it when the version URL gives none.
   const fromBody = service.versionUrl ? await readVersion(service.versionUrl) : undefined;
   return {
     service,
@@ -40,11 +41,12 @@ export async function checkService(service: Service): Promise<ServiceStatus> {
   };
 }
 
+/** Checks all services that are reachable from outside the VPC, in parallel. */
 export function checkAllServices(): Promise<ServiceStatus[]> {
   return Promise.all(checkableServices().map(checkService));
 }
 
-/** The statuses as aligned lines for the console. */
+/** Formats the statuses as aligned lines for the console. */
 export function formatStatusTable(statuses: ServiceStatus[]): string {
   const width = Math.max(...statuses.map((s) => s.service.label.length));
 

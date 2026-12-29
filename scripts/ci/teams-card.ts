@@ -1,21 +1,19 @@
 #!/usr/bin/env bun
 
 /**
- * Posts the run result to Microsoft Teams as an Adaptive Card.
- * It reads the summary.json that summarize-results.ts writes.
+ * Posts the result of a run to Microsoft Teams as an Adaptive Card.
  *
- * Usage: MS_TEAMS_WEBHOOK_URI=... bun scripts/ci/teams-card.ts test-results/summary.json
- *        MS_TEAMS_WEBHOOK_URI=... bun scripts/ci/teams-card.ts --start
- *        MS_TEAMS_WEBHOOK_URI=... bun scripts/ci/teams-card.ts --stopped
+ * Usage, with MS_TEAMS_WEBHOOK_URI set:
+ *   bun scripts/ci/teams-card.ts test-results/summary.json   posts the result
+ *   bun scripts/ci/teams-card.ts --start                     announces the thread at job start
+ *   bun scripts/ci/teams-card.ts --stopped                   says why the run was cancelled
  *
- * `--start` announces the thread at job start, before any suite has a result.
- * `--stopped` says why a run was cancelled on purpose: the build under test
- * changed, or a newer push to main replaced it. It reads the reason from
- * E2E_STOPPED_WHY, the new build from E2E_STOPPED_TO and the run that replaced
- * it, if any, from E2E_REPLACED_BY.
+ * The result comes from summarize-results.ts. `--stopped` reads the reason from E2E_STOPPED_WHY,
+ * the new build from E2E_STOPPED_TO, and the URL of the run that replaced this one from
+ * E2E_REPLACED_BY.
  */
 
-/** Loads the .env files. The webhook URL lives in the deployment's local one. */
+// Loads the .env files. The webhook URL is in the `.local` file of the deployment.
 import '@fixtures/run/env';
 import type { CreditReport } from '@fixtures/run/credit-report';
 
@@ -31,8 +29,13 @@ import {
   type Summary,
 } from './summarize-results';
 
+/** Text colours that Adaptive Cards accept. */
 export type TextColor = 'Default' | 'Dark' | 'Light' | 'Accent' | 'Good' | 'Warning' | 'Attention';
+
+/** Background styles of an Adaptive Card container. */
 export type ContainerStyle = 'default' | 'emphasis' | 'good' | 'attention' | 'warning' | 'accent';
+
+/** Styles of a Teams badge. */
 export type BadgeStyle =
   | 'Default'
   | 'Subtle'
@@ -51,6 +54,7 @@ const OUTCOME: Record<ReturnType<typeof featureStatus>, { label: string; style: 
   skipped: { label: 'Skipped', style: 'Subtle' },
 };
 
+/** Builds a text block. */
 export function text(
   value: string,
   options: {
@@ -73,7 +77,7 @@ export function text(
   };
 }
 
-/** A chip. Badge is Teams-only, so each one carries a text fallback. */
+/** Builds a badge. Only Teams supports badges, so each one has a text fallback. */
 export function badge(
   value: string,
   options: { style?: BadgeStyle; appearance?: 'Filled' | 'Tint'; tooltip?: string } = {}
@@ -89,6 +93,7 @@ export function badge(
   };
 }
 
+/** Builds a container with a border. */
 export function panel(
   items: unknown[],
   options: { spacing?: 'None' | 'Small' | 'Default' | 'Medium' } = {}
@@ -103,6 +108,7 @@ export function panel(
   };
 }
 
+/** Builds a table cell, with an optional small note under the value. */
 export function cell(
   value: string,
   options: {
@@ -130,10 +136,12 @@ function headerCell(value: string) {
   return cell(value, { weight: 'Bolder', subtle: true });
 }
 
+/** Builds the header row of a table. */
 export function headerRow(labels: string[]) {
   return { type: 'TableRow', style: 'emphasis', cells: labels.map(headerCell) };
 }
 
+/** Builds a table. `columns` holds the relative column widths. */
 export function table(
   columns: number[],
   rows: unknown[],
@@ -153,11 +161,12 @@ export function table(
   };
 }
 
+/** Builds one entry of a `FactSet`. */
 export function fact(title: string, value: string) {
   return { title, value };
 }
 
-/** A small label with tags flowing after it: what a fact looks like when its value is a badge. */
+/** Builds a small label followed by items such as badges. A fact can only hold text. */
 export function labelledRow(label: string, items: unknown[]) {
   return {
     type: 'Container',
@@ -178,6 +187,7 @@ function clamp(value: string, max: number): string {
   return value.length <= max ? value : `${value.slice(0, max - 1)}…`;
 }
 
+/** Maximum number of characters shown for each kind of text. */
 const MAX = {
   serviceLabel: 60,
   serviceVersion: 40,
@@ -188,12 +198,13 @@ const MAX = {
   filePath: 120,
 } as const;
 
-/** The run this one is compared with, read back from the report site. */
+/** The earlier run this one is compared with, and the ids of its failed tests. */
 export type Previous = { run: string; ids: ReadonlySet<string> };
 
+/** The groups in which the card lists failures. */
 export type GroupKey = 'new' | 'failed' | 'known' | 'backend' | 'flaky';
 
-/** In the order a reader acts on them: what broke now first, what can wait last. */
+/** Title and colour of each group, in display order: the most urgent group first. */
 const GROUPS: Record<GroupKey, { title: string; color: TextColor }> = {
   new: { title: '🔴 New since the last run', color: 'Attention' },
   failed: { title: '🔴 Failed', color: 'Attention' },
@@ -203,8 +214,9 @@ const GROUPS: Record<GroupKey, { title: string; color: TextColor }> = {
 };
 
 /**
- * Sorts failures by what they ask of the reader. With no earlier run to compare
- * with, the app's failures are one "Failed" group rather than guessed as new.
+ * Sorts failures into groups by what the reader must do.
+ *
+ * Without an earlier run to compare with, app failures go into `failed` instead of `new`.
  */
 export function groupFailures(failures: Failure[], previous?: Previous): Map<GroupKey, Failure[]> {
   const groups = new Map((Object.keys(GROUPS) as GroupKey[]).map((key) => [key, [] as Failure[]]));
@@ -225,7 +237,7 @@ export function groupFailures(failures: Failure[], previous?: Previous): Map<Gro
   return groups;
 }
 
-/** One error with one cause in many tests: numbers and ids folded out so they match. */
+/** Returns the error and its cause without ids and numbers, so that equal errors match. */
 function errorSignature(failure: Failure): string {
   return `${failure.error}\n${failure.cause ?? ''}`
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<id>')
@@ -233,8 +245,9 @@ function errorSignature(failure: Failure): string {
 }
 
 /**
- * One bordered block per group; inside it, one line per distinct error, then its tests.
- * Without tests the likely causes go too, so a full outage still fits one line per error.
+ * Builds one block per group, with one line per distinct error and the tests that had it.
+ *
+ * Without tests, the likely causes are left out too, so the card stays small in a full outage.
  */
 function groupBlocks(failures: Failure[], previous: Previous | undefined, withTests: boolean) {
   const blocks: unknown[] = [];
@@ -300,16 +313,15 @@ function groupBlocks(failures: Failure[], previous: Previous | undefined, withTe
 }
 
 /**
- * The failures of the newest run of this environment and suite that the report
- * site has, as ids. No site, no such run, or no answer within five seconds
- * leaves the card without a comparison; the card still posts.
+ * Loads the failed tests of the previous run, from the published report site.
  *
- * It looks ten runs deep, because for the slow suite the newest folders are
- * regular-only runs; a 404 answers at once. A second run that day is named
- * `…-staging-1` (gh-web `runEnvironment`). A re-run publishes into its first
- * attempt's folder, so that folder is this run and is skipped. A summary older
- * than `failedIds` whose list was capped gives no comparison, since it would
- * call the cut failures new.
+ * The previous run has the same environment and suite. Runs without results, runs with a test
+ * filter, and this run's own folder (published by its first attempt) are skipped. Only the ten
+ * newest runs are checked: the newest folders may not have a slow suite.
+ *
+ * @returns undefined when there is no report site, no matching run, or no answer within 5 seconds.
+ * Also undefined for an older summary with an incomplete failure list, because the missing tests
+ * would look new.
  */
 export async function previousRun(
   env: NodeJS.ProcessEnv = process.env
@@ -343,7 +355,7 @@ export async function previousRun(
   return undefined;
 }
 
-/** What the run was given back to the lab, and what is left stuck in its project. */
+/** Splits the assigned credits into spent, returned to the lab, and still in the project. */
 function creditSplit(credits: CreditReport | undefined) {
   if (!credits || credits.assigned === undefined || credits.remaining === undefined) return null;
   const returned = credits.returned ?? (credits.reversed === 'ok' ? credits.remaining : 0);
@@ -377,8 +389,10 @@ function creditChart(credits: CreditReport | undefined): unknown | null {
   };
 }
 
+/** A person to mention in Teams. */
 export type Mention = { name: string; id: string };
 
+/** Parses a list such as `Ada <id-1>, Alan <id-2>`. Entries in another format are ignored. */
 export function parseMentions(raw = process.env.TEAMS_ALERT_MENTIONS): Mention[] {
   if (!raw?.trim()) return [];
 
@@ -427,6 +441,7 @@ function message(body: unknown[], runUrl: string, extraActions: unknown[] = []) 
   };
 }
 
+/** One Teams message with its size, for the log. */
 export type Post = { label: string; message: ReturnType<typeof message>; bytes: number };
 
 function rootPost(summary: Summary, previous?: Previous): Post {
@@ -435,39 +450,35 @@ function rootPost(summary: Summary, previous?: Previous): Post {
 }
 
 /**
- * One card per run: the counts, and the tests that failed.
+ * Builds the messages of a run: one card with the counts and the failed tests.
  *
- * It used to carry a table of every feature, threaded as one post per section.
- * That is what the full report is for: the tables pushed the payload past what
- * the flow accepts, and the channel then showed nothing at all. Teams gets the
- * verdict; the run and the report are one click away.
+ * Do not add a table of all features. Such cards were larger than the Teams flow accepts, and the
+ * channel then showed nothing. The report has the full tables.
  */
 export function buildPosts(summary: Summary, previous?: Previous): Post[] {
   return [rootPost(summary, previous)];
 }
 
 /**
- * The flow replaces the eleven characters `,"{{BADGES}}"` — the comma with it —
- * by the suite badges it has collected so far, so the array stays valid while
- * empty. That only works on a plainly stringified card: never pretty-print the
- * parent.
+ * Placeholder that the Teams flow replaces with the badges of the finished suites.
  *
- * The flow stores this card the first time it sees a thread and rebuilds that
- * copy on every later call, so the facts above the badges are whatever the run
- * that opened the thread knew. Nothing a later suite sends can rewrite them.
+ * The flow replaces the exact text `,"{{BADGES}}"`, comma included, so the array is also valid when
+ * there are no badges. Always stringify the parent card without indentation, or the text will not
+ * match.
+ *
+ * The flow stores the first parent card of a thread and reuses it. Later calls change only the
+ * badges.
  */
 export const BADGE_TOKEN = '{{BADGES}}';
 
-/** The one message both suites report under. Built here, spliced by the flow. */
+/** Builds the parent card of the thread, under which both suites report. */
 export function buildParentCard(env: NodeJS.ProcessEnv = process.env) {
   const release = env.E2E_RELEASE?.trim();
   const releaseUrl = env.E2E_RELEASE_URL?.trim();
-  // The commit under test lives in core-web-app, and only a release dispatch
-  // carries it. The sha of this repository is a different thing and is named so.
+  // The commit of core-web-app under test. The commit of this repository is `e2e-commit` below.
   const releaseCommit = env.E2E_RELEASE_COMMIT?.trim();
-  // The result call rebuilds this card to update the parent message, hours after
-  // the announce did. Taking the clock now would move "Started" to whenever the
-  // last suite finished, so the workflows stamp it once beside the thread key.
+  // This card is built again when a suite finishes, hours later. The workflow sets E2E_STARTED
+  // once, so "Started" stays the time the run began.
   const started =
     env.E2E_STARTED?.trim() || `${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`;
   const trigger = detectTrigger(env.E2E_EVENT || env.GITHUB_EVENT_NAME, release);
@@ -506,17 +517,16 @@ export function buildParentCard(env: NodeJS.ProcessEnv = process.env) {
             fact('Run', env.TEAMS_THREAD_KEY ?? ''),
             fact('Trigger', trigger),
             ...(release ? [fact('Release', release)] : []),
-            // Seven characters, like the seed half of the thread key.
+            // Seven characters, like the commit in the thread key.
             ...(releaseCommit ? [fact('Commit', releaseCommit.slice(0, 7))] : []),
             fact('e2e-commit', (env.E2E_COMMIT || env.GITHUB_SHA || '').slice(0, 7) || 'n/a'),
-            // The build the run started on. A build that changes under the run stops it.
+            // The build at the start of the run. The run stops when the build changes.
             ...(env.E2E_APP_VERSION?.trim() ? [fact('Build', env.E2E_APP_VERSION.trim())] : []),
             fact('Suites', env.E2E_SUITES || '—'),
             fact('Started', started),
           ],
         },
-        // A fact's value is text only, and the deployment reads as a tag, the
-        // way the header and the Finished row show it.
+        // A fact can only hold text, and the environment is shown as a badge.
         labelledRow('Environment', [
           badge(environment, { style: 'Accent', tooltip: 'Deployment under test' }),
         ]),
@@ -524,8 +534,8 @@ export function buildParentCard(env: NodeJS.ProcessEnv = process.env) {
       { spacing: 'Medium' }
     ),
     panel(
-      // The label is what keeps the array non-empty before any suite has
-      // reported, so the token can carry its own leading comma.
+      // The label keeps the array non-empty while there are no badges, so the token can include
+      // its leading comma.
       [labelledRow('Finished', [BADGE_TOKEN])],
       { spacing: 'Medium' }
     ),
@@ -539,12 +549,10 @@ export function buildParentCard(env: NodeJS.ProcessEnv = process.env) {
 }
 
 /**
- * What a suite's badge says after its name: `passed`, `N flaky`, `N failed`,
- * or, against an earlier run, `N new · M known · K backend`.
+ * Returns the result that a suite's badge shows after its name.
  *
- * The flow stores the parent card and later changes only its badges, so the
- * badge is the one place you read the verdict without opening the thread.
- * Backend failures are counted apart, as on the card.
+ * The result is `passed`, `N flaky`, `N failed` or `no results`. With an earlier run to compare
+ * with, failures read `N new · M known · K backend`.
  */
 export function badgeVerdict(summary: Summary, previous?: Previous): string {
   if (summary.noResults) return 'no results';
@@ -566,13 +574,12 @@ export function badgeVerdict(summary: Summary, previous?: Previous): string {
 }
 
 /**
- * One suite's verdict, as the single badge the flow appends to the parent.
+ * Builds the badge that the flow adds to the parent card for one suite, as a JSON string.
  *
- * The label says which suite and what it found; the counts are in its tooltip
- * and, grouped, in the card replying underneath it.
+ * The label holds the suite and its result. The tooltip holds the counts and the duration.
  */
 export function buildBadge(summary: Summary, suiteName: string, previous?: Previous): string {
-  // A run that wrote no report has not passed; it has not reported.
+  // A run with no report has an unknown result.
   const verdict = summary.noResults
     ? 'No results'
     : [
@@ -599,8 +606,9 @@ export function buildBadge(summary: Summary, suiteName: string, previous?: Previ
 }
 
 /**
- * One shape for both calls. Announcing passes no summary: there is no verdict
- * yet, and the empty `cards` leaves the flow's loop with nothing to post.
+ * Builds the request that the Teams flow expects, for an announcement or for a result.
+ *
+ * @param summary - Null to announce the thread. The payload then has no badge and no cards.
  */
 export function buildThreadPayload(
   summary: Summary | null,
@@ -618,10 +626,13 @@ export function buildThreadPayload(
 }
 
 /**
- * What a run posts in its thread when it was cancelled on purpose: a grey
- * badge on the parent, and one card saying why, with the run that replaced it.
- * Either the build under it changed (which build it started on, which one
- * replaced it), or a newer push to this repository's main replaced it.
+ * Builds the request for a run that was cancelled because something replaced it.
+ *
+ * Adds a grey badge to the parent card and one card that gives the reason: the build changed, or a
+ * newer push to main started another run.
+ *
+ * @param to - Label of the new build.
+ * @param replacedBy - URL of the run that replaced this one, or an empty string.
  */
 export function buildStoppedPayload(
   to: string,
@@ -669,6 +680,7 @@ export function buildStoppedPayload(
   };
 }
 
+/** Builds the card with as much detail as `TEAMS_PAYLOAD_LIMIT` allows. */
 export function buildCardWithinLimit(
   summary: Summary,
   previous?: Previous
@@ -693,25 +705,26 @@ export function buildCardWithinLimit(
   return last;
 }
 
+/** Maximum length of a card as a JSON string. */
 export const TEAMS_PAYLOAD_LIMIT = 25_000;
 
 /**
- * What a card gives up, in order, to fit.
+ * How much detail a card shows.
  *
- * `sections` drops the line of service versions; `summary` also drops the tests
- * named under each error, leaving the groups and their errors. The run's own
- * counts never go.
+ * - `full`: everything
+ * - `sections`: without the line of service versions
+ * - `summary`: also without the names of tests and the likely causes
+ *
+ * The counts of the run are always shown.
  */
 export type Detail = 'full' | 'sections' | 'summary';
 
 /**
- * One suite's reply in the thread: what it found, grouped by what to do next.
+ * Builds the card of one suite: its counts, then its failures grouped by what to do next.
  *
- * Everything the parent already says (deployment, build, trigger, commit) stays
- * there. Credits and services get a line, and a panel only when something is
- * wrong with them; the full tables are in the report. The environment badge
- * stays for a card posted on its own. Failures past the section cap are
- * counted, with how many of them are new, since the badge counts those too.
+ * The deployment details are on the parent card and are not repeated here, except the environment,
+ * because this card can also be posted alone. Credits and services get a full panel only when they
+ * have a problem. Failures over the section limit are counted, with the number of new ones.
  */
 export function buildCard(
   summary: Summary,
@@ -719,7 +732,7 @@ export function buildCard(
   mentions = parseMentions(),
   previous?: Previous
 ) {
-  // A run that wrote no report has not passed; it has not reported.
+  // A run with no report has an unknown result, so it is not a success.
   const ok = !summary.noResults && summary.failed === 0 && summary.flaky === 0;
 
   const notice = creditNotice(summary.credits, summary.failed);
@@ -932,6 +945,7 @@ function report(what: string, shape: string): void {
   );
 }
 
+/** Posts JSON to a webhook. Logs the answer and returns false when the webhook refuses it. */
 export async function send(webhook: string, body: unknown): Promise<boolean> {
   const response = await fetch(webhook, {
     method: 'POST',
@@ -947,6 +961,7 @@ export async function send(webhook: string, body: unknown): Promise<boolean> {
   return true;
 }
 
+/** Posts what the command line asks for. TEAMS_LAYOUT selects `thread`, `split` or one message. */
 async function post(): Promise<void> {
   const webhook = process.env.MS_TEAMS_WEBHOOK_URI;
   const [summaryPath = 'test-results/summary.json'] = Bun.argv.slice(2);
@@ -956,7 +971,7 @@ async function post(): Promise<void> {
     return;
   }
 
-  // The announce runs in the first minute of the job, so there is no summary yet.
+  // The announcement is sent at the start of the job, so there is no summary yet.
   if (summaryPath === '--start') {
     const payload = buildThreadPayload(null);
     if (!(await send(webhook, payload))) process.exit(1);

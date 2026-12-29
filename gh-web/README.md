@@ -1,132 +1,84 @@
 # The published dashboard
 
-The page at the Pages URL. Vite, React and [TanStack Charts][charts], with the
-motion components vendored from the [beUI][beui] registry.
+This is the web page that shows the results of the test runs, published on GitHub Pages at
+<https://openbraininstitute.github.io/obi-e2e/>. It uses Vite, React and
+[TanStack Charts](https://tanstack.com/charts), with animated components copied from
+[beUI](https://beui.dev).
+
+## Run it
 
 ```bash
-bun run site:fixtures   # fake runs to develop against
+bun run site:fixtures   # write fake runs to develop with
 bun run site            # dev server on :5173
-bun run site:build      # bundle into gh-web/dist
-bun run site:check      # tsc over gh-web
+bun run site:build      # build into gh-web/dist
+bun run site:check      # type-check gh-web
 ```
 
-`bun run check` runs `site:check`, so the dashboard is typechecked on every pull
-request alongside the tests.
+`bun run check` includes `site:check`, so every pull request type-checks the dashboard.
 
-## What it reads
+`site:fixtures` writes into `gh-web/fixtures/`, and only the dev server serves that folder. Do not
+move the fake runs to `public/`: the build would copy them, and a fake `runs.json` would replace the
+real one on the published site.
 
-These sit next to the bundle on the `gh-pages` branch, written by the `publish`
-job in `e2e.yml` and, for the slow report, the one in `e2e-slow.yml`:
+## Files it reads
 
-| File                         | Written by                  | Lifetime                   |
-| ---------------------------- | --------------------------- | -------------------------- |
-| `runs.json`                  | the publish job's day sweep | every run of five days     |
-| `runs/<folder>/summary.json` | `summarize-results.ts`      | five days, with its report |
-| `runs/<folder>/report/`      | the publish job             | five days                  |
-| `runs/<folder>/slow/`        | the slow suite's publish    | five days                  |
-| `history.json`               | `history.ts`                | 400 runs                   |
+The page reads these files from the `gh-pages` branch, beside the bundle. The `publish` jobs of
+`e2e.yml` and `e2e-slow.yml` write them.
 
-A folder is `<date>-<HHhMM>-<environment>` in UTC —
-`runs/2026-09-18-07h04-staging/` — so the same day holds one folder per run and
-a lexical sort still puts the newest first. The environment is in the name so
-the deployment picker can filter runs without opening every summary to find out
-which deployment each one tested. The sweep keeps every run belonging to the
-five newest days, a day being a folder's first ten characters.
+| File                         | Content                                    | Kept      |
+| ---------------------------- | ------------------------------------------ | --------- |
+| `runs.json`                  | Names of all run folders, newest first     | five days |
+| `runs/<folder>/summary.json` | Counts, failures and services of one run   | five days |
+| `runs/<folder>/report/`      | Playwright report of the run               | five days |
+| `runs/<folder>/slow/`        | The same two for the slow suite of the run | five days |
+| `history.json`               | One small row per day and environment      | 400 rows  |
 
-`runs/<folder>/slow/` holds the same `summary.json` and `report/` one level
-down. The two halves are separate workflows and either can land first, so both
-publish jobs find the folder by the `thread-key` in it rather than naming one.
-Both halves of a run are read together, and the header offers a Regular/Slow
-switch only for the runs whose slow half has landed — a switch with nothing
-behind it is worse than no switch.
+- A folder name is `<date>-<HHhMM>-<environment>` in UTC, for example `2026-09-18-07h04-staging`.
+  The page reads the day, the time and the environment from the name, so it does not open every
+  summary. Alphabetical order is also time order.
+- "Five days" means every run of the five newest days that have runs. Full reports are large, so
+  older days are deleted.
+- The two suites finish at different times, and either can publish first. Both find the run folder
+  by its `thread-key` file.
+- The report folder also holds the `scenario.md` of each failed test, and `scenarios.json`, which
+  maps a spec to its scenario. `collect-scenarios.ts` writes both.
+- The page does not read `history.json` today. Keep writing it: it is the only file that cannot be
+  created again later.
 
-Nothing on the page reads `history.json` any more; the trend charts that used it
-are gone. The publish job still writes it, because it is the only file here that
-cannot be rebuilt later. Deleting the writer would forfeit the record for good,
-and it costs a few hundred bytes a run.
+## What it shows
 
-Each run carries a full Playwright report, so five days is all the branch can
-hold without growing. `history.json` is the one file the day sweep does not
-touch.
+**Pickers.** The environment, the day, the time and the suite. Choosing a day opens its newest run.
+The time picker is hidden when the day has one run, and the suite picker when the run has no slow
+suite.
 
-The report directory also carries the scenario of every failing test and a
-`scenarios.json` index beside it.
+**Charts.** Both show the selected run:
 
-## Picking a run
+- _Outcomes_ is a donut of passed, failed, flaky and skipped tests, based on the example
+  [rounded donut](https://tanstack.com/charts/catalog/charts/95-rounded-donut). A donut needs
+  `scales: { x: null, y: null }` at the top level of `defineChart`, and its tooltip in the second
+  argument. The form used for charts with axes is a type error here.
+- _Credits_ is one bar, split into the credits that were spent and those that are left.
 
-Two dropdowns. The day one lists the distinct dates in `runs.json`, and picking
-one lands on that day's newest run. The version one lists the runs within that
-day by time, and is hidden on a day that ran once — a dropdown with a single
-option only asks a question it has already answered.
+**Scenario drawer.** A failed test whose spec has a `scenario.md` gets a link that opens the
+scenario beside the failures, rendered with [`@tanstack/markdown`](https://tanstack.com/markdown).
+The drawer is not modal, so the failures stay readable and clickable.
 
-## Charts
+**Themes.** An inline script in `index.html` sets the `dark` class before the stylesheet loads, so
+the page does not flash in the light theme. The colours for passed, failed, flaky and skipped are
+CSS variables, shared by both themes and by the charts.
 
-Two, both about the run being looked at. Everything else the page shows is a
-tile or a table.
+## Copied components
 
-**Outcomes** is a rounded donut of passed, failed, flaky and skipped, following
-the catalog's [rounded donut][donut]. A donut needs `scales: { x: null, y: null }`
-at the top level of `defineChart` and its tooltip in the second argument, not
-inside the spec; the cartesian form of both is a type error.
-
-**Credits** is one line cut into segments: what the run spent, and what was left
-of what it was given. Two numbers on one axis is the thing a tile cannot show
-and a second tile makes you subtract for.
-
-There were four charts before, all trends across runs. They are gone. What
-replaced them answers the question people actually open the page with, which is
-what happened last night rather than what has happened over a month.
-
-## The scenario drawer
-
-Every failing test whose spec has a `scenario.md` gets a link in its card, and
-the scenario opens in a drawer over the right half of the page, rendered with
-[`@tanstack/markdown`][markdown].
-
-The drawer is deliberately not modal: no backdrop and no scroll lock, so the
-failures stay readable, scrollable and clickable beside it. That needed a `modal`
-prop added to the vendored beUI drawer, which is the one local change to any
-vendored file. It cannot be done from the outside, because the presence gate
-sets `pointer-events: auto` as an inline style and no class can beat it.
-
-`collect-scenarios.ts` already copied each failing test's scenario into the
-report. It now also writes `scenarios.json` beside it, mapping spec to scenario,
-because resolving "the nearest `scenario.md` at or above this spec" needs the
-file system and the page only has HTTP.
-
-## The vendored components
-
-`src/components/motion/` and `src/lib/` come from the beUI registry, unmodified:
+`src/components/motion/` and `src/lib/` are copied from the beUI registry. Do not edit them, so that
+an update stays a simple copy. `.oxlintrc.json` excludes them from linting. (It also turns off
+`react/react-in-jsx-scope`, which the automatic JSX runtime does not need.) List the files of a
+component with:
 
 ```bash
 curl -s https://beui.dev/r/<slug>.json | jq -r '.files[] | .path'
 ```
 
-They are excluded from oxlint in `.oxlintrc.json`. They are third-party source,
-and editing them to satisfy our rules would make the next registry update a merge
-rather than a copy. Everything under `src/` that we wrote is linted normally.
-
-One exception: `drawer.tsx` carries a `modal` prop we added, marked in the file
-as a local addition. Re-pulling that component from the registry drops it and
-the scenario drawer becomes modal again.
-
-`react/react-in-jsx-scope` is off repo-wide, which is simply correct for the
-automatic JSX runtime this project uses.
-
-## Themes
-
-`index.html` sets the `dark` class from `prefers-color-scheme` in an inline
-script before the stylesheet loads. Setting it from the bundle instead paints the
-page light for a frame first. The verdict colours are CSS variables named after
-the verdict rather than the colour, so both themes and the charts read the same
-four tokens.
-
-## The fixtures are kept away from the build
-
-`bun run site:fixtures` writes into `gh-web/fixtures/`, which the dev server
-serves at the same paths the published branch uses. The production build is
-configured with no public directory at all. Served from `public/`, these would
-land in `dist/`, and a fake `runs.json` on the published site would shadow the
-real one.
-[markdown]: https://tanstack.com/markdown
-[donut]: https://tanstack.com/charts/catalog/charts/95-rounded-donut
+There is one local change: the `modal` prop in `drawer.tsx`, marked in the file. Add it again after
+you update that component, or the scenario drawer becomes modal. It cannot be done from outside,
+because the component sets `pointer-events: auto` as an inline style, which a CSS class cannot
+override.

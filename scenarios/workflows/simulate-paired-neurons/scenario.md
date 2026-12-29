@@ -6,7 +6,7 @@ circuit simulation example: a neuron set, a clamp on it, and a recording of it.
 
 Two neurons are clamped, so the recording holds a trace for each of them.
 
-The seed also says which deployments the workflow runs on, so no line here does.
+The `env` list in the seed says which deployments run this workflow.
 
 Launching prices the simulation first: the estimate is shown and has to be
 confirmed before anything starts.

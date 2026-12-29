@@ -101,7 +101,7 @@ describe('pullRequestPlan', () => {
 
   test('opens one only when the two branches hold different files', () => {
     expect(pullRequestPlan('', false)).toBe('open');
-    // After a squash merge: main still counts commits ahead, but the files match.
+    // After a squash merge, main still counts commits ahead, but the files are the same.
     expect(pullRequestPlan('', true)).toBe('nothing');
   });
 });

@@ -2,20 +2,19 @@
 
 The "Circuit" workflow, under "Extract" on the Workflows page. It cuts a
 sub-circuit out of the public circuit "nbS1-O1". obi-one describes the form, and
-the seed fills it in: one configuration per extraction target, each a neuron set
-that the extraction then targets. The target has to be chosen: left alone, the
-form extracts all biophysical neurons.
+the seed fills it in. Each configuration in the seed defines one neuron set and
+chooses it as the target of the extraction. Without a chosen target, the form
+extracts all biophysical neurons.
 
-The seed names the circuit, the target, the cost the launch is estimated at, and
-what the finished extraction registers. The circuit's node set "hex0" holds
-30,190 neurons: a circuit of scale "microcircuit", which the app reads as
-"Microcircuit", and whose card writes the count as "30'190". obi-one makes a
+The seed names the circuit, the target, the estimated launch cost, and what the
+finished extraction registers. The node set "hex0" of the circuit holds 30,190
+neurons. The scale of the extracted circuit is "microcircuit", which the app
+shows as "Microcircuit". Its card writes the count as "30'190". obi-one makes a
 connectivity matrix for every circuit of more than one neuron.
 
-The extraction takes about two hours, so the seed marks the case slow: it runs
-in the slow job, not the nightly one. Two runs of 18 Dec 2026 took 2.0 hours, so
-the seed expects 150 minutes; a longer one that ends well passes and is reported
-as slow.
+The extraction takes about two hours, so the seed marks the case slow, and it
+runs in the slow job, not the nightly one. The seed expects it within 150
+minutes. A longer run that ends well still passes, and is reported as slow.
 
 Each circuit an extraction registers keeps its provenance: its parent is the
 circuit it was cut from, and its root is the parent's root, or the parent itself

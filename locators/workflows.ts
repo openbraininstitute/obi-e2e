@@ -1,9 +1,10 @@
-/** Workflows hub, workspace nav, and the entity browse step. */
+/** Locators of the workflows hub, the workspace navigation and the step that picks an entity. */
 
 import type { Locator, Page } from '@playwright/test';
 
 import { type Scope, scopeControl } from './helpers';
 
+/** Returns the low-credits notice and its button. */
 export function lowCredits(page: Page) {
   const marked = page.getByTestId('low-credits-notice');
   const notice = marked.or(
@@ -19,6 +20,7 @@ export function lowCredits(page: Page) {
   };
 }
 
+/** Returns the links of the workspace navigation. */
 export function workspaceNav(page: Page) {
   return {
     workflows: page.getByRole('link', { name: /^Workflows/ }),
@@ -31,6 +33,7 @@ function categoryLabel(activity: string): string {
   return activity === 'process' ? 'Process data' : activity;
 }
 
+/** Returns the locators of the workflows hub: its categories and the workflow cards. */
 export function workflowsHub(page: Page) {
   return {
     categoryMenu: page.getByTestId('workflow-category-menu'),
@@ -42,22 +45,22 @@ export function workflowsHub(page: Page) {
 
     typeMenu: (activity: string): Locator => page.getByTestId(`workflow-types-menu-${activity}`),
 
-    // By campaign type, never by label: a relabelled card keeps its id, and
-    // several cards read the same ("Single neuron" heads two of them).
+    // Use the campaign type, not the label: labels change, and two cards read "Single neuron".
     type: (type: string): Locator => page.getByTestId(`workflow-type-${type}`),
   };
 }
 
+/** Returns the locators of the step that picks the entities a workflow works from. */
 export function workflowBrowse(page: Page) {
   return {
     scope: (name: Scope) => scopeControl(page, name),
 
-    // A prerequisite is a card, and different workflows draw it as a radio or a button.
+    // A prerequisite is a card, drawn as a radio or a button depending on the workflow.
     prerequisite: (name: string): Locator =>
       page.getByRole('radio').or(page.getByRole('button')).filter({ hasText: name }).first(),
 
-    // The role fallbacks hold until the test id ships to staging; the disabled
-    // form is a button, the enabled one an asChild link carrying the same id.
+    // The role fallbacks are for deployments without the test id. "Use model" is a button while
+    // disabled and a link while enabled.
     useModel: page
       .getByTestId('workflow-use-model')
       .or(page.getByRole('button', { name: 'Use model' }))

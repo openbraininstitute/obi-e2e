@@ -1,13 +1,15 @@
-/** Errors an HTTP call can fail with. */
+/** The errors an HTTP call can return. */
 
 import { TaggedError } from 'better-result';
 
+/** The request got no response: the host is unreachable or the timeout expired. */
 export class NetworkError extends TaggedError('NetworkError')<{
   url: string;
   message: string;
   cause: unknown;
 }> {}
 
+/** The server answered with a status outside 200-299. */
 export class HttpError extends TaggedError('HttpError')<{
   url: string;
   status: number;
@@ -15,15 +17,17 @@ export class HttpError extends TaggedError('HttpError')<{
   message: string;
 }> {}
 
+/** The response body is not valid JSON. */
 export class ParseError extends TaggedError('ParseError')<{
   url: string;
   message: string;
   cause: unknown;
 }> {}
 
+/** Any error that `request` or `requestJson` can return. */
 export type RequestError = NetworkError | HttpError | ParseError;
 
-/** Turns an error into one short line for a test message. */
+/** Formats an error as one short line for a test message. */
 export function describe(error: RequestError): string {
   return error.match({
     NetworkError: (e) => `unreachable (${e.message})`,

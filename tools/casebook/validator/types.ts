@@ -1,17 +1,24 @@
-/** The shapes the validator reads and reports. */
+/** Types and constants shared by the validator. */
 
+/** The fields that a scenario file may contain. */
 export const FIELD_KEYS = ['User', 'Page', 'Seed', 'After', 'For each', 'Only on'] as const;
+
+/** Name of a field. */
 export type FieldKey = (typeof FIELD_KEYS)[number];
 
-/** Fields that only make sense on one case, never on the whole file. */
+/** Fields that are allowed on a case only, not under the title of the file. */
 export const CASE_ONLY_FIELDS: readonly FieldKey[] = ['After', 'For each'];
 
+/** The headings inside a case. */
 export const SECTION_KINDS = ['Precondition', 'Steps', 'Expected'] as const;
+
+/** Name of a section. */
 export type SectionKind = (typeof SECTION_KINDS)[number];
 
+/** The values that `Only on:` accepts. */
 export const ENVIRONMENTS = ['staging', 'production'] as const;
 
-/** What `User:` may say, and the constant in fixtures/tags.ts each one becomes. */
+/** The values that `User:` accepts, each with its constant in fixtures/tags.ts. */
 export const USERS: Record<string, string> = {
   visitor: 'VISITOR',
   authenticated: 'AUTHENTICATED',
@@ -19,13 +26,16 @@ export const USERS: Record<string, string> = {
   onboarding: 'ONBOARDING',
 };
 
+/** One `Key: value` line. */
 export type Field = { key: FieldKey; value: string; line: number };
 
-/** One step or one expected result. Wrapped lines are already joined. */
+/** One step or one expected result. A text over several lines is joined into one. */
 export type Item = { text: string; line: number };
 
+/** One section of a case, with its lines. */
 export type Section = { kind: SectionKind; line: number; items: Item[] };
 
+/** One `## ` heading with everything below it. `prose` holds the free text. */
 export type Case = {
   title: string;
   line: number;
@@ -34,23 +44,26 @@ export type Case = {
   sections: Section[];
 };
 
+/** A parsed scenario file. */
 export type Casebook = {
   file: string;
   title: string | null;
   fields: Field[];
   prose: string[];
   cases: Case[];
-  /** True when the file still holds a gherkin block. It is skipped, not checked. */
+  /** True when the file still has a gherkin block. Such a file is not checked. */
   legacy: boolean;
 };
 
+/** Only an `error` makes the check fail. */
 export type Severity = 'error' | 'warning';
 
+/** One problem found in a file. */
 export type Diagnostic = {
   rule: string;
   severity: Severity;
   file: string;
-  /** 1-based. 0 means the whole file. */
+  /** Line number, from 1. Zero means the whole file. */
   line: number;
   message: string;
   found?: string;
@@ -59,11 +72,17 @@ export type Diagnostic = {
   why?: string;
 };
 
+/** Options for the checks. */
 export type ValidateOptions = {
-  /** Set false to skip checking that the file a `Seed:` names is really there. */
+  /**
+   * Whether to check that the file named by `Seed:` exists.
+   *
+   * @defaultValue true
+   */
   seeds?: boolean;
 };
 
+/** The parsed file with all its problems. */
 export type FileResult = {
   file: string;
   casebook: Casebook;

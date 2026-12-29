@@ -9,7 +9,7 @@ import { accessToken } from './token';
 
 type OnboardingLab = {
   labId: string;
-  /** Only labs created by this run may be deleted. */
+  /** True when this run created the lab. Only such labs may be deleted. */
   createdByRun: boolean;
   projectIds: string[];
 };
@@ -18,12 +18,14 @@ type OnboardingResources = {
   labs: OnboardingLab[];
 };
 
+/** The result of the onboarding teardown, with the number of projects and labs it removed. */
 export type OnboardingTeardown = {
   removed: 'ok' | 'failed';
   projects: number;
   labs: number;
 };
 
+/** Path of the manifest: the file that lists the labs and projects the onboarding user created. */
 export const onboardingResourcesPath = path.join(RUN_DIR, 'onboarding-resources.json');
 
 function emptyResources(): OnboardingResources {
@@ -50,7 +52,11 @@ async function writeResources(resources: OnboardingResources): Promise<void> {
   await Bun.write(onboardingResourcesPath, `${JSON.stringify(resources, null, 2)}\n`);
 }
 
-/** Records a lab before any project created inside it is recorded. */
+/**
+ * Adds a lab to the manifest. Call it before recording the projects inside that lab.
+ *
+ * @param createdByRun - True when this run created the lab, so the teardown may delete it.
+ */
 export async function trackOnboardingLab(labId: string, createdByRun: boolean): Promise<void> {
   const resources = readResources();
   const existing = resources.labs.find((lab) => lab.labId === labId);
@@ -64,7 +70,12 @@ export async function trackOnboardingLab(labId: string, createdByRun: boolean): 
   await writeResources(resources);
 }
 
-/** Records only project IDs returned by the onboarding user's UI/API actions. */
+/**
+ * Adds a project to the manifest, so the teardown deletes it.
+ *
+ * Pass only ids of projects the onboarding user created in this run. A lab that is not in the
+ * manifest yet is added as not created by this run.
+ */
 export async function trackOnboardingProject(labId: string, projectId: string): Promise<void> {
   const resources = readResources();
   const lab = resources.labs.find((item) => item.labId === labId);
@@ -82,6 +93,7 @@ export async function trackOnboardingProject(labId: string, projectId: string): 
   await writeResources(resources);
 }
 
+/** Returns the project's credits to the lab and deletes it. Returns false when that fails. */
 async function removeProject(
   api: VirtualLabApi,
   labId: string,
@@ -106,11 +118,13 @@ async function removeProject(
 }
 
 /**
- * Removes only resources written to this run's onboarding manifest.
+ * Deletes the projects and labs listed in this run's manifest, and nothing else.
  *
- * Existing onboarding labs are deliberately retained. A run-created lab is
- * deleted only after its tracked projects are gone and the API confirms that
- * no other project has appeared inside it.
+ * A lab that existed before the run is kept. A lab this run created is deleted only when its
+ * recorded projects are gone and the API shows no other project in it. What could not be deleted
+ * stays in the manifest.
+ *
+ * @returns The result, or `undefined` when there is no manifest.
  */
 export async function teardownOnboardingWorkspace(): Promise<OnboardingTeardown | undefined> {
   if (!fs.existsSync(onboardingResourcesPath)) return undefined;

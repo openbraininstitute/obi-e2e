@@ -104,8 +104,7 @@ test.describe('Synthesized morphology listing', () => {
       await listing.columns.click();
       await expect(listing.columnsMenu).toBeVisible();
 
-      // Visibility (core-web-app #1998) and the two columns this test always kept stay on.
-
+      // The first three columns stay on: Visibility and the two after it.
       for (const column of SHOWN_COLUMNS.slice(3)) {
         await listing.columnToggle(column).click();
       }

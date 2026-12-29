@@ -1,7 +1,7 @@
 import type { SitePageName } from '@locators/site-pages';
 import type { Page } from '@playwright/test';
 
-/** Every link in the footer, in the order it lists them. */
+/** Labels of the footer links, in order. */
 export const FOOTER_LINKS = [
   'About OBI',
   'Team',
@@ -26,7 +26,7 @@ const FOOTER_LINK_IDS: Record<(typeof FOOTER_LINKS)[number], string> = {
   'Financing policy': 'financing',
 };
 
-/** The social accounts, and where each one goes. */
+/** Social accounts in the footer, each with its URL. */
 export const SOCIAL_ACCOUNTS = {
   LinkedIn: 'https://www.linkedin.com/company/openbraininstitute/',
   X: 'https://x.com/OpenBrainInst',
@@ -41,6 +41,7 @@ const SOCIAL_IDS: Record<keyof typeof SOCIAL_ACCOUNTS, string> = {
   Bluesky: 'bluesky',
 };
 
+/** Locators of the site footer. */
 export function siteFooter(page: Page) {
   const footer = page.getByTestId('site-footer');
 
@@ -54,7 +55,7 @@ export function siteFooter(page: Page) {
     socials: footer.getByTestId(/^footer-social-/),
     social: (account: keyof typeof SOCIAL_ACCOUNTS) =>
       footer.getByTestId(`footer-social-${SOCIAL_IDS[account]}`),
-    // A disclosure: the form sits folded under its summary until the visitor opens it.
+    // The newsletter form stays folded until the visitor clicks this summary.
     subscribeForUpdates: footer.getByText('Subscribe for updates', { exact: true }),
     newsletterHeading: footer.getByRole('heading', { name: 'Subscribe to our newsletter' }),
     email: footer.getByTestId('footer-newsletter-email'),

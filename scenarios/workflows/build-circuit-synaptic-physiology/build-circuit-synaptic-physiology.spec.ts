@@ -17,14 +17,14 @@ import type { Page } from '@playwright/test';
 const fixture = loadSeed(import.meta.dir);
 const words = scanConfigWords[fixture.activity];
 
-/** The Paired neurons simulation of what the first configuration builds. */
+/** The Paired neurons simulation of the circuit that the first configuration builds. */
 const simulation = loadSeed(import.meta.dir, 'simulation.json');
 
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 
 test.describe.configure({ timeout: CAMPAIGN_TIMEOUT });
 
-/** Starts the workflow and picks the circuit, leaving the form open. */
+/** Starts the workflow and picks the circuit. The form stays open. */
 async function openEditor(page: Page, selection = fixture.selection): Promise<void> {
   await startWorkflow(page, fixture.activity, fixture.workflow);
 
@@ -68,7 +68,7 @@ test.describe('Circuit synaptic physiology build', () => {
         throw new Error('The seed and simulation.json each need a configuration, and a circuit.');
       }
 
-      // The build comes first, so the clock covers both forms.
+      // This test runs two campaigns: the build, then the simulation.
       test.setTimeout(2 * CAMPAIGN_TIMEOUT);
 
       await openEditor(page, build.selection);

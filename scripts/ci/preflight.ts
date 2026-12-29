@@ -1,4 +1,4 @@
-/** Prints what the run resolved to, and stops when something required is missing. */
+/** Prints the resolved configuration of the run, and exits 1 when a required value is missing. */
 
 import { appendFileSync } from 'node:fs';
 import * as os from 'node:os';
@@ -17,7 +17,7 @@ import {
 const cpus = os.availableParallelism?.() ?? os.cpus().length;
 const memoryGB = os.totalmem() / 1024 ** 3;
 
-// Secrets only ever show as set or missing, never their value.
+// Print secrets only as set or missing, never their value.
 const rows: [string, string][] = [
   ['target', process.env.E2E_ENVIRONMENT ?? deploymentEnv()],
   ['deployment', deploymentEnv()],
@@ -38,7 +38,7 @@ const rows: [string, string][] = [
 
 for (const [name, value] of rows) console.log(`${name.padEnd(17)}${value}`);
 
-// On GitHub, the same table heads the run's summary page.
+// On GitHub, also add the table to the run's summary page.
 if (process.env.GITHUB_STEP_SUMMARY) {
   const table = rows.map(([name, value]) => `| ${name} | ${value} |`).join('\n');
   appendFileSync(

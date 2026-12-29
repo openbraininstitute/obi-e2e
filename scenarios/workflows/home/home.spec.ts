@@ -24,7 +24,7 @@ test.describe('Workflows page', () => {
   test('Build offers the models it can make', { tag: AUTHENTICATED }, async ({ page }) => {
     const hub = workflowsHub(page);
 
-    // Choosing a category is a navigation, and the types arrive with the page.
+    // Choosing a category opens a new page, and the types load with it.
     await clickUntil(hub.category('build'), hub.typeMenu('build'));
     await expect(page).toHaveURL(/activity=build/);
 

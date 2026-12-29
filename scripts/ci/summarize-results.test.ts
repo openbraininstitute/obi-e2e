@@ -104,18 +104,13 @@ describe('feature helpers', () => {
     expect(formatDuration(471_000)).toBe('7m 51s');
     expect(detectTrigger('schedule')).toBe('Scheduled');
     expect(detectTrigger('workflow_dispatch')).toBe('Manual');
-    // A run restarted on a new build carries the version it restarted for.
+    // A run restarted on a new build has the version of that build.
     expect(detectTrigger('workflow_dispatch', '2026.10.16.2')).toBe('Release');
     expect(detectTrigger('push')).toBe('On deploy');
   });
 
-  /*
-   * `detectTrigger` defaults its argument to GITHUB_EVENT_NAME, so passing
-   * `undefined` reads the environment rather than standing in for "no event".
-   * On a developer's machine that is unset and the assertion passed by accident;
-   * on a pull request CI sets it and the same call answers 'Pull request'. The
-   * variable has to actually be gone for this to mean anything.
-   */
+  // The first argument defaults to GITHUB_EVENT_NAME, so `undefined` does not mean "no event". CI
+  // sets the variable, so remove it for this test.
   test('detectTrigger falls back to Local when no event name is set', () => {
     const before = { github: process.env.GITHUB_EVENT_NAME, e2e: process.env.E2E_EVENT };
     delete process.env.GITHUB_EVENT_NAME;
@@ -305,7 +300,7 @@ test('the notice names the variable this suite reads', () => {
   expect(notice).toContain('E2E_SLOW_PROJECT_CREDITS');
 });
 
-/** A failed attempt's page problems, as the JSON reporter writes them: base64. */
+/** Encodes page problems of a failed attempt as base64, like Playwright's JSON reporter. */
 const evidence = (lines: string[]) => [
   { name: 'page-problems.txt', body: Buffer.from(lines.join('\n')).toString('base64') },
 ];

@@ -13,7 +13,7 @@ function run(...args: string[]) {
   return { code: result.exitCode, out: result.stdout.toString(), err: result.stderr.toString() };
 }
 
-/** The file count out of a summary line like "7 files · 20 cases · 0 errors". */
+/** Reads the number of files from a line such as "7 files · 20 cases · 0 errors". */
 function fileCount(out: string): number {
   return Number(/(\d+) files?\b/.exec(out)?.[1] ?? -1);
 }
@@ -82,7 +82,7 @@ describe('findCasebooks', () => {
     ]);
     expect(found.empty).toEqual([]);
 
-    // Each folder is its own scenario: its own spec, and its own seed.
+    // Each folder is a separate scenario with its own spec and seed.
     expect(specFor('scenarios/workflows/build-synaptome/viewer')).toBe(
       'scenarios/workflows/build-synaptome/viewer/viewer.spec.ts'
     );
@@ -168,7 +168,7 @@ describe('cli', () => {
     expect(section.code).toBe(0);
     expect(everything.code).toBe(0);
 
-    // Counted, not spelled out: a new scenario must not fail this.
+    // Count the files, so that a new scenario does not break this test.
     expect(fileCount(section.out)).toBeGreaterThan(0);
     expect(fileCount(section.out)).toBeLessThan(fileCount(everything.out));
   });

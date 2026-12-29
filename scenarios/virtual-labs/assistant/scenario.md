@@ -1,10 +1,10 @@
 # OBI Assistant
 
-The assistant panel a project carries. It opens over the page the user is on and
-takes a question in plain English.
+The assistant panel of a project. It opens over the current page and takes a
+question in plain English.
 
-Asking it something costs credits and depends on the AI service being up, so
-these tests only check that the panel opens and is ready to be asked.
+A question costs credits and needs the AI service to be up, so these tests only
+check that the panel opens and is ready for a question.
 
 User: authenticated
 

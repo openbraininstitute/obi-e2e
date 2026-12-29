@@ -51,7 +51,7 @@ test('a single selection takes exactly one entity', () => {
   expect(() => parseScanConfigFixture(fixture, 'bad.json')).toThrow(/exactly one entity/);
 });
 
-/** One workflow over several circuits: each case may pick its own. */
+/** Builds a seed that runs one workflow on several circuits, where a case can select its own. */
 function seedWithCases(selection: unknown, cases: unknown[]) {
   return {
     name: 'one workflow, several circuits',
@@ -82,7 +82,7 @@ test('a case picks the entity it names, and the others the seed one', () => {
     { mode: 'single', scope: 'public', entities: [NBS1] },
     { mode: 'single', scope: 'public', entities: [NBS1_O1] },
   ]);
-  // The form-only test still opens on the seed's own pick.
+  // The form-only test still uses the seed's own selection.
   expect(fixture.selection).toEqual({ mode: 'single', scope: 'public', entities: [NBS1] });
 });
 
@@ -531,8 +531,8 @@ test('each coordinate of a scan is read on its own', () => {
 });
 
 test('a card value that is blank or no number is no count', () => {
-  // Built by hand: the parser already refuses a blank value, but cardCount is
-  // exported, and Number('') would read it as 0.
+  // Built by hand, because the parser refuses a blank value. `cardCount` is exported, so it must
+  // also refuse one: `Number('')` is 0.
   for (const shown of ['', '—']) {
     const configuration: ScanConfigCase = {
       name: 'one',
@@ -547,7 +547,7 @@ test('a card value that is blank or no number is no count', () => {
   }
 });
 
-/** The source of every spec in a seed's folder. */
+/** Reads the source of every spec in the seed's folder. */
 function specsBeside(seedFile: string): string[] {
   const dir = path.dirname(seedFile);
   return fs

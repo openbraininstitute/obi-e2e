@@ -1,25 +1,28 @@
 /** Checks the download panel of the circuit a finished run registered. */
+
 import { circuitDownloads, CONNECTIVITY_MATRIX, FILE_SIZE } from '@locators/circuit-downloads';
 import { scanConfigResults } from '@locators/scan-config';
 import { expect, type Page } from '@playwright/test';
 
 import { NO_NAVIGATION } from '../interactions';
 
+/** What the download panel of a circuit must list. */
 export type CircuitDownloadsExpected = {
-  /** Whether the panel lists the connectivity matrix: only a circuit whose neurons connect has one. */
+  /** Whether it lists the connectivity matrix. Only a circuit with connected neurons has one. */
   connectivityMatrix: boolean;
   /**
-   * The node populations it lists, by name, and no other. Left out, they go
-   * unread. It is the one place that names a circuit's only population, which
-   * gets no populations menu.
+   * The exact node populations, by name. When omitted, they are not checked.
+   *
+   * Use this for a circuit with one population: it has no populations menu, so only this panel
+   * shows the name.
    */
   populations?: string[];
 };
 
 /**
- * Opens the download panel from the card of the circuit the results show, and
- * checks it offers the full circuit, compressed, with its size, and what else
- * the circuit should hold. Closes the panel again, leaving the card in view.
+ * Opens the download panel from the circuit's card, checks its content, and closes it.
+ *
+ * The full circuit must always be offered, compressed and with its size.
  */
 export async function checkCircuitDownloads(
   page: Page,

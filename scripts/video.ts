@@ -1,36 +1,26 @@
 #!/usr/bin/env bun
 
 /**
- * Records a run.
+ * Records films, and joins the clips into one video.
  *
- * `bun run test:video <scenario folder>` films the scenario's
- * `video-recording.ts` — its whole journey in one test, so one take — into a
- * folder of its own, test-results/videos/<scenario>/<date-time>/<scenario>.mov
- * (`scenarios/workflows/simulate-paired-neurons` →
- * `workflows-simulate-paired-neurons/2026-11-09T16-02-11/workflows-simulate-paired-neurons.mov`).
- * Every run writes only inside its own folder — its clips, its results.json,
- * its report and its film — and deletes nothing else, so two films can be shot
- * at once and an earlier take is never lost. The file declares its pace
- * (`film()` in fixtures/recording); every film is 1920x1080, laid out at the
- * video guide's 1512 wide and scaled up here. `E2E_VIDEO_SIZE=2560x1440`
- * changes the size for one run.
+ * `bun run test:video <scenario folder>` films the scenario's `video-recording.ts` into its own
+ * folder: test-results/videos/<scenario>/<date-time>/<scenario>.mov. A run writes only in its own
+ * folder and deletes nothing else, so earlier takes stay and two films can record at once.
  *
- * Each joined video is re-encoded to H.264 in a .mov, the file the video
- * guide asks to keep, with the ffmpeg on PATH (`brew install ffmpeg`): the one
- * Playwright ships encodes VP9 but cannot decode it. `--format=mp4` puts the
- * same stream in an mp4; `--format=webm` keeps Playwright's file as it is,
- * at the size the page was laid out (1512x850), and needs no ffmpeg.
- * Playwright records at a fixed 1 Mbit/s, so the H.264 carries the same detail
- * in a file QuickTime, Teams and an editor open.
+ * With `--project=<name>` it records the tests of that project instead: one clip per test in
+ * <run folder>/tests/<test>/, joined per spec into <run folder>/<spec>.mov.
  *
- * With `--project=<name>` it records that project's tests instead, one
- * video.webm per test under <run folder>/tests/<test>/, joined per spec in
- * file order into <run folder>/<spec>.webm
- * (`scenarios/site/footer/footer.spec.ts` → `site-footer-footer.webm`).
+ * Formats:
+ *   mov, mp4   H.264, scaled to 1920x1080. Needs an ffmpeg with libx264 on PATH
+ *              (`brew install ffmpeg`), because the one Playwright ships cannot decode VP9.
+ *   webm       Playwright's own file at the size of the page (1512x850). Needs no other ffmpeg.
  *
  * Usage: bun scripts/video.ts [--format=mov|mp4|webm] [playwright test arguments]
- *        bun scripts/video.ts --join[=<run folder>]   joins a run's videos again, the
- *                                                     latest run's by default; nothing re-runs
+ *        bun scripts/video.ts --join[=<run folder>]   joins the clips of a run again without
+ *                                                     recording; default: the latest run
+ *
+ * Set E2E_VIDEO_SIZE=2560x1440 to change the video size for one run. Each film sets its own pace
+ * (`film()` in fixtures/recording).
  */
 
 import * as fs from 'node:fs';
@@ -39,16 +29,18 @@ import * as path from 'node:path';
 
 import { videoSize } from '@fixtures/recording';
 
-/** Where every run's folder goes. */
+/** Parent folder of all run folders. */
 const ROOT = 'test-results/videos';
 const RESULTS = 'results.json';
 
 type Attachment = { name: string; path?: string };
 type Spec = { file: string; tests: { results: { attachments: Attachment[] }[] }[] };
 type Suite = { suites?: Suite[]; specs?: Spec[] };
+
+/** The parts of Playwright's JSON report that this script reads. */
 export type Results = { suites: Suite[] };
 
-/** Video paths per spec file, in the order the specs appear in the file. */
+/** Returns the video paths of each spec file, in the order of the report. */
 export function videosBySpec(results: Results): Map<string, string[]> {
   const videos = new Map<string, string[]>();
   const walk = (suite: Suite): void => {
@@ -71,8 +63,10 @@ export function videosBySpec(results: Results): Map<string, string[]> {
 }
 
 /**
- * `scenarios/site/footer/footer.spec.ts` → `site-footer-footer`;
- * `scenarios/workflows/simulate-paired-neurons/video-recording.ts` → `workflows-simulate-paired-neurons`.
+ * Returns the video name for a spec or film file.
+ *
+ * `scenarios/site/footer/footer.spec.ts` gives `site-footer-footer`, and
+ * `scenarios/workflows/build-synaptome/video-recording.ts` gives `workflows-build-synaptome`.
  */
 export function videoName(file: string): string {
   return file
@@ -82,16 +76,16 @@ export function videoName(file: string): string {
     .replaceAll('/', '-');
 }
 
-/** The `video` project unless the arguments pick one; it exists only while E2E_VIDEO is set. */
+/** Adds `--project=video` unless the arguments name a project. */
 export function withProject(args: string[]): string[] {
   const picked = args.some((arg) => arg === '--project' || arg.startsWith('--project='));
   return picked ? args : ['--project=video', ...args];
 }
 
 /**
- * The folder one run writes to: named after the scenario it films, then the
- * time it started, to the second. A run of several scenarios, or of a
- * project, is filed under `run`.
+ * Returns the folder for one run: `<scenario>/<start time, to the second>`.
+ *
+ * A run of several scenarios, or without a scenario path, uses `run` as its name.
  */
 export function runFolder(test: string[], startedAt: Date): string {
   const scenarios = test.filter((arg) => arg.startsWith('scenarios/'));
@@ -101,7 +95,7 @@ export function runFolder(test: string[], startedAt: Date): string {
   return path.join(ROOT, name, stamp);
 }
 
-/** The run folder most recently written: the one `--join` alone picks. */
+/** Returns the newest run folder that has results. `--join` without a folder uses it. */
 function latestRun(): string {
   const runs = fs.existsSync(ROOT)
     ? fs
@@ -115,11 +109,13 @@ function latestRun(): string {
   return latest;
 }
 
-/** The first is the default: the guide's .mov. */
+/** Supported video formats. The first one is the default. */
 export const FORMATS = ['mov', 'mp4', 'webm'] as const;
+
+/** One of the supported video formats. */
 export type Format = (typeof FORMATS)[number];
 
-/** Our own flags, taken out before the rest goes to Playwright. */
+/** Splits the command line into this script's own options and the arguments for Playwright. */
 export function parseArgs(argv: string[]): {
   format: Format;
   join: boolean | string;
@@ -143,10 +139,12 @@ export function parseArgs(argv: string[]): {
 }
 
 /**
- * H.264 in a mov or an mp4, from a joined webm, scaled to the video size.
- * Lanczos keeps text edges sharp when scaling up; CRF 18 is visually lossless
- * for a screen recording, yuv420p is what every player decodes, and faststart
- * puts the index first so a player starts before the file has downloaded.
+ * Encodes a joined webm as H.264 at the video size, then deletes the webm.
+ *
+ * - `lanczos` keeps text edges sharp when scaling up.
+ * - `crf 18` has no visible quality loss for a screen recording.
+ * - `yuv420p` is the pixel format every player can decode.
+ * - `faststart` lets a player start before the whole file is downloaded.
  */
 function encode(webm: string, format: 'mov' | 'mp4'): string {
   const encoder = Bun.which('ffmpeg');
@@ -187,11 +185,11 @@ function encode(webm: string, format: 'mov' | 'mp4'): string {
   return out;
 }
 
-/** The ffmpeg on PATH, else the one Playwright installed next to its browsers. */
+/** Returns the ffmpeg on PATH, or the one that Playwright installed with its browsers. */
 function ffmpeg(): string {
   const onPath = Bun.which('ffmpeg');
   if (onPath) return onPath;
-  // ponytail: macOS and Linux cache paths only; Windows keeps it under %LOCALAPPDATA%.
+  // Limit: only the macOS and Linux cache folders. Windows uses %LOCALAPPDATA%.
   const cache =
     process.env.PLAYWRIGHT_BROWSERS_PATH ??
     path.join(
@@ -209,7 +207,7 @@ function ffmpeg(): string {
   return path.join(cache, dir, bin);
 }
 
-/** Joins each spec's videos into one file. All come from one viewport, so a stream copy is enough. */
+/** Joins the clips of each spec into one video. No re-encoding: all clips have the same size. */
 function stitch(format: Format, out: string): void {
   const resultsFile = path.join(out, RESULTS);
   if (!fs.existsSync(resultsFile)) {
@@ -276,7 +274,7 @@ if (import.meta.main) {
         ...process.env,
         E2E_VIDEO: '1',
         E2E_RESULTS_FILE: path.join(out, RESULTS),
-        // The report too, and never opened: a waiting report server would hold the run.
+        // Keep the report in the run folder and do not open it: its server would block this script.
         PLAYWRIGHT_HTML_OUTPUT_DIR: path.join(out, 'report'),
         PLAYWRIGHT_HTML_OPEN: 'never',
       },

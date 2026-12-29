@@ -1,15 +1,8 @@
 /**
- * Picking a value from a dropdown that is on its way out.
+ * Tests the driver on small pages that copy the markup of core-web-app.
  *
- * The failure this pins is silent and expensive: the driver asserted the option
- * was visible, the assertion caught the frame where a closing list still is,
- * and the click that followed spent thirty seconds on an option nothing would
- * bring back — minutes into a campaign, on staging, for the recording array's
- * "Calculation Method" and the microcircuit's "Timestamps 0" alike.
- *
- * The markup is the shape core-webapp serves: the option is portalled to its own
- * child of `<body>`, the control names the list it owns, and every value the
- * control holds is marked with an id of its own.
+ * In that markup, the options are rendered in their own child of `<body>`, the control names the
+ * list it owns, and each selected value has its own test id.
  */
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
@@ -26,8 +19,9 @@ import { ScanConfigDriver } from './driver';
 import type { ScanConfigCase } from './index';
 
 /**
- * What `run` threw, or null when it did not. Caught rather than handed to
- * `rejects`, which under Bun waits seconds past the throw.
+ * Returns what `run` threw, or `null` when it succeeded.
+ *
+ * Do not use `rejects` here: under Bun it waits several seconds after the error.
  */
 async function failureOf(run: Promise<unknown>): Promise<unknown> {
   return run.then(
@@ -61,12 +55,10 @@ const pickLineSource: ScanConfigCase = {
 };
 
 /**
- * One enum field, whose list can be made to close under the pointer.
+ * Builds a page with one enum field whose list can close before the click.
  *
- * The first `sabotagedOpens` opens close the moment the pointer reaches the
- * option — which is where a real closing animation put the app: shown when the
- * driver looked, gone when it clicked. The rest behave, so a run that reopens the
- * list gets there. Zero means a list that always works.
+ * The first `sabotagedOpens` times, the list closes when the pointer reaches the option, like a
+ * real list during its closing animation. With 0, the list always works.
  */
 function anEnumField(sabotagedOpens: number): string {
   return `
@@ -131,11 +123,8 @@ describe('picking a value from a list', () => {
     expect(await heldByTheField('LineSource').count()).toBe(1);
   });
 
-  /*
-   * The regression. Visible-then-gone used to be read as "open", and the click
-   * that followed the loop had nothing left to hit. Reopening costs the one click
-   * attempt that misses, which is why this case is given longer.
-   */
+  // A list that closes after the visibility check must be opened again. The missed click takes
+  // time, so this test has a longer timeout.
   test('opens the list again when the first one closed under the pointer', async () => {
     await page.setContent(anEnumField(1));
 
@@ -160,7 +149,7 @@ async function held(markup: string, value: string): Promise<number> {
 }
 
 describe('the value a control is asked for', () => {
-  // The id core-web-app writes is this one, built from the same kebabCase.
+  // core-web-app builds this id with the same `kebabCase`.
   test('is found under the id the app marks it with', async () => {
     const markup = '<span data-testid="scan-config-held_timestamps-0">Timestamps 0</span>';
 
@@ -168,10 +157,7 @@ describe('the value a control is asked for', () => {
     expect(await held(markup, 'Timestamps 1')).toBe(0);
   });
 
-  /*
-   * The case the rendered text cannot answer: a list that takes several draws
-   * each value as its own tag, and the text reads back as "AllTimestamps 0".
-   */
+  // The control's text cannot show this: with several values it reads "AllTimestamps 0".
   test('is found among several the control holds at once', async () => {
     const markup =
       '<span data-testid="scan-config-held_all">All</span>' +
@@ -185,7 +171,7 @@ describe('the value a control is asked for', () => {
     expect(await held('Select option', 'Timestamps 0')).toBe(0);
   });
 
-  // Never mistaken for the value it is a prefix of, which whole-text matching was.
+  // "Neuron set 1" must not match "Neuron set 10".
   test('is not the value it is a prefix of', async () => {
     const markup = '<span data-testid="scan-config-held_neuron-set-10">Neuron set 10</span>';
 
@@ -194,11 +180,10 @@ describe('the value a control is asked for', () => {
 });
 
 /**
- * The neuron IDs field.
+ * Builds a page with the neuron IDs field, as core-web-app renders it.
  *
- * The markup is the shape core-web-app serves: "No IDs" and an Edit button, a
- * code editor that appears on Edit and answers the keyboard only once focused,
- * and an Apply button that turns what was typed into "N ID(s)".
+ * It shows "No IDs" and an Edit button. Edit opens a code editor that accepts keys only when
+ * focused. Apply replaces the summary with "N ID(s)".
  */
 function aNeuronIdsField(): string {
   return `
@@ -279,11 +264,10 @@ describe('typing neuron IDs', () => {
 });
 
 /**
- * The "Combine with" field of a combined neuron set.
+ * Builds a page with the "Combine with" field, as core-web-app renders it.
  *
- * The markup is the shape core-web-app serves: "Add operation" appends a row
- * headed "Operation N", whose operator shows "Union" as a title and whose
- * neuron set is a reference control owning its own list of options.
+ * "Add operation" adds a row titled "Operation N". The row has a "Union" operator and a neuron set
+ * control with its own list of options.
  */
 function aCombinationField(): string {
   return `
@@ -354,11 +338,10 @@ describe('combining neuron sets', () => {
 });
 
 /**
- * A list too long to render whole, as obi-one's node sets for a large circuit.
+ * Builds a page with a list that is too long to render in full.
  *
- * Like antd's virtual list, it renders only the first options until the search
- * box narrows it, and the app has already chosen the first one by itself, as a
- * field that takes several values does when it is empty.
+ * Like antd's virtual list, it renders only the first options until a search narrows them. The app
+ * has already selected the first option, as it does for an empty field that accepts several values.
  */
 function aLongList(): string {
   return `

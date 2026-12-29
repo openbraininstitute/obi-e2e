@@ -4,7 +4,7 @@ import { expect, test } from '@fixtures/test';
 
 import { aboutLocators, contributorNames } from './locators';
 
-/** Each section, and the words its prose opens with. */
+/** The heading of each section and the first words of its text. */
 const SECTIONS = [
   ['2025: The Open Brain Institute', /Founded in 2025 by Henry Markram/i],
   ['The Real Digital Brain Story', /It took over two decades of research and development/i],
@@ -15,7 +15,7 @@ const SECTIONS = [
   ],
 ] as const;
 
-/** A name with a part that starts with "M": "Junying Ma", "M. Abdelaziz". */
+/** Tests if any part of a name starts with "M", such as "Junying Ma" or "M. Abdelaziz". */
 const hasPartStartingWithM = (name: string) => /(^|[\s.-])M/.test(name);
 
 test.describe('About page', () => {
@@ -67,7 +67,7 @@ test.describe('About page', () => {
     await expect(about.contributors.first()).toBeVisible();
     const noted = await about.contributors.count();
 
-    // The entry just past the noted ones exists only once "Load more" has worked.
+    // `nth(noted)` is the first new entry. It exists only after "Load more" has worked.
     await clickUntil(about.loadMore, about.contributors.nth(noted));
 
     expect(await about.contributors.count()).toBeGreaterThan(noted);
@@ -78,11 +78,8 @@ test.describe('About page', () => {
 
     await about.letter('M').scrollIntoViewIfNeeded();
 
-    /*
-     * The first click after a load can land before the page listens, and the
-     * list shows names before and after, so only reading them says it took.
-     * Picking the same letter again changes nothing.
-     */
+    // The page can ignore the first click after it loads, so retry until the names match. The list
+    // is never empty, so its visibility proves nothing. Clicking the same letter twice is safe.
     await expect(async () => {
       await about.letter('M').click({ ...NO_NAVIGATION, timeout: 5_000 });
       const names = await contributorNames(page);

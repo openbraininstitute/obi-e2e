@@ -36,44 +36,48 @@ type Report = {
   config?: { metadata?: { environment?: string; baseUrl?: string; runId?: string } };
 };
 
+/** One test that failed, or that passed only on a retry. */
 export type Failure = {
   title: string;
-  /** The scenario folder's parent, so a failure can be shown under its section. */
+  /** Top-level folder under `scenarios/`, used to group failures. */
   section: string;
   file: string;
   line: number;
   project: string;
   error: string;
-  /** What the backend did meanwhile, when the page recorded something telling. */
+  /** What the backend did at that time, when the page recorded something useful. */
   cause?: string;
-  /** Failed, then passed on a retry. */
+  /** True when the test failed first, then passed on a retry. */
   flaky?: boolean;
 };
 
-/** A test that passed on a campaign that took longer than expected. */
+/** A test that passed, with a campaign that took longer than expected. */
 export type SlowRun = { title: string; file: string; note: string };
 
 /**
- * A failure of the deployment, read from what the page recorded: a service that
- * did not answer or answered 5xx, a redeploy during the test, a crashed tab. A
- * failed task stays out, because it is the platform's own code failing.
+ * Matches a recorded cause that is a deployment problem: a service that did not answer or answered
+ * 5xx, a redeploy during the test, or a crashed tab.
+ *
+ * A failed task is not included, because that is the platform's own code failing.
  */
 const BACKEND_CAUSE =
   /did not answer|had not answered|answered 5\d\d|redeployed|crashed|net::ERR_|ChunkLoadError|still waiting on the backend/;
 
 /**
- * The same, read from the test's own error. Narrower: `clickUntil` says "the
- * page did not answer" about a click the app ignored, which is the app's fault.
- * A campaign the suite stopped following has no result yet, so it blames nobody
- * in the app.
+ * Matches a test error that is a deployment problem.
+ *
+ * Narrower than `BACKEND_CAUSE`: `clickUntil` also says "the page did not answer", but that means
+ * the app ignored a click, which is an app problem. A campaign that the suite stopped following
+ * has no result yet, so it counts as a backend problem.
  */
 const BACKEND_ERROR = new RegExp(
   `net::ERR_|ChunkLoadError|crashed|still waiting on the backend|^Error: ${NOT_FINISHED}:`
 );
 
-/** A task's own error (`causeOf`'s "The task failed: …") is free text from its log. */
+/** Matches the cause of a failed task. Its text comes from the task log, so it can say anything. */
 const TASK_FAILED = /^The task failed/;
 
+/** Returns true when the backend or the deployment caused the failure, and not the app. */
 export function isBackend(failure: Failure): boolean {
   const cause = failure.cause ?? '';
   return (
@@ -81,11 +85,12 @@ export function isBackend(failure: Failure): boolean {
   );
 }
 
-/** One test across runs: the same file, describe trail and project. */
+/** Identifies a test across runs by project, file and title (with its `describe` titles). */
 export function testId(failure: Pick<Failure, 'project' | 'file' | 'title'>): string {
   return `${failure.project} › ${failure.file} › ${failure.title}`;
 }
 
+/** Health of one backend service, as the health check recorded it. */
 export type ServiceSummary = {
   key: string;
   label: string;
@@ -94,6 +99,7 @@ export type ServiceSummary = {
   problem?: string;
 };
 
+/** Test counts of one scenario folder. */
 export type Feature = {
   name: string;
   section: string;
@@ -104,6 +110,7 @@ export type Feature = {
   durationMs: number;
 };
 
+/** Test counts of one top-level folder under `scenarios/`, with its features. */
 export type Section = {
   name: string;
   passed: number;
@@ -114,17 +121,18 @@ export type Section = {
   features: Feature[];
 };
 
+/** The result of one run, as written to `summary.json`. */
 export type Summary = {
   passed: number;
   failed: number;
   flaky: number;
   skipped: number;
   durationMs: number;
-  /** The run's own label wins: the config only knows staging or production, so a preview run would be filed as staging. */
+  /** Uses E2E_ENVIRONMENT first, because the config reports a preview run as staging. */
   environment: string;
   baseUrl: string;
   browser: string;
-  /** The tests that ran: staging checks out `release`, while GITHUB_SHA is `main`. */
+  /** Commit of the tests that ran. On staging this is `release`, while GITHUB_SHA is `main`. */
   commit: string;
   runUrl: string;
   reportUrl: string;
@@ -132,23 +140,23 @@ export type Summary = {
   failures: Failure[];
   totalFailures: number;
   /**
-   * Every test that ended red for the app's own reasons, uncapped, as `testId`:
-   * `failures` keeps only a few per section, too few to tell the next run which
-   * of its failures are new. A test that failed because the backend was down
-   * stays out, so the next run does not call the same test, broken by the app,
-   * "known".
+   * Ids (`testId`) of all tests that failed because of the app. The next run uses this list to
+   * find its new failures; `failures` holds only a few per section.
+   *
+   * Backend failures are left out. Otherwise a test that the app breaks later would be reported as
+   * already failing.
    */
   failedIds?: string[];
-  /** Every test that ended red because of the backend (`isBackend`), uncapped. */
+  /** Ids of all tests that failed because of the backend (`isBackend`). */
   backendIds?: string[];
-  /** Tests that passed on a slow campaign. Absent when there are none. */
+  /** Tests that passed with a slow campaign. Absent when there are none. */
   slowRuns?: SlowRun[];
-  /** The test filter of a manual run; a run that ran only some tests is no baseline. */
+  /** Test filter of a manual run. Such a run is not used for comparison: it ran only some tests. */
   grep?: string;
   services: ServiceSummary[];
   features: Feature[];
   credits?: CreditReport;
-  /** No report was written at all, so the zeros below mean "unknown", not "passed". */
+  /** True when the run wrote no report. The counts are then unknown, not zero. */
   noResults?: boolean;
 };
 
@@ -157,10 +165,12 @@ const FAILED = new Set(['failed', 'timedOut', 'interrupted']);
 // oxlint-disable-next-line no-control-regex -- matching the ANSI escape prefix is the point
 const ANSI = /\u001B\[[0-9;]*m/g;
 
+/** Returns the first line of an error message, without terminal colour codes. */
 export function firstLine(message: string): string {
   return (message.replace(ANSI, '').split('\n')[0] ?? '').trim();
 }
 
+/** Formats a duration in milliseconds as `45s` or `3m 20s`. */
 export function formatDuration(ms: number): string {
   const minutes = Math.floor(ms / 60_000);
   const seconds = Math.round((ms % 60_000) / 1000);
@@ -169,9 +179,10 @@ export function formatDuration(ms: number): string {
 }
 
 /**
- * `E2E_EVENT` first: the slow suite is started by a dispatch from `e2e.yml`, so
- * its own event name is always `workflow_dispatch`, and the regular suite hands
- * over what really started the run.
+ * Describes what started the run.
+ *
+ * Reads E2E_EVENT first: e2e.yml starts the slow suite by a dispatch, so the slow suite's own event
+ * is always `workflow_dispatch`. E2E_EVENT holds the event that started the whole run.
  */
 export function detectTrigger(
   eventName = process.env.E2E_EVENT || process.env.GITHUB_EVENT_NAME,
@@ -181,13 +192,12 @@ export function detectTrigger(
     case 'schedule':
       return 'Scheduled';
     case 'workflow_dispatch':
-      // A run restarted on a new build carries its version; one started by hand does not.
+      // A run restarted on a new build has a version. A run started by hand does not.
       return release?.trim() ? 'Release' : 'Manual';
     case 'push':
       return 'On deploy';
     case 'repository_dispatch':
-      // Two repositories fire this one event name. A core-web-app release
-      // carries its tag; the preview bridge carries a pull request instead.
+      // A core-web-app release has a tag. Other dispatches have none.
       return release?.trim() ? 'Release' : 'PR preview';
     case 'pull_request':
       return 'Pull request';
@@ -198,6 +208,7 @@ export function detectTrigger(
 
 type Counts = { passed: number; failed: number; flaky: number; skipped: number };
 
+/** Returns the overall status of a group of tests. One failed test makes the group failed. */
 export function featureStatus(counts: Counts): 'passed' | 'failed' | 'flaky' | 'skipped' {
   if (counts.failed > 0) return 'failed';
   if (counts.flaky > 0) return 'flaky';
@@ -205,12 +216,14 @@ export function featureStatus(counts: Counts): 'passed' | 'failed' | 'flaky' | '
   return 'passed';
 }
 
+/** Returns the share of tests that passed at the first try, as `97%`, or `—` when none ran. */
 export function passRate(counts: { passed: number; failed: number; flaky: number }): string {
   const total = counts.passed + counts.failed + counts.flaky;
   if (total === 0) return '—';
   return `${Math.round((counts.passed / total) * 100)}%`;
 }
 
+/** Groups features by section and adds up their counts. */
 export function collectSections(features: Feature[]): Section[] {
   const sections = new Map<string, Section>();
 
@@ -238,10 +251,9 @@ export function collectSections(features: Feature[]): Section[] {
 }
 
 /**
- * What the page recorded under a failed attempt, line by line.
+ * Returns the page problems attached to a failed attempt, one per line.
  *
- * The JSON reporter writes an attachment's body as base64; a body that is
- * already text is taken as it is.
+ * Playwright's JSON reporter encodes attachments as base64. Plain text is returned unchanged.
  */
 export function pageProblemLines(result: Result | undefined): string[] {
   const body = result?.attachments?.find((attachment) => attachment.name === PAGE_PROBLEMS)?.body;
@@ -252,6 +264,7 @@ export function pageProblemLines(result: Result | undefined): string[] {
   return text.split('\n').filter(Boolean);
 }
 
+/** Collects every test with a failed attempt, including tests that passed on a retry. */
 export function collectFailures(suites: Suite[] = [], parents: string[] = []): Failure[] {
   const failures: Failure[] = [];
 
@@ -283,7 +296,7 @@ export function collectFailures(suites: Suite[] = [], parents: string[] = []): F
   return failures;
 }
 
-/** Every test that passed with a slow campaign behind it. */
+/** Collects every test that passed with a slow campaign. */
 export function collectSlowRuns(suites: Suite[] = [], parents: string[] = []): SlowRun[] {
   return suites.flatMap((suite) => {
     const trail = [...parents, suite.title].filter(Boolean) as string[];
@@ -345,7 +358,7 @@ function countTest(testCase: TestCase, feature: Feature): void {
   }
 }
 
-/** One row per scenario folder, with its test counts. */
+/** Returns one entry per scenario folder, with its test counts. */
 export function collectFeatures(suites: Suite[] = [], parents: string[] = []): Feature[] {
   const features = new Map<string, Feature>();
 
@@ -382,21 +395,20 @@ export function collectFeatures(suites: Suite[] = [], parents: string[] = []): F
   );
 }
 
-/** The GitHub Actions run, when there is one. */
+/** Returns the URL of the GitHub Actions run, or an empty string outside GitHub Actions. */
 export function runUrl(env: NodeJS.ProcessEnv = process.env): string {
   return env.GITHUB_SERVER_URL && env.GITHUB_REPOSITORY && env.GITHUB_RUN_ID
     ? `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}`
     : '';
 }
 
-/** How many failures a section shows before it only counts the rest. */
+/** Maximum number of failures listed per section. The others are only counted. */
 export const FAILURES_PER_SECTION = 5;
 
 /**
- * The first few failures of each section, rather than the first few of the run.
+ * Keeps the first `max` failures of each section.
  *
- * One broken section used to fill the whole list and hide that a second one was
- * failing too. The counts beside each section still say how many there were.
+ * The limit is per section, so one broken section cannot hide the failures of another.
  */
 export function capPerSection(failures: Failure[], max = FAILURES_PER_SECTION): Failure[] {
   const seen = new Map<string, number>();
@@ -408,6 +420,7 @@ export function capPerSection(failures: Failure[], max = FAILURES_PER_SECTION): 
   });
 }
 
+/** Builds the summary of a run from Playwright's report and the environment. */
 export function buildSummary(
   report: Report,
   services: ServiceSummary[] = [],
@@ -443,9 +456,10 @@ export function buildSummary(
   };
 }
 
+/** A project with this many credits or fewer counts as out of credits. */
 const EXHAUSTED = 1;
 
-/** The credit line for the summary, when there is something to say. */
+/** Returns the credit warning for the summary, or null when there is nothing to report. */
 export function creditNotice(credits: CreditReport | undefined, failed: number): string | null {
   if (!credits) return null;
   if (credits.problem) return credits.problem;
@@ -468,12 +482,13 @@ export function creditNotice(credits: CreditReport | undefined, failed: number):
   return null;
 }
 
-/** A run that produced no report has not passed; it has not reported. */
+/** A run with no report gets a warning icon, because its result is unknown. */
 function headingIcon(summary: Summary): string {
   if (summary.noResults) return '⚠️';
   return summary.failed > 0 ? '❌' : '✅';
 }
 
+/** Renders the summary as Markdown, for `summary.md` and the GitHub job summary. */
 export function renderMarkdown(summary: Summary): string {
   const lines = [
     `## ${headingIcon(summary)} E2E — ${summary.environment}`,
@@ -561,12 +576,14 @@ export function renderMarkdown(summary: Summary): string {
   return lines.join('\n');
 }
 
+/** Reads the credit report of the run, or returns undefined when there is none. */
 export async function loadCredits(outDir: string): Promise<CreditReport | undefined> {
   const file = Bun.file(`${outDir}/credits.json`);
   if (!(await file.exists())) return undefined;
   return (await file.json()) as CreditReport;
 }
 
+/** Reads the service health of the run, or returns an empty list when there is none. */
 export async function loadServices(outDir: string): Promise<ServiceSummary[]> {
   const file = Bun.file(`${outDir}/services.json`);
   if (!(await file.exists())) return [];
@@ -576,7 +593,7 @@ export async function loadServices(outDir: string): Promise<ServiceSummary[]> {
 
 const RUNS_DIR = path.dirname(RUN_DIR);
 
-/** Stops when the report is older than the last run on this machine. */
+/** Exits 1 when the report is older than the last run on this machine. */
 function refuseIfStale(report: Report): void {
   const reported = report.config?.metadata?.runId;
   if (!reported || !fs.existsSync(RUNS_DIR)) return;
@@ -603,17 +620,11 @@ function refuseIfStale(report: Report): void {
 }
 
 /**
- * Says so when there is no report to summarise, rather than crashing on top of
- * whatever went wrong.
+ * Writes a summary that says the run produced no report.
  *
- * The step runs with `if: always()`, so it also runs when the run never got
- * that far — a skipped test step, a killed job, a Playwright that gave up
- * before its reporters. An unhandled ENOENT here then became the loudest error
- * in the log and buried the failure that actually mattered. Exits clean: the
- * step that failed upstream is what should fail the job.
- *
- * The summary itself is a real one built from an empty report, so the card and
- * job-summary steps that read it need no special case.
+ * CI runs this script with `if: always()`, so there may be no report: the test step was skipped or
+ * the job was killed. The script then exits 0, so the step that really failed stays visible as the
+ * cause. The summary has the normal shape, so the steps that read it need no special case.
  */
 async function reportNothingRan(inputPath: string, outDir: string): Promise<void> {
   const summary: Summary = {

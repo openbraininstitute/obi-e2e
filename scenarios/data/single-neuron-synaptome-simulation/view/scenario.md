@@ -2,12 +2,12 @@
 
 Opening one Synaptome (legacy) from its listing, under the simulations section.
 
-A row opens a small panel beside the listing. That panel has a way through to
-the full page, which is where the whole record lives.
+Clicking a row opens a small panel beside the listing. The panel links to the
+full page, which shows the whole record.
 
-No Synaptome (legacy) exists on either deployment yet, so both cases skip until one does.
-This is one of the legacy simulations, which does not use the scan-configuration
-editor, so nothing is claimed here about what its page holds beyond opening.
+Both cases skip when the deployment holds no Synaptome (legacy) simulation.
+Legacy simulations do not use the scan-configuration editor, so the second case
+checks only that the full page opens, and what its action menu offers.
 
 User: authenticated
 

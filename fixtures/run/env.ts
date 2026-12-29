@@ -1,10 +1,9 @@
 /**
- * Everything the run reads from its environment.
+ * Reads all settings the run takes from environment variables and `.env` files.
  *
- * The .env files are read here because Playwright runs its config through Bun
- * in node mode, and Bun loads no file there. Strongest first:
- * the real environment, .env.<deployment>.local, .env.local,
- * .env.<deployment>, .env.
+ * The `.env` files are loaded here because Playwright runs its config through Bun in node mode,
+ * where Bun loads none. Highest priority first: the real environment, `.env.<deployment>.local`,
+ * `.env.local`, `.env.<deployment>`, `.env`.
  */
 
 import * as fs from 'node:fs';
@@ -30,7 +29,11 @@ function parseEnvFile(file: string): Map<string, string> {
   return values;
 }
 
-/** The deployment a URL belongs to, by its host. */
+/**
+ * Returns the deployment a URL belongs to, or `undefined` when the URL is missing or invalid.
+ *
+ * Every host except the production one counts as staging.
+ */
 export function envOfUrl(url: string | undefined): 'staging' | 'production' | undefined {
   if (!url) return undefined;
 
@@ -44,11 +47,14 @@ export function envOfUrl(url: string | undefined): 'staging' | 'production' | un
   }
 }
 
-/** Names the keys that came from a file, so a real override is never mistaken for one. */
+/** Environment variable that lists the keys loaded from a file, separated by commas. */
 const INJECTED_KEYS = 'E2E_ENV_KEYS_FROM_FILES';
 
 const read = (name: string) => parseEnvFile(path.resolve(process.cwd(), name));
 
+/**
+ * Copies the values of the `.env` files into `process.env`, without replacing exported variables.
+ */
 function loadEnvFiles(): void {
   const shared = read('.env');
 
@@ -65,16 +71,11 @@ function loadEnvFiles(): void {
     shared,
   ];
 
-  /*
-   * Which keys this process (or the one that spawned it) took from a file.
-   *
-   * A worker inherits everything the parent injected and cannot otherwise tell
-   * those apart from a variable someone exported, so the parent writes the list
-   * down and passes it on. What used to stand in for this was "the current
-   * value appears in some .env file", which quietly threw away a deliberate
-   * override whenever it happened to match one: exporting the real staging URL
-   * ran the suite against localhost, because .env.staging names that same URL.
-   */
+  // The keys that this process, or the process that started it, loaded from a file.
+  //
+  // A worker inherits these values from its parent and cannot tell them from exported variables, so
+  // the parent passes the list on. Do not compare a value with the files instead: that drops an
+  // exported variable that happens to equal a value in one of them.
   const injected = new Set((process.env[INJECTED_KEYS] ?? '').split(',').filter(Boolean));
 
   for (const [index, layer] of layers.entries()) {
@@ -94,14 +95,22 @@ function loadEnvFiles(): void {
 
 loadEnvFiles();
 
+/** True when the run is on CI. */
 export const isCI = Boolean(process.env.CI);
 
+/** URL of the app under test, from `E2E_BASE_URL`. Defaults to staging. */
 export const baseURL = process.env.E2E_BASE_URL || 'https://staging.openbraininstitute.org';
 
+/** The deployments a run can test. */
 export const DEPLOYMENT_ENVS = ['staging', 'production'] as const;
+/** One of {@link DEPLOYMENT_ENVS}. */
 export type DeploymentEnv = (typeof DEPLOYMENT_ENVS)[number];
 
-/** Which deployment this run tests: staging or production. */
+/**
+ * Returns the deployment this run tests: `E2E_ENV` when set, else the one `baseURL` belongs to.
+ *
+ * @throws When `E2E_ENV` is not a known deployment.
+ */
 export function deploymentEnv(): DeploymentEnv {
   const declared = process.env.E2E_ENV;
   if (declared) {
@@ -117,28 +126,29 @@ export function deploymentEnv(): DeploymentEnv {
     : 'staging';
 }
 
-/** Base URL of the backend API for this deployment. */
+/** Returns the base URL of the backend API for this deployment. */
 export function cellApiUrl(): string {
   return deploymentEnv() === 'production'
     ? 'https://www.openbraininstitute.org/api'
     : 'https://staging.cell-a.openbraininstitute.org/api';
 }
 
-/** Base URL of the virtual lab manager. */
+/** Returns the base URL of the virtual lab manager API, without a trailing slash. */
 export function virtualLabApiUrl(): string {
   const url = process.env.VIRTUAL_LAB_API_URL ?? `${cellApiUrl()}/virtual-lab-manager`;
   return url.replace(/\/$/, '');
 }
 
-/** Id for this run. Every worker reads the same one from the environment. */
+/** Id of this run. Workers read the same id from the environment. */
 export const RUN_ID = process.env.E2E_RUN_ID ?? `${Date.now()}-${process.pid}`;
 
 process.env.E2E_RUN_ID = RUN_ID;
 
+/** Start time of this run, in ISO 8601 format. Workers read the same value. */
 export const RUN_STARTED_AT = process.env.E2E_RUN_STARTED_AT ?? new Date().toISOString();
 process.env.E2E_RUN_STARTED_AT = RUN_STARTED_AT;
 
-/** The commit under test. */
+/** Returns the commit of this repository the run uses, or `unknown` when git cannot tell. */
 export function commit(): string {
   const fromCI = process.env.GITHUB_SHA;
   if (fromCI) return fromCI;
@@ -147,10 +157,15 @@ export function commit(): string {
   return result.success ? result.stdout.toString().trim() : 'unknown';
 }
 
-/** Where this run keeps its sign-ins and its workspace file. */
+/** Folder where this run keeps its sign-in files and its workspace file. */
 export const RUN_DIR = path.resolve(process.cwd(), '.e2e-runs', RUN_ID);
 
+/**
+ * The test users: `primary` works in the lab `LAB_ID` names, `onboarding` signs up and owns nothing
+ * at first.
+ */
 export const ROLES = ['primary', 'onboarding'] as const;
+/** One of {@link ROLES}. */
 export type Role = (typeof ROLES)[number];
 
 const CREDENTIAL_VARS = {
@@ -158,18 +173,26 @@ const CREDENTIAL_VARS = {
   onboarding: ['E2E_ONBOARDING_USERNAME', 'E2E_ONBOARDING_PASSWORD'],
 } as const satisfies Record<Role, readonly [string, string]>;
 
+/** Returns the path of the user's saved cookies, in Playwright's storage state format. */
 export function authStatePath(role: Role): string {
   return path.join(RUN_DIR, 'auth', `${role}.json`);
 }
 
+/** Returns the path of the access token saved when the user signed in. */
 export function tokenPath(role: Role): string {
   return path.join(RUN_DIR, 'auth', `${role}.token`);
 }
 
+/** Whether both the username and the password of this user are set. */
 export function hasCredentials(role: Role): boolean {
   return CREDENTIAL_VARS[role].every((name) => Boolean(process.env[name]));
 }
 
+/**
+ * Returns the username and password of a user.
+ *
+ * @throws When one of them is not set.
+ */
 export function credentials(role: Role): { username: string; password: string } {
   const [usernameVar, passwordVar] = CREDENTIAL_VARS[role];
   const missing = CREDENTIAL_VARS[role].filter((name) => !process.env[name]);
@@ -187,12 +210,14 @@ export function credentials(role: Role): { username: string; password: string } 
 }
 
 /**
- * A ceiling, not a cost: the teardown returns what the run did not spend. It
- * has to clear the priciest single launch, not the total — a project holding
- * less than one launch's quote is refused with a 403.
+ * Credits moved into the project when CI sets no amount. The teardown returns what is not spent.
+ *
+ * The amount must cover the most expensive single launch: the service refuses a launch with a 403
+ * when the project holds less than its estimated cost.
  */
 const DEFAULT_CREDITS = { regular: 2_000, slow: 500 } as const;
 
+/** The environment variable that overrides the default amount of each suite. */
 const CREDITS_VARIABLE = {
   regular: 'E2E_PROJECT_CREDITS',
   slow: 'E2E_SLOW_PROJECT_CREDITS',
@@ -201,11 +226,14 @@ const CREDITS_VARIABLE = {
 type Suite = keyof typeof DEFAULT_CREDITS;
 
 /**
- * Not `E2E_SUITE`: the workflows set that to name the suite's Teams badge, and
- * the Teams script imports this file, which rewrote "Slow" to "regular".
+ * Environment variable that passes the suite to the workers.
+ *
+ * Do not use `E2E_SUITE`: the workflows set it to name the suite's Teams badge, and the Teams
+ * script imports this file, which would overwrite it.
  */
 const SUITE_VARIABLE = 'E2E_CREDITS_SUITE';
 
+/** Returns the suite the command line selects: `slow` for `--project=slow`, else `regular`. */
 export function suiteOf(argv: readonly string[]): Suite {
   const selected = argv.flatMap((arg, index) =>
     arg === '--project' ? [argv[index + 1]] : [arg.split('--project=')[1]]
@@ -214,12 +242,22 @@ export function suiteOf(argv: readonly string[]): Suite {
   return selected.includes('slow') ? 'slow' : 'regular';
 }
 
-/** Playwright spawns a worker without the command line, so it reads the variable instead. */
+/**
+ * Returns the suite of this process.
+ *
+ * Playwright starts workers without the command line, so a worker reads the variable instead.
+ */
 export function resolveSuite(argv: readonly string[], env: NodeJS.ProcessEnv): Suite {
   const told = env[SUITE_VARIABLE];
   return told === 'slow' || told === 'regular' ? told : suiteOf(argv);
 }
 
+/**
+ * Returns the credits a suite needs.
+ *
+ * @param raw - The value of the suite's environment variable. Unset or empty means the default.
+ * @throws When `raw` is not a positive number.
+ */
 export function creditsFor(suite: Suite, raw: string | undefined): number {
   if (!raw) return DEFAULT_CREDITS[suite];
 
@@ -230,24 +268,30 @@ export function creditsFor(suite: Suite, raw: string | undefined): number {
   return parsed;
 }
 
-/** Which suite this run is: `slow` only under `--project=slow`. */
+/** The suite of this run: `slow` only with `--project=slow`. */
 export const SUITE = resolveSuite(process.argv, process.env);
 
-// Imported first while the config loads, so the workers inherit this.
+// The config loads this file before any worker starts, so the workers inherit the value.
 process.env[SUITE_VARIABLE] = SUITE;
 
+/** Name of the environment variable that sets the credits for this suite. */
 export const PROJECT_CREDITS_VARIABLE = CREDITS_VARIABLE[SUITE];
 
-/** Credits this run moves into its project. */
+/** Number of credits this run moves into its project. */
 export const PROJECT_CREDITS = creditsFor(SUITE, process.env[PROJECT_CREDITS_VARIABLE]);
 
+/** Returns the path of the file that holds the ids of this run's lab and project. */
 export function workspacePath(): string {
   return path.join(RUN_DIR, 'workspace.json');
 }
 
 type RequiredVar = 'LAB_ID';
 
-/** Reads variables that must be set, or fails naming the missing ones. */
+/**
+ * Reads required environment variables.
+ *
+ * @throws When any is missing. The message names all missing ones.
+ */
 export function requireEnv<T extends RequiredVar>(...keys: T[]): Record<T, string> {
   const missing = keys.filter((key) => !process.env[key]);
   if (missing.length > 0) {
@@ -263,7 +307,11 @@ export function requireEnv<T extends RequiredVar>(...keys: T[]): Record<T, strin
   >;
 }
 
-/** The lab and the project this run works in. */
+/**
+ * Returns the ids of the lab and the project this run works in.
+ *
+ * @throws When the workspace setup has not created a project yet.
+ */
 export function testWorkspace(): { labId: string; projectId: string } {
   const labId = requireEnv('LAB_ID').LAB_ID;
 
@@ -282,20 +330,21 @@ export function testWorkspace(): { labId: string; projectId: string } {
   return { labId, projectId: workspace.projectId };
 }
 
+/** Memory to allow for each worker, in GB. */
 const MEMORY_PER_WORKER_GB = 1.5;
 
 /**
- * Against a deployment. Eight workers took staging's database to 91 % CPU and
- * failed 17 listing tests on load alone (27 Oct 2026, docs/entitycore-cost.md);
- * CI's 2-core runner gives two. Four keeps a local full run honest.
+ * Maximum number of workers against a deployment.
+ *
+ * Eight workers overloaded the staging database (91 % CPU) and made listing tests fail.
  */
 const MAX_WORKERS = 4;
 
 /**
- * A local server is a Next dev server: one process, compiling each route the
- * first time a test asks for it. Four workers pull twenty listings through it
- * at once and every page takes ten times as long, until `goto` gives up at its
- * minute and assertions miss elements that were only slow. Two keeps it honest.
+ * Maximum number of workers against a local server.
+ *
+ * A Next.js dev server is one process that compiles each route on its first request. With four
+ * workers, pages load about ten times slower and tests time out.
  */
 const MAX_WORKERS_AGAINST_A_LOCAL_SERVER = 2;
 
@@ -304,7 +353,10 @@ function servedLocally(): boolean {
   return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
 }
 
-/** Workers a machine can run: one per core, 1.5 GB each, and a ceiling. */
+/**
+ * Returns the number of workers a machine can run: one per core and per 1.5 GB of memory, at least
+ * one, up to the maximum.
+ */
 export function workersFor(machine: {
   cpus: number;
   memoryGB: number;
@@ -315,7 +367,9 @@ export function workersFor(machine: {
   return Math.max(1, Math.min(machine.cpus, byMemory, ceiling));
 }
 
-/** Workers for this run. PLAYWRIGHT_WORKERS wins when it is set. */
+/**
+ * Returns the number of workers for this run. `PLAYWRIGHT_WORKERS` overrides the calculated number.
+ */
 export function resolveWorkers(): number {
   const explicit = Number.parseInt(process.env.PLAYWRIGHT_WORKERS ?? '', 10);
   if (Number.isInteger(explicit) && explicit > 0) return explicit;
@@ -329,7 +383,11 @@ export function resolveWorkers(): number {
 
 type Devices = Record<string, object>;
 
-/** The browser to run, from PLAYWRIGHT_BROWSER. */
+/**
+ * Returns the Playwright device settings for the browser in `PLAYWRIGHT_BROWSER`.
+ *
+ * The default is Chrome, where `PLAYWRIGHT_BROWSER_CHANNEL` can select a channel.
+ */
 export function resolveBrowser(devices: Devices) {
   const channel = process.env.PLAYWRIGHT_BROWSER_CHANNEL;
 

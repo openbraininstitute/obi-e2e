@@ -33,7 +33,7 @@ describe('successor', () => {
     expect(successor({ E2E_ENVIRONMENT: 'staging', E2E_EVENT: 'repository_dispatch' })).toBe(
       'restart'
     );
-    // A restart that moves again restarts again.
+    // A restarted run that sees another new build restarts again.
     expect(
       successor({
         E2E_ENVIRONMENT: 'staging',

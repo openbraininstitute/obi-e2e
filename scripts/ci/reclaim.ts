@@ -1,6 +1,12 @@
 #!/usr/bin/env bun
 
-/** Deletes projects left by past runs and returns their credits to the lab. */
+/**
+ * Deletes the projects that past runs left in the lab, and returns their credits to the lab.
+ *
+ * Usage: bun run reclaim [--dry-run]
+ *
+ * Needs a valid sign-in on this machine (`bun run auth`). `--dry-run` only prints what it would do.
+ */
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -8,9 +14,10 @@ import * as path from 'node:path';
 import { VirtualLabApi } from '@api/virtual-lab';
 import { requireEnv, RUN_DIR, RUN_ID } from '@fixtures/run/env';
 
+/** Name of a project created by a test run: `e2e-<number>-<number>`. */
 const OURS = /^e2e-\d+-\d+$/;
 
-/** The newest sign-in on this machine that has not expired. */
+/** Returns the newest access token on this machine that stays valid for at least a minute. */
 function newestToken(): string | undefined {
   const runs = path.dirname(RUN_DIR);
   if (!fs.existsSync(runs)) return undefined;

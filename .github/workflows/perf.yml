@@ -2,10 +2,9 @@ name: Perf
 
 on:
   schedule:
-    # 08:00 in Zurich, the same time as the test run. GitHub reads cron in UTC only,
-    # so both offsets are listed and `when` keeps the one that is 08:00 there
-    # today: 06:00 UTC in summer (CEST), 07:00 UTC in winter (CET). The string
-    # must match `github.event.schedule` exactly.
+    # 08:00 in Zurich. GitHub cron uses UTC only, so both offsets are listed: 06:00 UTC in summer,
+    # 07:00 UTC in winter. The `when` job stops the run that is not at 08:00 today. It compares
+    # `github.event.schedule` with the exact string, so keep this format.
     - cron: '0 6 * * *'
     - cron: '0 7 * * *'
   workflow_dispatch:
@@ -17,9 +16,8 @@ on:
         default: staging
 
 concurrency:
-  # One group per run, as in e2e.yml: the schedule's second cron must not cancel
-  # the audit the first one started. A manual re-dispatch at the same target
-  # still supersedes the one before it.
+  # One group per run, so the second cron time cannot cancel the audit that the first one started.
+  # A new manual run cancels the previous manual run at the same target.
   group: >-
     ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch'
         && format('manual-{0}', inputs.environment) || github.run_id }}
@@ -41,8 +39,8 @@ jobs:
         run: |
           go=true
           if [[ "$EVENT" == schedule ]]; then
-            # Zurich's offset now is its offset at 08:00 today: clocks change at
-            # 01:00 UTC, before either cron fires.
+            # The clocks change at 01:00 UTC, before both cron times, so the current offset is
+            # also the offset at 08:00 today.
             offset=$(TZ=Europe/Zurich date +%z)
             [[ "$SCHEDULE" == "0 $((8 - 10#${offset:1:2})) * * *" ]] || go=false
           fi
@@ -54,19 +52,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
-      # Publishes the reports to the gh-pages branch, like e2e.yml's publish job.
+      # To publish the reports to the gh-pages branch.
       contents: write
     strategy:
       fail-fast: false
       matrix:
-        # The schedule audits both deployments. A manual run audits the one chosen.
+        # A scheduled run audits both deployments. A manual run audits the chosen one.
         environment: ${{ github.event_name == 'workflow_dispatch' && fromJSON(format('["{0}"]', inputs.environment)) || fromJSON('["staging", "production"]') }}
     name: ${{ matrix.environment }}
     env:
       CI: 'true'
       E2E_ENV: ${{ matrix.environment }}
-      # The key the Teams flow threads by: the announce and the result share it, and
-      # the run id keeps a second run the same day in a thread of its own.
+      # Names the Teams thread. The announcement and the result share it, and the run id gives each
+      # run its own thread.
       TEAMS_THREAD_KEY: perf-${{ github.run_id }}-${{ matrix.environment }}
       E2E_BASE_URL: >-
         ${{ matrix.environment == 'production' && vars.PRODUCTION_APP_URI

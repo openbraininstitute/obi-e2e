@@ -1,9 +1,8 @@
 /**
- * The two scan-config locators that a page-wide lookup gets wrong.
+ * Tests for the scan-config locators that fail silently when they match the wrong element.
  *
- * Both fail silently: the run reports an element that never appeared, minutes
- * into a campaign, so they are worth pinning to a page that cannot change. The
- * markup here is what main.preview actually serves, taken from a trace.
+ * In a campaign such a failure looks like an element that never appeared. The HTML here copies what
+ * the app renders.
  */
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
@@ -31,11 +30,8 @@ afterAll(async () => {
 });
 
 describe('the block being edited', () => {
-  /*
-   * The column and the block list inside it both carried
-   * `scan-config-middle-content` until core-web-app dropped the inner one, so
-   * the scope still has to hold when two nested elements answer to it.
-   */
+  // Two nested elements can carry `scan-config-middle-content`: older builds of core-web-app set it
+  // on the column and on the block list inside it.
   const twoColumnsOneBlock = `
     <div id="scan-config-controls-middle" data-testid="scan-config-middle-content">
       <div id="scan-config-middle-content" data-testid="scan-config-middle-content">
@@ -50,12 +46,11 @@ describe('the block being edited', () => {
     const editor = scanConfigEditor(page);
 
     expect(await editor.block().count()).toBe(1);
-    // What the locator used to ask for, and what the app has never rendered.
+    // The app never renders the bare id.
     expect(await page.getByTestId('scan-config-block').count()).toBe(0);
   });
 
-  // `isVisible()` throws on a strict-mode violation, which is the thing at risk
-  // here: two elements answering to the column id must still leave one block.
+  // `isVisible()` throws when a locator matches two elements, so it checks strictness here.
   test('stays strict while two elements share the column id', async () => {
     await page.setContent(twoColumnsOneBlock);
     const editor = scanConfigEditor(page);
@@ -75,12 +70,8 @@ describe('the block being edited', () => {
     expect(await scanConfigEditor(page).block().isVisible()).toBe(true);
   });
 
-  /*
-   * What a deployment behind main.preview serves: the block's test id shipped
-   * before the column's, so scoping the block to the column finds nothing and
-   * every field lookup fails minutes into a campaign. Measured against
-   * staging.openbraininstitute.org.
-   */
+  // An older deployment has the block's test id but not the column's. Scoping the block to the
+  // column would then match nothing.
   test('is found on a deployment whose column carries no test id', async () => {
     await page.setContent(`
       <div id="scan-config-middle-content">
@@ -92,8 +83,8 @@ describe('the block being edited', () => {
     expect(await scanConfigEditor(page).block().isVisible()).toBe(true);
   });
 
-  // The dictionary and union wrappers carry `data-scan-config-block` as well, so
-  // the block root is the element that carries both marks.
+  // The dictionary and union wrappers also carry `data-scan-config-block`. Only the block root
+  // carries both marks.
   test('is the block root, not the dictionary wrapper around it', async () => {
     await page.setContent(`
       <div id="scan-config-middle-content">
@@ -115,11 +106,8 @@ async function optionFor(field: string, label: string) {
 }
 
 describe('the options one control offers', () => {
-  /*
-   * Two reference fields, each offering "Distribution 1", each with its dropdown
-   * portalled to its own child of <body> — antd does not nest them in the field.
-   * Picking by visibility alone matched both.
-   */
+  // Two reference fields both offer "Distribution 1". antd renders each dropdown under `<body>`,
+  // outside its field, so the label alone matches both.
   const twoDropdownsSameLabel = `
     <div data-testid="scan-config-middle-content">
       <div data-scan-config-block="block_single" data-testid="scan-config-block-synaptic_models">
@@ -141,7 +129,7 @@ describe('the options one control offers', () => {
   test('are the ones that control owns, so a shared label is not ambiguous', async () => {
     await page.setContent(twoDropdownsSameLabel);
 
-    // Both are in the page, which is why the unscoped lookup was not strict.
+    // Both options are in the page, so a page-wide lookup matches two.
     expect(await page.getByTestId('scan-config-option-Distribution 1').count()).toBe(2);
 
     const delay = await optionFor('delay_distribution', 'Distribution 1');
@@ -193,7 +181,7 @@ describe('the options one control offers', () => {
   });
 });
 
-/** The neuron IDs field's text as the app renders it: the label, the count, the buttons. */
+/** Returns the text of the neuron IDs field as the app renders it: label, count, buttons. */
 function idsField(count: string): string {
   return `Neuron IDs${count}Clear Edit Copy`;
 }

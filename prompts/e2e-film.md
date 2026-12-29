@@ -2,21 +2,21 @@
 
 Usage: `/e2e-film scenarios/<section>/<name>`
 
-A film is `video-recording.ts` beside the scenario: one test that walks the
-scientist's path in one take, recorded by `bun run test:video`. The storyboard,
-`video-recording.md` beside it, is the contract. The spec tests the scenario;
-the film shows it. They share steps, never a file.
+A film is `video-recording.ts`, beside the scenario. It is one test that does the whole workflow in
+one take, recorded by `bun run test:video`. Its contract is the storyboard, `video-recording.md`, in
+the same folder.
+
+The spec tests the scenario. The film shows it. They share steps, but never a file.
 
 ## 1. Read the storyboard
 
-`video-recording.md` must exist. Without it, stop and ask the author for one;
-this is its shape, and `scenarios/workflows/simulate-paired-neurons/video-recording.md`
-is a finished one:
+If `video-recording.md` does not exist, stop and ask the author for one. It has this shape.
+`scenarios/workflows/simulate-paired-neurons/video-recording.md` is a finished example.
 
 ```markdown
 # <Title>
 
-<Who watches this, and what they should come away knowing. One paragraph.>
+<Who watches this, and what they should learn from it. One paragraph.>
 
 Pace: 2 seconds
 User: credits
@@ -33,98 +33,110 @@ Show:
 - <What is on screen before the next scene>
 ```
 
-| Line                                           | Means                                                                                                                                                                                                       |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Pace:`                                        | How long every click, fill or keypress is held on screen before it runs. The one timing knob.                                                                                                               |
-| `User:`                                        | The tag, as in a scenario: `credits`, `authenticated`, `public`.                                                                                                                                            |
-| `Seed:`                                        | The `seed.json` the form is filled from, when there is one.                                                                                                                                                 |
-| `## `                                          | A scene. Its title names the `test.step` in the report; nothing is written over the picture.                                                                                                                |
-| `Show:`                                        | What the viewer must see before the film moves on. Each line is an assertion: that is what makes the film wait for the page, never a sleep.                                                                 |
-| `Point at "<element>" as "<title>": "<words>"` | A step that is a callout: a panel beside the element, with an arrow to it, headed by the title and holding the words, shown for a few seconds, then gone before the next step.                              |
-| `Focus on "<element>"`                         | A camera move: in on the element, with room around it so the viewer sees where it sits. `, close` or `, wide` changes how much; `Focus on "<a>" and "<b>"` frames both. The steps that follow happen there. |
-| `Pull back`                                    | The camera returns to the whole screen.                                                                                                                                                                     |
-| `Scroll to "<element>"`                        | Brings the element into view, smoothly, where the camera is. `Focus on` does this on its own first.                                                                                                         |
+| Line    | Meaning                                                                                                  |
+| ------- | -------------------------------------------------------------------------------------------------------- |
+| `Pace:` | How long each click, fill or key press is held on screen before it runs. The only timing setting.        |
+| `User:` | The tag, as in a scenario: `credits`, `authenticated` or `public`.                                       |
+| `Seed:` | The `seed.json` that fills the form, if there is one.                                                    |
+| `## `   | A scene. Its title becomes the `test.step` name in the report. The video does not show it.               |
+| `Show:` | What the viewer must see before the film continues. Each line is an assertion, so the film never sleeps. |
 
-A scene may show more than any case checks — a tab the scientist wants seen,
-a chart opened, a panel scrolled. That is the point of a film, and why it has a
-file of its own.
+Steps can use these camera and callout instructions:
+
+| Step                                           | Meaning                                                                                                                                                                            |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Point at "<element>" as "<title>": "<words>"` | Shows a panel beside the element for a few seconds, with an arrow, the title and the words. The next step starts after it is gone.                                                 |
+| `Focus on "<element>"`                         | Zooms in on the element, with some space around it. Add `, close` or `, wide` to change the space. `Focus on "<a>" and "<b>"` frames both. The next steps happen inside this view. |
+| `Pull back`                                    | Returns to the whole screen.                                                                                                                                                       |
+| `Scroll to "<element>"`                        | Scrolls the element into view smoothly, without moving the camera. `Focus on` does this by itself first.                                                                           |
+
+A film can show more than the scenario checks, such as an extra tab or an open chart.
 
 ## 2. Read what exists
 
-- `scenario.md` and the spec beside it: the film walks the same path, so the
-  spec says how each step is done and what each page is called.
-- `fixtures/steps/`, `fixtures/checks/`, `locators/`: the steps and the
-  addresses the spec uses. The film uses the same ones. **Never copy a step
-  into the film**; import it.
-- `fixtures/recording/`: `film()` and `lastFrame()`, and every step only a
-  film takes. A spec cannot import from here (oxlint refuses it), so what goes
-  here costs the suite nothing.
-- `prompts/e2e-generate.md` §3, for the signed-in Playwright CLI recipe, and
-  `CLAUDE.md` for the rules every file keeps.
+- `scenario.md` and its spec. The film follows the same path, so the spec shows how to do each step.
+- `fixtures/steps/`, `fixtures/checks/` and `locators/`. Use the same steps and locators as the spec.
+  **Never copy a step into the film.** Import it.
+- `fixtures/recording/`: `film()`, `lastFrame()`, and the steps that only films use. Specs cannot
+  import from here; oxlint refuses it.
+- `prompts/e2e-generate.md` §3, for how to sign in with the Playwright CLI.
+- `CLAUDE.md`, for the rules every file follows.
 
-## 3. Walk the storyboard in the real application
+## 3. Do the storyboard in the real application
 
-Every scene, with the Playwright CLI, as `e2e-generate` does. A `Show:` line
-names words on screen; find them there before writing an assertion. A step the
-spec does not already have is written against what you saw, by test id first.
+Do every scene with the Playwright CLI, as in `e2e-generate`. Find the words of each `Show:` line on
+screen before you write an assertion. If the spec does not have a step, write it from what you saw, by
+test id first.
 
 ## 4. Write the film
 
-`scenarios/workflows/simulate-paired-neurons/video-recording.ts` is the shape:
+Follow the structure of `scenarios/workflows/simulate-paired-neurons/video-recording.ts`.
 
-- The top says how it is shot: `const PACE = <Pace>; test.use(film({ pace: PACE }))`.
-- One `test`, tagged from `User:`, titled `<Title>, in one take`. `film()`
-  already hides Playwright's action captions: the film shows the screen, the
-  pointer and the callouts, and nothing else of Playwright's.
-- One `test.step` per scene, titled exactly as the scene, so the report reads
-  like the storyboard. Inside it, the scene's steps, then its `Show:` lines as
-  `expect`s.
-- `Point at "<element>" as "<title>": "<words>"` is `await callout(page,
-  <locator>, '<words>', { title, side, align })` from
-  `@fixtures/recording/callout`, the title and the words exactly as written;
-  `side: 'top'` for an element near the bottom, `align: 'end'` for one near the
-  right edge. It resolves once the panel is gone.
-  { title, side, align })`from`@fixtures/recording/callout`: the scene's name
-  as the title, `side: 'top'`for an element near the bottom,`align: 'end'`
-  for one near the right edge. It resolves once the panel is gone.
-- `Focus on "<element>"` is `await focusOn(page, <locator>)` from
-  `@fixtures/recording/camera`, with `{ framing: 'close' }` or `'wide'` when the
-  line says so, and a list of locators for `and`; `Pull back` is
-  `await pullBack(page)`; `Scroll to` is `await scrollTo(page, <locator>)`.
-  Each resolves once the move has settled. One `Focus on` after another is
-  one move flowing into the next; `Pull back` only where the whole screen is
-  wanted again. A step may
-  only act inside the frame: Playwright cannot reach what the camera pushed
-  off-screen, and fails with "outside of the viewport". Before a step on
-  something the frame does not show, the storyboard pulls back or focuses
-  again. A shared step that does several things at once, such as
-  `chooseEntities`, is taken apart into steps the camera can move between
-  (`openEntityListing`, `searchEntity`, `pickEntity`, `useChosenEntities`),
-  and the spec's step composes them, so both keep one behaviour.
-- A step that only this film takes goes in the film. A step two films take
-  goes in `fixtures/recording/`. A step the spec also takes is already in
-  `fixtures/steps/` — call it; if it is not there yet, move it there from the
-  spec, so both import it.
-- The film ends with `await lastFrame(page, PACE)`, the one hold a film adds:
-  Playwright holds before each action, never after the last.
-- The clock: the spec's (`CAMPAIGN_TIMEOUT` for a campaign) plus the
-  holds, a few minutes.
+**Structure**
 
-Nothing else sleeps. If a scene cannot be shown as written, say so; do not
-invent a step, and do not weaken a `Show:` line.
+- At the top: `const PACE = <Pace>; test.use(film({ pace: PACE }))`. `film()` hides Playwright's action
+  captions, so the video shows only the screen, the pointer and the callouts.
+- One `test`, with the tag from `User:`, titled `<Title>, in one take`.
+- One `test.step` per scene, titled exactly as the scene. Inside it: the steps, then the `Show:` lines
+  as `expect` calls.
+- At the end: `await lastFrame(page, PACE)`. Playwright waits before each action but not after the last
+  one, so this keeps the last picture on screen.
+- Set the test timeout to the spec's (`CAMPAIGN_TIMEOUT` for a campaign) plus a few minutes for the
+  pauses.
 
-Never change the spec, `scenario.md` or `seed.json` to make the film work. A
-film that needs the product to behave differently has found a bug: report it.
+**Instructions in code**
 
-## 5. Shoot, then watch
+| Storyboard                                     | Code                                                                                                   |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `Point at "<element>" as "<title>": "<words>"` | `await callout(page, <locator>, '<words>', { title, side, align })` from `@fixtures/recording/callout` |
+| `Focus on "<element>"`                         | `await focusOn(page, <locator>)` from `@fixtures/recording/camera`. Pass a list of locators for `and`  |
+| `, close` or `, wide`                          | `{ framing: 'close' }` or `{ framing: 'wide' }` as the last argument of `focusOn`                      |
+| `Pull back`                                    | `await pullBack(page)`                                                                                 |
+| `Scroll to "<element>"`                        | `await scrollTo(page, <locator>)`                                                                      |
+
+- Copy the title and words of a callout exactly.
+- For a callout, use `side: 'top'` near the bottom of the screen and `align: 'end'` near the right edge.
+- Each of these calls resolves when its movement or panel has finished.
+
+**Camera**
+
+- Consecutive `Focus on` steps become one continuous movement. Use `Pull back` only when the viewer
+  needs the whole screen again.
+- A step can act only on what the camera shows. Anything else fails with "outside of the viewport".
+  Before such a step, the storyboard must pull back or focus again.
+- If a shared step does several things at once, split it so that the camera can move in between. For
+  example, `chooseEntities` is made of `openEntityListing`, `searchEntity`, `pickEntity` and
+  `useChosenEntities`. The shared step must still call the smaller ones, so both behave the same.
+
+**Where a step belongs**
+
+| Used by          | Location                                                                   |
+| ---------------- | -------------------------------------------------------------------------- |
+| this film only   | the film                                                                   |
+| several films    | `fixtures/recording/`                                                      |
+| the spec as well | `fixtures/steps/`. If it is still in the spec, move it there and import it |
+
+**Limits**
+
+- Never add another sleep.
+- If a scene cannot be shown as written, say so. Do not invent a step, and do not weaken a `Show:` line.
+- Never change the spec, `scenario.md` or `seed.json` to make the film work. If the product must behave
+  differently for the film, you found a bug: report it.
+
+## 5. Record it, then watch it
 
 ```bash
 bun run test:video scenarios/<section>/<name>                 # test-results/videos/<section>-<name>/<date-time>/<section>-<name>.mov, 1920x1080
-bun run test:video --format=mp4 scenarios/<section>/<name>    # or webm, when the viewer needs one
+bun run test:video --format=mp4 scenarios/<section>/<name>    # or webm
 bun run check
 ```
 
-Watch the file, not the log: every scene's caption, every `Show:` line on
-screen, the pointer on every click, and the last picture held. Report the
-film's length, where it is, every scene and the step it became, any
-step you added to `fixtures/recording/`, and anything you could not show and why.
+Watch the video itself; the log is not enough. Check every callout, every `Show:` line, the pointer on
+every click, and the last picture.
+
+Report:
+
+- the length of the film and where it is
+- each scene and its `test.step`
+- each step you added to `fixtures/recording/`
+- anything you could not show, and why

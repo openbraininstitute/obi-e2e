@@ -17,8 +17,9 @@ afterAll(async () => {
 });
 
 /**
- * A file row whose fallback is the text inside it: on a page with the id, a
- * plain `or` would match both, and a count would read two.
+ * Returns a file row whose fallback matches the text inside it.
+ *
+ * On a page with the test id, a plain `or` would match both elements and count two.
  */
 function row(marked: boolean): string {
   return `<div ${marked ? 'data-testid="circuit-download-file"' : ''}><span>nodes.h5</span></div>`;

@@ -1,13 +1,14 @@
 /**
- * The buttons on a public entity's detail page, one row per type the data
- * view tests open, by test id without its `data-view-action-` prefix.
+ * The action buttons on the detail page of a public entity, one list per entity type.
  *
- * Taken from core-web-app's `ActionMenu`. Copy ID is always there, Download
- * follows `isDownloadable`, and Delete is offered only on a morphology the
- * project owns, so a public entity never has it. Since core-web-app #2037 the
- * "Start workflow" box above holds one button per workflow that takes the
- * type: Simulate keeps the id `simulate`, every other one is
- * `<activity>-<target type>`. A public entity can launch all of them.
+ * Each button is named by its test id without the `data-view-action-` prefix. The lists follow
+ * core-web-app's `ActionMenu`:
+ *
+ * - Copy ID is always present.
+ * - Download follows `isDownloadable`.
+ * - Delete appears only on a morphology the project owns, so never on a public entity.
+ * - The "Start workflow" box has one button per workflow that accepts the type. Simulate has the id
+ *   `simulate`; the others are `<activity>-<target type>`.
  */
 
 import { ExtendedEntitiesTypeDict as Type, type TExtendedEntitiesTypeDict } from './entity-types';
@@ -31,7 +32,7 @@ const ACTIONS: Partial<Record<TExtendedEntitiesTypeDict, readonly string[]>> = {
   [Type.IonChannelModel]: ['simulate', ...PLAIN],
   [Type.IonChannelRecording]: ['build-ion_channel_build_campaign', ...PLAIN],
   [Type.Memodel]: ['simulate', 'build-build_synaptome_campaign', ...PLAIN],
-  // Simulate too when the circuit has models: see `SIMULATE_IF_MODELS`.
+  // Simulate is added when the circuit has models: see `SIMULATE_IF_MODELS`.
   [Type.SingleNeuronCircuit]: [
     'build-extracellular_recording_array_campaign',
     'build-circuit_synaptic_physiology_campaign',
@@ -45,8 +46,9 @@ const ACTIONS: Partial<Record<TExtendedEntitiesTypeDict, readonly string[]>> = {
 };
 
 /**
- * A finished simulation opens its campaign editor, which has no action menu.
- * The check is that the menu stays absent.
+ * Types whose detail page has no action menu.
+ *
+ * A finished simulation opens its campaign editor instead. Tests check that the menu is absent.
  */
 const NO_MENU = new Set<TExtendedEntitiesTypeDict>([
   Type.IonChannelModelSimulation,
@@ -59,19 +61,22 @@ const NO_MENU = new Set<TExtendedEntitiesTypeDict>([
 ]);
 
 /**
- * Types whose Simulate core-web-app decides from the entity itself: their
- * `isSimulatable` is `has_electrical_cell_models`. Which one the listing shows
- * first changes as circuits are registered (on 18 Dec 2026 the newest gained
- * models and the button appeared), so the test reads the flag from the entity.
+ * Types that show Simulate only when the entity has `has_electrical_cell_models` set.
+ *
+ * The first entity in the listing changes over time, so the test reads the flag from the entity it
+ * opened.
  */
 const SIMULATE_IF_MODELS = new Set<TExtendedEntitiesTypeDict>([Type.SingleNeuronCircuit]);
 
-/** What `isSimulatable` reads, for a type in `SIMULATE_IF_MODELS`. */
+/** The entity field that decides whether a type in `SIMULATE_IF_MODELS` shows Simulate. */
 export type ModelFlags = { has_electrical_cell_models?: boolean };
 
 /**
- * The buttons a public detail page of this type shows. `null` means the page
- * has no menu. A type in `SIMULATE_IF_MODELS` needs the opened `entity`.
+ * Lists the action buttons a public detail page of this type shows.
+ *
+ * @param entity - The opened entity. Required for the types in `SIMULATE_IF_MODELS`.
+ * @returns The button ids, or `null` when the page has no action menu.
+ * @throws When the type has no list in this file, or when a required `entity` is missing.
  */
 export function detailActions(
   type: TExtendedEntitiesTypeDict,

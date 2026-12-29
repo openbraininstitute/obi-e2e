@@ -26,7 +26,7 @@ test.describe('OBI Assistant', () => {
 
     await clickUntil(panel.open, panel.question);
 
-    // The panel fetches its suggestions once it opens, so they can arrive after it.
+    // The panel loads its suggestions after it opens.
     await expect.poll(async () => (await suggestions(page)).length).toBeGreaterThan(0);
     const suggested = await suggestions(page);
     for (const question of suggested) {

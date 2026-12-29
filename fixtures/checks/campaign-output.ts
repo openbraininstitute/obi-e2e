@@ -1,4 +1,4 @@
-/** Checks the files a campaign shows, before and after it runs. */
+/** Checks the files a campaign shows before and after it runs. */
 
 import { scanConfigResults } from '@locators/scan-config';
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -6,20 +6,22 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { NO_NAVIGATION } from '../interactions';
 import type { ScanConfigCase, ScanConfigCompleted, ScanConfigView } from '../scan-config';
 
-/** The file every run logs to. */
+/** Name of the log file that every run writes. */
 export const LOG_FILE = 'Task Log';
 
 /**
- * How long a file list may take to settle once the run has finished. The
- * outputs are fetched one by one after "done", and a circuit's polls for its
- * visualization for twenty seconds.
+ * Maximum time for a file list to settle, in milliseconds.
+ *
+ * The page fetches the outputs one by one after "done", and a circuit polls for its visualization
+ * for 20 seconds.
  */
 const FILES_SETTLE_WITHIN = 60_000;
 
 /**
- * A seed names a file exactly, or by its start with a trailing `*`: the
- * recording array obi-one registers is named after the circuit's id, which
- * differs on every deployment.
+ * Marks a file name in a seed as a prefix, when it is the last character.
+ *
+ * Needed for names that contain an id: obi-one names a recording array after the circuit's id,
+ * which differs on every deployment.
  */
 const PREFIX = '*';
 
@@ -30,16 +32,13 @@ function fileSelector(name: string): string {
 }
 
 /**
- * Opens every shut group in a panel.
+ * Opens every closed group in a panel.
  *
- * A simulation folds its files into groups — "Circuit", "Simulation",
- * "Simulation Result" — that start shut and render no file row until opened;
- * a build lists its files flat, and then there is nothing to open. A group's
- * button is the only one in the panel that says whether it is expanded.
+ * A simulation puts its files in groups that start closed and render no file row until opened. A
+ * build has no groups, so nothing happens. Only group buttons carry `aria-expanded`.
  *
- * Picked by the attribute, not its value: a locator re-resolves on every use,
- * so one filtered to the shut groups points at the next shut group as soon as
- * the clicked one opens, and the check that it opened then reads the wrong one.
+ * The locator matches the attribute, not its value. A locator is resolved again on each use, so one
+ * for closed groups would move to the next group as soon as this one opens.
  */
 export async function openGroups(panel: Locator): Promise<void> {
   for (const group of await panel.locator('button[aria-expanded]').all()) {
@@ -50,28 +49,25 @@ export async function openGroups(panel: Locator): Promise<void> {
 }
 
 /**
- * Opens a simulation's spike file, so its row reads as its population.
+ * Opens a simulation's spike file, so its row shows the name of its population.
  *
- * A spike row is named after the population the spike viewer reads from the
- * file, or the circuit's config before that. An ME-model has no circuit, so its
- * row reads as the bare file, "spikes", until the file is opened, then "All"
- * (core-web-app `simulation-files/index.tsx`). The tab used to open on the
- * spikes; since the Task Log arrives first (core-web-app #2047) it opens on
- * that, so the row is opened here, as a scientist would. A circuit's row already
- * carries its population, and opening it changes nothing.
+ * An ME-model has no circuit, so its row reads "spikes" until the file is opened, then "All"
+ * (core-web-app `simulation-files/index.tsx`). A circuit's row already shows its population, and
+ * opening it changes nothing. The row is found by its "Spikes" tag, because its name changes.
  *
- * Picked by its tag: the row's own name is what is about to change.
+ * @returns Whether the panel has a spike file.
  */
 async function openSpikes(panel: Locator): Promise<boolean> {
   const spikes = panel
     .locator('[data-file-name]')
     .filter({ has: panel.page().getByText('Spikes', { exact: true }) });
   if ((await spikes.count()) === 0) return false;
-  // The first: a circuit's spike file is a row per population, all one file.
+  // first(): a circuit has one row per population, and all of them open the same file.
   await spikes.first().click(NO_NAVIGATION);
   return true;
 }
 
+/** Checks that a panel lists exactly these files, and waits for the list to settle. */
 async function checkFiles(
   panel: Locator,
   names: string[],
@@ -80,15 +76,13 @@ async function checkFiles(
   const files = panel.locator('[data-file-name]');
   let spikesOpened = false;
 
-  // Comparing the names, not the count, so a changed output prints what changed.
-  // A bounded retry: `toPass()` alone retries until the test runs out of clock,
-  // so a list that will never match held an optimization's page for half an hour.
-  // The groups are opened inside the retry: a result's group arrives, shut,
-  // once the run's files are in.
+  // Compare names instead of a count, so a failure prints which file changed. The timeout is
+  // needed: `toPass()` alone retries until the test times out. The groups are opened inside the
+  // retry because the group of the results arrives closed, after the run's files.
   await expect(async () => {
     await openGroups(panel);
-    // Once: the spike row arrives with the run's other files, and a second
-    // click would only take the selection off a view checked later.
+    // Open the spikes only once: a second click would remove the selection from a view that is
+    // checked later.
     if (opensSpikes && !spikesOpened) spikesOpened = await openSpikes(panel);
     const shown = await files.evaluateAll((items) =>
       items.map((item) => item.getAttribute('data-file-name') ?? '')
@@ -101,7 +95,7 @@ async function checkFiles(
   }
 }
 
-/** The name the seed gives a shown file: its prefix entry when one covers it, else itself. */
+/** Returns the seed's name for a shown file: the prefix entry that matches it, else its own name. */
 export function asNamed(file: string, names: string[]): string {
   return (
     names.find((name) => name.endsWith(PREFIX) && file.startsWith(name.slice(0, -PREFIX.length))) ??
@@ -109,7 +103,7 @@ export function asNamed(file: string, names: string[]): string {
   );
 }
 
-/** Checks the input and output files listed right after generation. */
+/** Checks the input and output files listed right after the campaign is generated. */
 export async function checkGeneratedFiles(
   page: Page,
   configuration: ScanConfigCase
@@ -117,7 +111,7 @@ export async function checkGeneratedFiles(
   const results = scanConfigResults(page);
   const generated = configuration.expect.generated;
 
-  // A workflow nobody has run through names no files, so it only has to hold some.
+  // The seed of a workflow nobody has run names no files, so only check that there are some.
   if (!generated) {
     await expect(results.inputs.locator('[data-file-name]')).not.toHaveCount(0);
     return;
@@ -127,7 +121,7 @@ export async function checkGeneratedFiles(
   await checkFiles(results.outputs, generated.outputs);
 }
 
-/** Checks the files a finished campaign holds, and what each one shows. */
+/** Checks the files of a finished campaign, and what each one shows when opened. */
 export async function checkCompletedOutput(
   page: Page,
   completed: ScanConfigCompleted
@@ -149,7 +143,7 @@ export async function checkCompletedOutput(
   }
 }
 
-/** A list is the text a pane holds; a mapping is the card of the entity a run registered. */
+/** Checks the open file: a list is text in the pane, a mapping is the properties on its card. */
 async function checkView(page: Page, shown: ScanConfigView): Promise<void> {
   const results = scanConfigResults(page);
 
@@ -162,9 +156,9 @@ async function checkView(page: Page, shown: ScanConfigView): Promise<void> {
 
   const entity = results.preview.entity;
 
-  // The file is labelled by what it is — "Skeletonized morphology" — while the
-  // card heads itself with the entity's own name, so the two rarely match. The
-  // outputs list has already asserted the label; the properties are the rest.
+  // Do not compare the card's title with the file's label: the label is the kind of file
+  // ("Skeletonized morphology"), the title is the entity's name. The outputs list already checked
+  // the label.
   await expect(entity.card).toBeVisible();
   await expect(entity.viewDetails).toBeVisible();
   await expect(entity.download).toBeVisible();

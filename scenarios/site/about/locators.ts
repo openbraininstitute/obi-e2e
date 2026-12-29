@@ -1,6 +1,7 @@
 import { by } from '@locators/helpers';
 import type { Page } from '@playwright/test';
 
+/** Locators of the About page. */
 export function aboutLocators(page: Page) {
   return {
     heading: page.getByTestId('landing-about-hero-heading'),
@@ -12,14 +13,14 @@ export function aboutLocators(page: Page) {
     portalsHeading: by.heading(page, 'Browse our portals', 1),
     portalCards: page.getByTestId('portal-cards').getByTestId('portal-card'),
 
-    // Each contributor is one unmarked child of the list: their name, then their links.
+    // The entries have no test id. Each child of the list is one contributor: name, then links.
     contributors: page.getByTestId('contributors-list').locator(':scope > *'),
     loadMore: page.getByRole('button', { name: 'Load more', exact: true }),
     letter: (letter: string) => page.getByRole('button', { name: letter, exact: true }),
   };
 }
 
-/** The names the contributors list shows, in order. */
+/** Returns the names in the contributors list, in order. */
 export async function contributorNames(page: Page): Promise<string[]> {
   return aboutLocators(page).contributors.evaluateAll((entries) =>
     entries.map((entry) => entry.firstElementChild?.textContent?.trim() ?? '')

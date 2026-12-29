@@ -1,94 +1,97 @@
 /**
- * What the page complained about while a test ran.
+ * Records what went wrong on a page while a test ran: failed or slow calls, and errors.
  *
- * CI keeps no traces, so a call the app swallows — a 403 that refuses a launch,
- * a 500 that refuses to generate — reaches the report only as an element that
- * never moved, and every one of those reads as a flaky locator. A nightly lost
- * a whole scenario to "the results tab never enabled" that was obi-one
- * answering `exceeds the maximum allowed: 100`. Recording the calls as they
- * happen costs nothing and gives a failure its own evidence.
+ * CI keeps no full traces, and the app hides many backend errors. A refused launch then looks like
+ * an element that never appeared. These records show the real cause in the report.
  *
- * The terminal prints only the first lines of an attachment. The whole list is
- * in the HTML report.
+ * The terminal prints only the first lines of the attachment. The HTML report has the full list.
  */
 
 import type { Page, Request, TestInfo } from '@playwright/test';
 
-/** Enough to name a cause. More than this is a wall nobody reads. */
+/** Maximum number of problems recorded per page. */
 const MAX_PROBLEMS = 25;
 
-/** How much of a refusal's body is worth keeping. */
+/** Maximum length of an error text, in characters. */
 const REASON_LENGTH = 300;
 
-/** What the app logs on every page, whether or not anything is wrong. */
+/** Console errors that the app logs on every page, even a healthy one. */
 const KNOWN_NOISE = /antd: compatible/;
 
 /**
- * A deploy mid-run leaves the open page asking for chunks that are no longer
- * served, and every locator on it then times out. One reload fetches the HTML
- * the new bundle names.
+ * Errors that show a new deploy removed the JavaScript files (chunks) of the open page.
+ *
+ * Every locator on that page then times out. One reload loads the new version.
  */
 const STALE_BUNDLE = /ChunkLoadError|Loading (?:CSS )?chunk \S+ failed/;
 
-/** The line that says the page was reloaded onto a new deploy. */
+/** The line recorded when the page is reloaded after a new deploy. */
 export const BUNDLE_CHANGED = 'the bundle changed under the page; reloading once';
 
 /**
- * The line that says a campaign test picked its run back up after a reload
- * (see `keepCampaign`). Past it, the deploy no longer explains a failure.
+ * The line recorded when a campaign test reopened its campaign after that reload (`keepCampaign`).
+ *
+ * After this line, the deploy no longer explains a failure.
  */
 export const CAMPAIGN_REOPENED = 'the campaign was reopened after the reload';
 
-/** Bundles, fonts and images say nothing about why a test failed. */
+/** Static files, whose failures do not explain a failed test. */
 const NOT_WORTH_REPORTING = /\/(?:_next|__nextjs)\/|\.(?:png|jpe?g|svg|woff2?|css|js)(?:\?|$)/;
 
-/** A backend call. Anything else the page fetches is the app itself. */
+/** Matches a backend call. All other requests go to the app itself. */
 const BACKEND = /\/api\//;
 
 /**
- * A backend call this slow is the likely reason a step ran out of clock: a
- * listing whose count never changed, a results tab that never enabled.
+ * Duration from which a backend call counts as slow, in milliseconds.
+ *
+ * A call this slow is a likely reason for a step that timed out.
  */
 const SLOW_MS = 15_000;
 
 /**
- * The start of the error a failed test gets when the page was still waiting
- * on the backend: the step's clock ran out on a slow service, not on the app.
- * The config retries such a failure (see `retries` in playwright.config.ts).
+ * Start of the error added to a failed test when the page was still waiting on the backend.
+ *
+ * It marks a slow service, not an app failure. `playwright.config.ts` gives such a failure one more
+ * retry.
  */
 export const STILL_WAITING = 'the page was still waiting on the backend';
 
-/** A response that streams on purpose is open for as long as the page lives. */
+/** Matches a streaming response, which stays open for as long as the page uses it. */
 const STREAM = /\/stream(?:\?|$)/;
 
-/** A campaign task's record or log stream, which says why a run ended in "error". */
+/** Matches a campaign task's record or log stream, which says why a run ended in "error". */
 const TASK_LOG = /\/declared\/task\/[^/?]+(?:\/stream)?(?:\?|$)/;
 
-/** The attachment the report reads the evidence back from. */
+/** Name of the attachment that holds the recorded problems. The report scripts read it. */
 export const PAGE_PROBLEMS = 'page-problems.txt';
 
 type Problem = { line: string };
 
 const watched = new WeakMap<Page, Problem[]>();
 
-/** The backend calls each page sent and has not had answered yet, with when they left. */
+/** The backend calls of each page that have no complete response yet, with their start times. */
 const pending = new WeakMap<Page, Map<Request, number>>();
 
-/** Everything this page has complained about so far, oldest first. */
+/** Returns the problems recorded for this page, oldest first. */
 export function pageProblems(page: Page): string[] {
   return (watched.get(page) ?? []).map((problem) => problem.line);
 }
 
 /**
- * Adds a line the test itself knows and the page cannot tell. Past the cap and
- * never folded into an earlier copy: it can change the verdict on a line
- * already in, and a second reopen after a second reload is news.
+ * Records a line that only the test knows, such as a reopened campaign.
+ *
+ * It ignores the maximum number of problems and keeps duplicates, because the line can change how
+ * {@link causeOf} reads the earlier ones.
  */
 export function notePageProblem(page: Page, line: string): void {
   watched.get(page)?.push({ line });
 }
 
-/** Starts recording. One call per page, before the test uses it. */
+/**
+ * Starts recording the problems of a page. Call it once per page, before the test uses the page.
+ *
+ * It also reloads the page once when a new deploy has removed its JavaScript files.
+ */
 export function watchPage(page: Page): void {
   const problems: Problem[] = [];
   watched.set(page, problems);
@@ -115,7 +118,7 @@ export function watchPage(page: Page): void {
   page.on('response', (response) => {
     const status = response.status();
 
-    // A task answers 200 while reporting that it failed; its log says why.
+    // A failed task still answers 200. Its log holds the error.
     if (status < 400 && TASK_LOG.test(response.url())) {
       void response
         .text()
@@ -133,7 +136,7 @@ export function watchPage(page: Page): void {
     const problem = add(`${response.request().method()} ${response.url()} → ${status}`);
     if (!problem) return;
 
-    // The reason is in the body, and it arrives after the line is already down.
+    // The body holds the reason. It arrives after the line is recorded, so add it then.
     void response
       .text()
       .catch(() => '')
@@ -158,7 +161,7 @@ export function watchPage(page: Page): void {
     add(`${request.method()} ${request.url()} → ${request.failure()?.errorText ?? 'failed'}`);
   });
 
-  // Once: a second failure against fresh HTML is not a stale bundle.
+  // Reload only once: if fresh HTML fails too, the cause is not an old bundle.
   let reloaded = false;
   const reloadOnce = (text: string): void => {
     if (reloaded || !STALE_BUNDLE.test(text) || page.isClosed()) return;
@@ -172,11 +175,11 @@ export function watchPage(page: Page): void {
     reloadOnce(error.message);
   });
 
-  // A crashed tab makes every later step fail for a reason of its own.
+  // After a crash, every later step fails with an unrelated error.
   page.on('crash', () => add('the browser tab crashed'));
 
-  // The browser's own account is often the clearest one: a 500 that loses its
-  // CORS header reaches the app as nothing but "Failed to fetch".
+  // The browser console is often the clearest source: when a 500 has no CORS header, the app sees
+  // only "Failed to fetch".
   page.on('console', (message) => {
     if (message.type() !== 'error') return;
 
@@ -189,9 +192,9 @@ export function watchPage(page: Page): void {
 }
 
 /**
- * The backend calls this page has waited on for `SLOW_MS` or more and still
- * has no answer to, as `GET <url> for 42 s`: why a step's clock ran out that
- * no locator can show, since the element it waited for was simply not drawn.
+ * Lists the backend calls that have been open for `SLOW_MS` or more, as `GET <url> for 42 s`.
+ *
+ * They explain a step that timed out because the page was still waiting for its data.
  */
 export function stillWaitingOn(page: Page, now = Date.now()): string[] {
   return [...(pending.get(page) ?? [])]
@@ -203,13 +206,12 @@ export function stillWaitingOn(page: Page, now = Date.now()): string[] {
 }
 
 /**
- * Puts what the page complained about into the report, when the test failed.
+ * Attaches the recorded problems to the report when the test failed.
  *
- * When the page was still waiting on the backend, it then fails the test once
- * more, naming those calls: the report leads with the slow service rather than
- * the locator that timed out, and the config can tell this failure from one
- * the app caused. Call it before the page's routes are released, which drops
- * the calls they still hold.
+ * If the page was still waiting on the backend, it also throws a {@link STILL_WAITING} error that
+ * names the open calls. The report then shows the slow service, and the config retries the test.
+ *
+ * Call it before the page's routes are released, because the release drops the open calls.
  */
 export async function attachPageProblems(page: Page, testInfo: TestInfo): Promise<void> {
   if (testInfo.status === testInfo.expectedStatus) return;
@@ -228,7 +230,12 @@ export async function attachPageProblems(page: Page, testInfo: TestInfo): Promis
   if (waiting.length > 0) throw new Error(`${STILL_WAITING}:\n${waiting.join('\n')}`);
 }
 
-/** The first error a task logged, from its stream (a JSON object a line) or its record. */
+/**
+ * Finds the first error a task logged.
+ *
+ * @param body - The task's log stream (one JSON object per line) or its JSON record.
+ * @returns The error on one line, with the exception first, or `undefined` when there is none.
+ */
 export function taskError(body: string): string | undefined {
   const entries: Record<string, unknown>[] = [];
   const collect = (value: unknown): void => {
@@ -244,7 +251,7 @@ export function taskError(body: string): string | undefined {
     try {
       collect(JSON.parse(chunk.replace(/^data:\s*/, '')));
     } catch {
-      // Not JSON on its own: a partial line, or the whole of a stream.
+      // Not valid JSON by itself: a partial line, or a whole stream.
     }
   }
 
@@ -254,9 +261,9 @@ export function taskError(body: string): string | undefined {
   const message = failed?.message as string | undefined;
   if (message === undefined) return undefined;
 
-  // The first line only says how many things failed; the next ones say which.
-  // An executor also pastes the whole stderr in front, and that starts with
-  // httpx's access log, which is how a real exception used to be sliced off.
+  // Keep the lines after the first: the first often gives only the number of errors. Drop httpx's
+  // access log, which an executor puts before the exception, and move the exception to the front so
+  // the length limit does not cut it off.
   const lines = message
     .split('\n')
     .map((line) => line.trim())
@@ -270,29 +277,31 @@ export function taskError(body: string): string | undefined {
   return ordered.join(' · ').slice(0, REASON_LENGTH);
 }
 
-/** `entitycore` for `https://…/api/entitycore/brain-atlas?page=1`, and the rest. */
+/**
+ * Splits a backend URL into service and path: `…/api/entitycore/brain-atlas?page=1` gives
+ * `entitycore` and `/brain-atlas`.
+ */
 function describeCall(url: string): { service: string; path: string } {
   const [service = '', ...rest] = (new URL(url).pathname.split('/api/')[1] ?? '').split('/');
   return { service: service || 'the app', path: `/${rest.join('/')}` };
 }
 
+/** Matches a recorded call: `<method> <url> → <status or error>`. */
 const CALL = /^(GET|POST|PUT|PATCH|DELETE) (\S+) → (.*)$/;
 
 /**
- * The one line most likely to explain a failure, in plain words, or nothing.
+ * Returns the recorded problem that most likely explains a failure, in plain words.
  *
- * The test's own error says what it waited for; this says what the backend did
- * meanwhile. Ranked by how surely each kind explains a failure: a deploy
- * under the open page, a task's own error, a 5xx, a crashed tab, a call that
- * got no answer, a refusal, a slow call. A deploy the test recovered from (a
- * campaign reopened after it) is no cause, so the next one down is named.
- * Left out on purpose: navigations the page cancelled (`ERR_ABORTED`),
- * 404s and uncaught errors, which a healthy run has too, so naming them would
- * mislead the way a bare locator timeout does.
+ * Ranked from most to least certain: a deploy or a task's own error, a 5xx, a crashed tab, a call
+ * without a response, another error status, a slow call. A deploy is ignored when the test reopened
+ * its campaign after it. Cancelled requests (`ERR_ABORTED`), 404s and uncaught errors are ignored,
+ * because healthy runs also have them.
+ *
+ * @returns The cause, or `undefined` when no line explains the failure.
  */
 export function causeOf(lines: readonly string[]): string | undefined {
   const blockedByCors = lines.some((line) => line.includes('blocked by CORS policy'));
-  // The deploy line is written once (see `reloadOnce`), so its first index is its only one.
+  // The deploy line is recorded only once (see `reloadOnce`), so its first index is its only one.
   const recovered = lines.lastIndexOf(CAMPAIGN_REOPENED) > lines.indexOf(BUNDLE_CHANGED);
   const ranked: { rank: number; text: string }[] = [];
 

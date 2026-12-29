@@ -4,8 +4,6 @@ inclusion: always
 
 # obi-e2e
 
-Every rule for this repository lives in `CLAUDE.md` — conventions, the browser
-the agent drives, and what may never be changed to make a run pass. Read it
-before writing or fixing a test.
+`CLAUDE.md` has every rule for this repository. Read it before you write or fix a test.
 
 #[[file:CLAUDE.md]]

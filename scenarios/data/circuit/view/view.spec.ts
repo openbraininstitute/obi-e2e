@@ -57,8 +57,7 @@ test.describe('Circuit details', () => {
     await view.viewDetails.click();
     await expect(page).toHaveURL(new RegExp(`/data/view/${SLUG}/[0-9a-f-]+/`));
 
-    // The viewer took the place of the still image (core-web-app #2022), which
-    // now shows only where the viewer fails.
+    // The page shows a still image instead when the viewer fails.
     await expect(morphologyViewer(page).scene).toBeVisible();
     await expectDetailActions(page, detailActions(Type.Circuit));
 

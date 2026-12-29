@@ -51,7 +51,7 @@ const summary: PerfSummary = {
   ],
 };
 
-/** Every `text` string in the card, in document order. */
+/** Returns every `text` value of the card, in document order. */
 function texts(node: unknown, found: string[] = []): string[] {
   if (!node || typeof node !== 'object') return found;
   for (const [key, value] of Object.entries(node)) {
@@ -63,7 +63,7 @@ function texts(node: unknown, found: string[] = []): string[] {
 
 type Row = { type?: string; cells?: { items?: { text?: string }[] }[] };
 
-/** The table rows, each as the first line of every cell. */
+/** Returns the table rows, with the first line of each cell. */
 function rows(card: { body: unknown[] }): string[][] {
   const tables = card.body.filter((item): item is { rows: Row[] } => {
     return (

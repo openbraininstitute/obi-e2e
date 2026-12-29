@@ -3,11 +3,11 @@
 The Synaptome build workflow, under Build on the Workflows page. obi-one
 describes the form, and the seed fills it in.
 
-The seed holds two configurations, and each one becomes a test of its own. One
-fills the form through its fields, naming the section types its random
-locations may land on — the form holds none until they are picked; the other
-places its synapses by clicking the morphology in the 3D viewer. The seed also
-says which deployments the workflow runs on, so no line here does.
+The seed holds two configurations, and each one becomes its own test. The first
+fills the form through its fields. It names the section types for the random
+locations, because the form holds none until they are picked. The second places
+its synapses by clicking the morphology in the 3D viewer. The `env` list in the
+seed says which deployments run this workflow.
 
 User: credits
 Seed: seed.json
@@ -29,7 +29,7 @@ Expected:
 
 ## A project with no credits can still generate a campaign
 
-This one uses the first configuration in the seed only.
+This case uses only the first configuration in the seed.
 
 Precondition:
 
@@ -61,8 +61,9 @@ Expected:
 
 ## Generate a build campaign and launch it
 
-Where the seed names the entity a finished build should hold, that entity is
-opened and read. Where it names none, the run only has to produce something.
+If the seed names the entity that a finished build should hold, the test opens
+that entity and reads it. If it names none, the run only has to produce an
+output.
 
 For each: configuration in the seed
 

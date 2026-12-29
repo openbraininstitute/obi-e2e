@@ -22,13 +22,13 @@ import type { Page } from '@playwright/test';
 const fixture = loadSeed(import.meta.dir);
 const words = scanConfigWords[fixture.activity];
 
-/** The population types a circuit can extract from. Virtual ones may come along. */
+/** Population types that an extraction can target. It can also keep virtual populations. */
 const NON_VIRTUAL_TYPES = ['biophysical', 'point_process'];
 
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 test.describe.configure({ timeout: CAMPAIGN_TIMEOUT });
 
-/** Starts the workflow and picks the parent circuit, leaving the form open. */
+/** Starts the workflow and picks the parent circuit. The form stays open. */
 async function openEditor(page: Page, selection = fixture.selection): Promise<void> {
   await startWorkflow(page, fixture.activity, fixture.workflow);
   const missing = await chooseEntities(page, selection);
@@ -55,16 +55,16 @@ test.describe('Circuit extraction from Allen-V1', () => {
         await openEditor(page, configuration.selection);
         await runCampaign(page, fixture, configuration);
 
-        // runCampaign leaves the card of the circuit the seed names open.
+        // `runCampaign` leaves the card of the extracted circuit open.
         await checkCircuitDownloads(page, { connectivityMatrix: true });
 
-        // Last, because the details open in this tab and the campaign is left behind.
+        // Do this last: the details open in the same tab and replace the campaign.
         await openCircuitDetails(page);
         const nodes = detailsNodesTable(page);
         await clickUntil(nodes.show, nodes.grid);
         await clickUntil(nodes.menuTrigger, nodes.menu);
-        // Each type the seed names is there once, holding as many nodes as it
-        // says; a non-virtual type it does not name is not there at all.
+        // Each type in the seed appears once, with the expected number of nodes. A non-virtual type
+        // that is not in the seed must not appear.
         const populations = expectedPopulations(configuration);
         for (const [type, count] of Object.entries(populations)) {
           await expect(nodes.ofType(type)).toHaveCount(1);

@@ -1,4 +1,4 @@
-/** Fails the spending tests early when the project cannot pay. */
+/** Stops the tests that spend credits when the project cannot pay for them. */
 
 import * as fs from 'node:fs';
 
@@ -18,14 +18,9 @@ setup('the project can pay for this run', async () => {
 
   expect(report?.assigned ?? 0, problem).toBeGreaterThanOrEqual(PROJECT_CREDITS);
 
-  /*
-   * Then asks the accounting service, not our own bookkeeping. The assignment
-   * answered success on a nightly whose project then read 0.00 for an hour:
-   * the app refused all fourteen launches, each reported as a tab that never
-   * enabled, while the report said "assigned: 6000" throughout. This is the
-   * balance the app itself checks before it generates, so it is the one that
-   * has to hold. Polled, because an assignment may take a moment to show.
-   */
+  // Also read the balance from the accounting service: an assignment can report success while the
+  // project still holds 0 credits. The app checks this same balance, and refuses to launch when it
+  // is too low. Poll it, because an assignment can take a moment to appear.
   const { labId, projectId } = JSON.parse(fs.readFileSync(workspacePath(), 'utf8')) as {
     labId: string;
     projectId: string;

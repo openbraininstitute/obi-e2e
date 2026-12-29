@@ -1,9 +1,9 @@
 /**
- * Fake runs for `bun run site`, written into gh-web/fixtures/, which the dev
- * server serves at the same paths the published branch uses.
+ * Writes fake runs into gh-web/fixtures/ for the dev server.
  *
- * The directory is ignored by git, and the production build is configured with
- * no public directory, so none of this can reach the published site.
+ * Usage: bun run site:fixtures, then bun run site
+ *
+ * Git ignores the folder and the build does not include it, so the fake runs are never published.
  */
 
 import * as fs from 'node:fs';
@@ -29,7 +29,7 @@ const feat = (
   durationMs: (passed + failed) * 9000,
 });
 
-/** Two specs get a scenario; a third failure deliberately has none. */
+/** Specs of the failed tests. Only the first one has a scenario, to show both cases. */
 const WITH_SCENARIO = 'scenarios/workflows/simulate-microcircuit/simulate-microcircuit.spec.ts';
 const WITHOUT_SCENARIO = 'scenarios/admin/credits/credits.spec.ts';
 
@@ -119,16 +119,11 @@ function summary(failed: number): Summary {
 }
 
 /**
- * One day with two runs, so the version dropdown has something to show, and one
- * with a single run, so its dropdown is hidden. Newest first, as published.
+ * The runs to write, newest first: folder name, number of failures, and whether it has a slow
+ * suite.
  *
- * The third field is whether the slow suite published for that run. Only the
- * nightly gets one here, so the suite switch appears on one run and not the
- * others — which is how the published branch actually looks.
- *
- * Every run here is staging, because that is all anything publishes today. The
- * deployment picker still offers production, and landing on it shows the empty
- * state — which is the thing worth seeing in the dev server.
+ * They cover the cases of the pickers: a day with two runs and a day with one, and a run with and
+ * without a slow suite. All runs are on staging, so another environment shows the empty page.
  */
 const folders = [
   ['2026-09-17-13h02-staging', 5, false],
@@ -136,7 +131,7 @@ const folders = [
   ['2026-09-16-07h03-staging', 0, false],
 ] as const;
 
-/** The slow suite follows a couple of campaigns for hours. Few tests, long run. */
+/** Builds a summary of the slow suite: a few tests that take a long time. */
 const slowSummary = (): Summary => ({
   ...summary(0),
   passed: 2,
@@ -156,7 +151,7 @@ for (const [folder, failed, slow] of folders) {
   fs.mkdirSync(`${run}/report`, { recursive: true });
   fs.writeFileSync(`${run}/summary.json`, JSON.stringify({ ...summary(failed), environment }));
 
-  // A stand-in unless a real Playwright report has already been copied in.
+  // Keep a real Playwright report if one was copied here.
   if (!fs.existsSync(`${run}/report/index.html`)) {
     fs.writeFileSync(
       `${run}/report/index.html`,
@@ -164,8 +159,7 @@ for (const [folder, failed, slow] of folders) {
     );
   }
 
-  // What collect-scenarios.ts publishes beside the report: the scenario of each
-  // failing spec, and the index saying which spec each one belongs to.
+  // Same files as collect-scenarios.ts writes: the scenario of each failed spec, and the index.
   if (failed > 0) {
     const dir = WITH_SCENARIO.slice(0, WITH_SCENARIO.lastIndexOf('/'));
     fs.mkdirSync(`${run}/report/${dir}`, { recursive: true });
@@ -176,7 +170,7 @@ for (const [folder, failed, slow] of folders) {
     );
   }
 
-  // The slow suite publishes the same two files one level down, hours later.
+  // The slow suite publishes the same files in `slow/`.
   if (slow) {
     fs.mkdirSync(`${run}/slow/report`, { recursive: true });
     fs.writeFileSync(`${run}/slow/summary.json`, JSON.stringify({ ...slowSummary(), environment }));
@@ -191,7 +185,7 @@ for (const [folder, failed, slow] of folders) {
 
 fs.writeFileSync(`${OUT}/runs.json`, JSON.stringify(folders.map(([folder]) => folder)));
 
-// Nothing on the page reads this any more, but the publish job still writes it.
+// The page does not read this file, but the publish job writes it.
 const history = Array.from({ length: 30 }, (_, index) => {
   const date = new Date(Date.UTC(2026, 7, 19 + index)).toISOString().slice(0, 10);
   const failed = [0, 0, 1, 0, 6, 0, 0, 2, 0, 0][index % 10] ?? 0;

@@ -2,15 +2,14 @@
 
 The "Circuit" workflow, under "Extract" on the Workflows page. It cuts a
 sub-circuit out of the public circuit "nbS1-HEX0". obi-one describes the form,
-and the seed fills it in: one configuration per extraction target, each a neuron
-set that the extraction then targets. The target has to be chosen: left alone,
-the form extracts all biophysical neurons.
+and the seed fills it in. Each configuration in the seed defines one neuron set
+and chooses it as the target of the extraction. Without a chosen target, the
+form extracts all biophysical neurons.
 
-The seed names the circuit, the target, the cost the launch is estimated at, and
-what the finished extraction registers. A 1% sample of the circuit's biophysical
-population is 302 neurons: a circuit of scale "microcircuit", which the app
-reads as "Microcircuit". obi-one makes a connectivity matrix for every circuit
-of more than one neuron.
+The seed names the circuit, the target, the estimated launch cost, and what the
+finished extraction registers. A 1% sample of the biophysical population is 302
+neurons. Its scale is "microcircuit", which the app shows as "Microcircuit".
+obi-one makes a connectivity matrix for every circuit of more than one neuron.
 
 Each circuit an extraction registers keeps its provenance: its parent is the
 circuit it was cut from, and its root is the parent's root, or the parent itself

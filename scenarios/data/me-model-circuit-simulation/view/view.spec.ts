@@ -60,8 +60,8 @@ test.describe('Single neuron details', () => {
       await expect(view.section(name).first()).toBeVisible();
     }
 
-    // The first click after the details page loads: the server sends the tab
-    // before React listens, and a click in that window is dropped.
+    // The server renders the tab before React attaches its handlers, so the page can ignore the
+    // first click.
     await clickUntil(
       view.section('scan-config-tab-configuration').first(),
       view.section('scan-config-root-element-info').first()

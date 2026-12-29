@@ -1,49 +1,46 @@
 /**
- * The camera: a film's way of looking closer at one part of the page.
+ * The camera of a film: it zooms in on one part of the page.
  *
- * `focusOn` moves in on an element with room around it, so the viewer sees
- * where it sits; `pullBack` returns to the whole screen; `scrollTo` brings an
- * element into view where the camera is. Ordinary steps carry on while the
- * camera is wherever the storyboard left it, so a search box can be typed
- * into close up, and one `focusOn` after another is one move flowing into
- * the next, with no return to the whole screen between them. A step may only act inside the frame: Playwright
- * clicks and types correctly on a scaled page, but it cannot reach what the
- * camera has pushed off-screen, and says so ("outside of the viewport").
+ * It stays where the last call left it, and one {@link focusOn} can follow another directly. A step
+ * can only act on what is inside the frame: Playwright cannot reach an element the camera moved
+ * off-screen, and fails with "outside of the viewport".
  *
- * The move is a transform on the body, on one eased curve, through the Web
- * Animations API, which a reduced-motion stylesheet cannot switch off. The
- * browser renders the scaled page afresh, so text stays crisp. Playwright's
- * pointer and highlights live in the top layer and read their positions from
- * the scaled page, so they follow on their own; so do the callouts.
+ * The zoom is a CSS transform on the body, run with the Web Animations API, which a reduced-motion
+ * stylesheet cannot turn off. Text stays sharp because the browser renders the page again at the
+ * new scale. Playwright's pointer, its highlights and the callouts follow the scaled page.
  */
 
 import type { Locator, Page } from '@playwright/test';
 
+/** How close the camera gets to its subject. */
 export type Framing = 'close' | 'normal' | 'wide';
+/** A rectangle on the page, in CSS pixels. */
 export type Box = { x: number; y: number; width: number; height: number };
+/** A width and height, in CSS pixels. */
 export type Size = { width: number; height: number };
-/** Where the camera is: the page scaled by `scale` about its top-left corner, then shifted by `x`, `y`. */
+/** A camera position: the page scaled by `scale` from its top-left corner, then moved by `x`, `y`. */
 export type Shot = { scale: number; x: number; y: number };
 
-/** How much of the picture the subject fills, by framing. */
+/** The share of the picture that the subject fills, by framing. */
 const FILL: Record<Framing, number> = { close: 0.55, normal: 0.4, wide: 0.28 };
 
-/** Beyond this the viewer's canvas and the grid's text show their pixels. */
+/** Largest zoom. Above it, the pixels of the viewer's canvas and the grid's text become visible. */
 const MAX_SCALE = 2.4;
 
-/** A move smaller than this does not read as one. A wide subject, such as a table row, gets this much. */
+/** Smallest zoom. A smaller move is hard to notice. Wide subjects, such as table rows, use it. */
 const MIN_SCALE = 1.15;
 
 const MOVE_MS = 900;
 const RETURN_MS = 700;
-/** How long a smooth scroll may take to come to rest before it is taken as stuck. */
+/** Maximum time for a smooth scroll to stop, in milliseconds. */
 const SCROLL_SETTLES_WITHIN = 1_500;
-/** Ease in and out, cubic: slow at both ends, as a camera on a dolly. */
+/** Cubic ease in and out: slow at both ends. */
 const EASE = 'cubic-bezier(0.65, 0, 0.35, 1)';
 
+/** The camera position that shows the page without zoom. */
 export const WHOLE_SCREEN: Shot = { scale: 1, x: 0, y: 0 };
 
-/** The smallest box holding every box. */
+/** Returns the smallest box that contains every given box. */
 export function union(boxes: Box[]): Box {
   const left = Math.min(...boxes.map((b) => b.x));
   const top = Math.min(...boxes.map((b) => b.y));
@@ -57,9 +54,10 @@ function clamp(value: number, low: number, high: number): number {
 }
 
 /**
- * The shot that frames `subject`: scaled so it fills its share of the picture,
- * centred, and never past the page's edges, which the move would otherwise
- * leave blank.
+ * Returns the camera position that frames `subject`.
+ *
+ * The subject fills its share of the picture and is centred, but the frame never goes past the
+ * edges of the page, where the picture would be blank.
  */
 export function shotFor(subject: Box, viewport: Size, framing: Framing): Shot {
   const fill = FILL[framing];
@@ -77,7 +75,7 @@ export function shotFor(subject: Box, viewport: Size, framing: Framing): Shot {
   };
 }
 
-/** A box as the browser reports it under `shot`, back in the page's own coordinates. */
+/** Converts a box measured under `shot` back to the coordinates of the unscaled page. */
 export function unscaled(box: Box, shot: Shot): Box {
   return {
     x: (box.x - shot.x) / shot.scale,
@@ -87,7 +85,7 @@ export function unscaled(box: Box, shot: Shot): Box {
   };
 }
 
-/** Where the camera is now. Kept on the body, so a new document starts from the whole screen. */
+/** Returns the current camera position. It is stored on the body, so a new document resets it. */
 async function currentShot(page: Page): Promise<Shot> {
   return page.evaluate((whole) => {
     const kept = document.body.dataset.camera;
@@ -95,7 +93,7 @@ async function currentShot(page: Page): Promise<Shot> {
   }, WHOLE_SCREEN);
 }
 
-/** Moves the camera to `shot` over `ms`, and resolves once it has settled. */
+/** Moves the camera to `shot` in `ms` milliseconds, and resolves once it stops. */
 async function moveTo(page: Page, shot: Shot, ms: number): Promise<void> {
   await page.evaluate(
     async ({ shot: target, ms: duration, ease, whole }) => {
@@ -105,7 +103,7 @@ async function moveTo(page: Page, shot: Shot, ms: number): Promise<void> {
       const from = body.dataset.camera ? (JSON.parse(body.dataset.camera) as typeof target) : whole;
       body.style.transformOrigin = '0 0';
       body.style.willChange = 'transform';
-      // The scaled page overflows the window; nothing may scroll it into a corner.
+      // The scaled page is larger than the window. Hide the overflow so nothing can scroll it.
       document.documentElement.style.overflow = 'hidden';
       const move = body.animate(
         [{ transform: transformOf(from) }, { transform: transformOf(target) }],
@@ -132,11 +130,10 @@ async function moveTo(page: Page, shot: Shot, ms: number): Promise<void> {
 }
 
 /**
- * Brings `target` into view, smoothly, inside whatever scrolls around it: a
- * form's column, a table, a file pane. Resolves once the scrolling has come
- * to rest. The window itself is put back where it was: under the camera the
- * page is scaled from its corner, and a window scroll would slide it out
- * from under the frame.
+ * Scrolls `target` smoothly into view inside its scrolling container, and waits until it stops.
+ *
+ * The window itself stays where it was, because scrolling it would move the zoomed page out of the
+ * frame.
  */
 export async function scrollTo(page: Page, target: Locator): Promise<void> {
   await target.evaluate(
@@ -153,7 +150,7 @@ export async function scrollTo(page: Page, target: Locator): Promise<void> {
           const now = element.getBoundingClientRect();
           still = now.top === last.top && now.left === last.left ? still + 1 : 0;
           last = now;
-          // Five quiet frames: a smooth scroll pauses for no more than one.
+          // Five frames without movement: a smooth scroll pauses for one frame at most.
           if (still >= 5 || performance.now() - start > settlesWithin) resolve();
           else requestAnimationFrame(tick);
         };
@@ -164,9 +161,11 @@ export async function scrollTo(page: Page, target: Locator): Promise<void> {
 }
 
 /**
- * Moves in on `subject`, one element or several framed together, with room
- * around it, scrolling each into view first. Resolves once the move has
- * settled, so the next step starts on a still picture.
+ * Zooms in on one element, or on several framed together, and resolves once the camera stops.
+ *
+ * It scrolls each element into view first.
+ *
+ * @throws If an element is not on the page, or the page has no viewport.
  */
 export async function focusOn(
   page: Page,
@@ -188,7 +187,7 @@ export async function focusOn(
   await moveTo(page, shotFor(union(boxes), viewport, options.framing ?? 'normal'), MOVE_MS);
 }
 
-/** Returns to the whole screen. Resolves once the move has settled. */
+/** Zooms out to the whole screen, and resolves once the camera stops. */
 export async function pullBack(page: Page): Promise<void> {
   await moveTo(page, WHOLE_SCREEN, RETURN_MS);
 }

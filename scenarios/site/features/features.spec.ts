@@ -35,12 +35,9 @@ test.describe('Features page', () => {
     const features = featuresLocators(page);
     const first = features.feature(FEATURES[0]);
 
-    /*
-     * The first click after a load can land before the page listens. The first
-     * feature is visible to Playwright wherever it is scrolled, so `clickUntil`
-     * cannot tell the click took; being in the window can, and a second click
-     * only scrolls to the same place.
-     */
+    // The page can ignore the first click after it loads, so retry. `clickUntil` does not work
+    // here, because Playwright sees the feature as visible even outside the viewport. A second
+    // click is safe: it scrolls to the same place.
     await expect(async () => {
       await features.discoverAll.click({ ...NO_NAVIGATION, timeout: 5_000 });
       await expect(first).toBeInViewport({ timeout: 2_000 });

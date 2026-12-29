@@ -1,12 +1,12 @@
 import { type Scope, scopeControl } from '@locators/helpers';
 import type { Page } from '@playwright/test';
 
-/** The Notebooks page of a project. */
+/** Returns the path of a project's Notebooks page. */
 export function notebooksRoute(labId: string, projectId: string): string {
   return `/app/virtual-lab/${labId}/${projectId}/notebooks`;
 }
 
-/** The columns the listing shows, in order. */
+/** Column names of the notebook listing, in order. */
 export const COLUMNS = [
   'Name',
   'Description',
@@ -15,13 +15,14 @@ export const COLUMNS = [
   'Registration date',
 ] as const;
 
-/** What the detail panel says about a notebook, by the property it names. */
+/** Properties in the detail panel of a notebook: the label, then the key in its test id. */
 export const PROPERTIES = {
   Scale: 'notebook_scale',
   Contributors: 'contribution',
   'Registration date': 'creation_date',
 } as const;
 
+/** Locators of the Notebooks page and of the detail panel of a notebook. */
 export function notebooks(page: Page) {
   const actions = page.getByTestId('notebook-mini-actions');
 

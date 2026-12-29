@@ -1,16 +1,17 @@
-/** The morphology viewer, and the location rows beside it. */
+/** Locators of the morphology viewer, the circuit viewer, and the tables beside them. */
 
 import type { Locator, Page } from '@playwright/test';
 
 import { SHOWN } from './helpers';
 
-/** The phases the veil names itself after, whichever one it is in. */
+/** The names of the loading overlay, one for each phase. */
 const SCENE_IS_BUSY = /Loading visualization|Downloading nodes|Drawing morphologies/;
 
 /**
- * The veils over a scene that is not ready yet, on screen: a page left behind
- * keeps its own, hidden (Next.js Cache Components). A viewer can show two at
- * once, so wait for none with `toHaveCount(0)`.
+ * Returns the visible loading overlays of a scene that is not ready.
+ *
+ * A viewer can show two at once, so wait with `toHaveCount(0)`. Overlays of a previous page stay
+ * mounted but hidden (Next.js Cache Components), and are left out.
  */
 export function sceneLoading(page: Page): Locator {
   return page
@@ -19,6 +20,7 @@ export function sceneLoading(page: Page): Locator {
     .filter(SHOWN);
 }
 
+/** Returns the locators of the morphology viewer: its scene, modes, settings and buttons. */
 export function morphologyViewer(page: Page) {
   return {
     scene: page.getByTestId('viewer-scene'),
@@ -53,6 +55,7 @@ export function morphologyViewer(page: Page) {
   };
 }
 
+/** Returns the locators of the list of locations beside the morphology viewer. */
 export function morphologyLocations(page: Page) {
   const rows = page.getByTestId('scan-config-location');
 
@@ -68,38 +71,39 @@ export function morphologyLocations(page: Page) {
 }
 
 /**
- * The circuit viewer: the scene a circuit simulation form shows, with its
- * toolbar. The toolbar's menus are popovers, each a `dialog` while open.
+ * Returns the locators of the circuit viewer in a circuit simulation form.
+ *
+ * Each menu of its toolbar is a popover with role `dialog` while open.
  */
 export function circuitViewer(page: Page) {
   const list = page.getByTestId('color-by-dropdown-list');
 
   return {
     colourBy: page.getByTestId('color-by-dropdown-trigger'),
-    /** One way of colouring, by the name the list shows: "Mtype", "Layer", "Etype". */
+    /** A way to colour the cells, by its name in the list: "Mtype", "Layer" or "Etype". */
     colourByOption: (name: string): Locator => list.getByRole('button', { name, exact: true }),
     populations: page.getByTestId('populations-menu-trigger'),
     settings: page.getByTestId('viewer-settings'),
-    /** The one open popover. */
+    /** The open popover. Only one is open at a time. */
     dialog: page.getByRole('dialog'),
   };
 }
 
 /**
- * The table of a population's nodes: under the viewer on the configuration
- * tab, and under a chart in a campaign's results. `scope` says which.
+ * Returns the locators of a table of nodes, such as the one under the circuit viewer or a chart.
  *
- * The grid pins its selection column into a row of its own ahead of the row
- * holding the values; both carry the same `row-index`. Clicking the pinned
- * cell selects the node, and the count above the table says how many are.
+ * The grid draws its pinned selection column as a separate row, before the row with the values.
+ * Both rows carry the same `row-index`. Clicking the pinned cell selects the node.
+ *
+ * @param scope - The part of the page that holds the table.
  */
 export function nodesTable(scope: Locator) {
   const row = (index: number): Locator => scope.locator(`[role="row"][row-index="${index}"]`);
 
   return {
-    // A large circuit writes its count with a comma: "Nodes: 2/164,606 selected".
+    // A large count has commas: "Nodes: 2/164,606 selected".
     selection: scope.getByText(/^Nodes: [\d,]+\/[\d,]+ selected/),
-    // The pinned selection cell comes first; the row's own cells follow it.
+    // first(): the pinned selection cell comes before the other cells of the row.
     select: (index: number): Locator => row(index).getByRole('gridcell').first(),
   };
 }

@@ -1,7 +1,6 @@
-# Reference only. This file belongs in `core-web-app`, not here.
-# After every merge to main it waits until the Amplify main preview serves the
-# merged commit, then asks obi-e2e to test it. Nothing is dispatched for a build
-# that never goes live.
+# Example only: this file belongs in `core-web-app`.
+# After each merge to main, it waits until the main preview serves the merged commit, then asks
+# obi-e2e to test it. If the build never goes live, no run starts.
 name: Request E2E run on main
 
 on:
@@ -9,8 +8,8 @@ on:
     branches: [main]
 
 concurrency:
-  # A newer merge supersedes the wait for an older one: only the latest commit is
-  # sure to be served, and a run for it tests the older changes too.
+  # A newer merge cancels the wait for an older one. The preview may never serve the older commit,
+  # and the run for the newer commit tests both changes.
   group: e2e-main-preview
   cancel-in-progress: true
 
@@ -18,10 +17,9 @@ jobs:
   dispatch:
     runs-on: ubuntu-latest
     steps:
-      # Amplify builds main on its own after the push. Until that build is live
-      # the preview serves the commit before it. `/app/version` reports
-      # `git describe`, which ends in `-g<sha>`. A build never goes live in
-      # under 7 minutes, so polling starts after that, then once a minute.
+      # Amplify builds main after the push. Until the build is live, the preview serves the previous
+      # commit. `/app/version` returns `git describe`, which ends in `-g<sha>`. A build takes at
+      # least 7 minutes, so the first check is after 7 minutes, then one check a minute.
       - name: Wait for the main preview to serve this commit
         timeout-minutes: 45
         env:
@@ -38,7 +36,7 @@ jobs:
 
       - name: Dispatch to obi-e2e
         env:
-          # The same token `core-web-app-release.example.yml` uses.
+          # The same token as in `pr-label-bridge.example.yml`.
           GH_TOKEN: ${{ secrets.OBI_E2E_DISPATCH_TOKEN }}
         run: |
           gh api repos/openbraininstitute/obi-e2e/dispatches \

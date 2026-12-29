@@ -1,19 +1,18 @@
 # Microcircuit simulation
 
 The "Microcircuit" workflow, under Simulate on the Workflows page. obi-one
-describes the form and the seed fills it in. The circuit is browsed for first;
-everything else is chosen inside the form.
+describes the form, and the seed fills it in. The circuit is picked in the
+browse step, and everything else is chosen inside the form.
 
 The seed drives 5,963 neurons with two somatic current clamps and records
-nothing, so the only thing the run reports is spikes. Neuron sets, timestamps
-and recordings are all left empty: the circuit's own defaults are what is under
-test here.
+nothing, so the run reports only spikes. Neuron sets, timestamps and recordings
+are all empty, because this scenario tests the defaults of the circuit.
 
-A run takes about thirteen minutes and costs around 300 credits, so the case is
-marked `slow` in the seed and belongs to the slow job rather than the nightly
-suite. The seed expects it within forty minutes; a longer one that ends well
-passes and is reported as slow.
-The seed also says which deployments the workflow runs on, so no line here does.
+A run takes about 13 minutes and costs about 300 credits, so the seed marks the
+case `slow`, and it runs in the slow job, not the nightly suite. The seed
+expects it within 40 minutes. A longer run that ends well still passes, and is
+reported as slow. The `env` list in the seed says which deployments run this
+workflow.
 
 User: credits
 Seed: seed.json

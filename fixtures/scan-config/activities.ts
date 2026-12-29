@@ -1,7 +1,8 @@
-/** The words each activity uses in the editor. */
+/** The editor's labels for each activity. */
 
 import type { ScanConfigActivity } from './index';
 
+/** The labels that change with the activity: the results tab and the main buttons. */
 export type ScanConfigWords = {
   resultsTab: string;
   generate: string;
@@ -9,6 +10,7 @@ export type ScanConfigWords = {
   launch: string;
 };
 
+/** The editor labels of each activity. */
 export const scanConfigWords: Record<ScanConfigActivity, ScanConfigWords> = {
   build: {
     resultsTab: 'results',

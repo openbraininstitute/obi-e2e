@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Publishes the Lighthouse reports of one deployment to the gh-pages branch, under
-# perf/<UTC date>-<environment>/, and prints the page's URL as the step output `url`.
+# Publishes the Lighthouse reports of one deployment to the gh-pages branch, in
+# perf/<UTC date>-<environment>/, and writes the page's URL to the step output `url`.
 #
-#   publish-perf.sh <environment> <pages base url>
+# Usage: publish-perf.sh <environment> <pages base url>
 #
-# Same method as the publish job of e2e.yml: build the branch from a fresh clone,
-# push with a lease, and start over from a new clone when another run pushed in
-# between. Nothing here touches runs/, runs.json or the dashboard bundle.
+# Works like the publish job of e2e.yml: builds the branch from a fresh clone and pushes with a
+# lease. If another run pushed in between, it starts again from a new clone. It never changes
+# runs/, runs.json or the dashboard bundle.
 set -euo pipefail
 
 environment=$1
 base_url=$2
-# PERF_PAGES_REMOTE stands in for GitHub when the script is tried out on a local repository.
+# Set PERF_PAGES_REMOTE to test this script against a local repository instead of GitHub.
 remote=${PERF_PAGES_REMOTE:-"https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}"}
 root=$PWD
 folder="$(date -u +%F)-${environment}"
@@ -30,14 +30,14 @@ fold() {
     mkdir -p _site && git -C _site init -q && base=''
   fi
 
-  # A later run of the same day replaces this folder rather than nesting in it.
+  # Remove the folder of an earlier run on the same day, so this run replaces it.
   rm -rf "_site/perf/$folder"
   mkdir -p "_site/perf/$folder"
   cp perf/report/*.report.html "_site/perf/$folder/"
   touch _site/.nojekyll
 
-  # The page itself: one link per audited page. The reports are a few hundred
-  # kilobytes each, so the JSON that sits beside them in the artifact is not kept.
+  # The index page: one link per audited page. The JSON reports are large, so they stay in the
+  # workflow artifact.
   {
     echo "<!doctype html><meta charset=utf-8><title>Lighthouse ${folder}</title>"
     echo "<h1>Lighthouse · ${environment} · ${folder%-"$environment"}</h1><ul>"
@@ -48,7 +48,7 @@ fold() {
     echo "</ul>"
   } >"_site/perf/$folder/index.html"
 
-  # Every deployment keeps its five newest days; older ones go.
+  # Keep the five newest days of each deployment.
   for env_dir in staging production; do
     printf '%s\n' _site/perf/*-"$env_dir" | sort -r | tail -n +6 |
       while read -r old; do rm -rf "$old"; done

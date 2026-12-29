@@ -47,7 +47,7 @@ function walk(node: unknown, found: string[]): void {
   for (const value of Object.values(node)) walk(value, found);
 }
 
-/** One failing test of the same file, named `title`. */
+/** Builds a failing test named `title`. All of them are in the same file. */
 function failure(title: string) {
   return {
     title,
@@ -100,7 +100,7 @@ describe('buildCard', () => {
     expect(found).toContain('Open Brain Institute Platform e2e');
     expect(found).toContain('Passed');
 
-    // The counts live in the FactSet, whose values walk() does not reach.
+    // The counts are in the FactSet, and walk() does not read fact values.
     expect(collect(card, (node) => node.type === 'FactSet')[0]?.facts).toEqual([
       { title: 'Result', value: '1 passed · 0 failed · 0 flaky · 0 skipped' },
       { title: 'Duration', value: '3s' },
@@ -580,13 +580,13 @@ describe('buildParentCard', () => {
     expect(facts.slice(0, 4)).toEqual([
       { title: 'Run', value: '2026-09-18-schedule-1fe9550' },
       { title: 'Trigger', value: 'Scheduled' },
-      // No release, so the only sha here is this repository's own.
+      // Without a release, the only commit shown is the one of this repository.
       { title: 'e2e-commit', value: '1fe9550' },
       { title: 'Suites', value: 'regular, slow' },
     ]);
     expect(facts[4]).toMatchObject({ title: 'Started' });
     expect((facts[4] as { value: string }).value).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC$/);
-    // The token lives in the badge row below, not among the facts.
+    // The token is in the badge row below, not in the facts.
     expect(facts).not.toContain('{{BADGES}}');
   });
 
@@ -664,7 +664,7 @@ describe('buildParentCard', () => {
       actions: { type: string; url: string }[];
     };
 
-    // The deployment twice: in the header, and as the Environment row's tag.
+    // The deployment appears twice: in the header, and in the Environment row.
     expect(collect(card, (node) => node.type === 'Badge').map((item) => item.text)).toEqual([
       'staging',
       'Scheduled',
@@ -1113,7 +1113,7 @@ describe('the header', () => {
   });
 });
 
-/** A report site holding these files, by path under the site. */
+/** Replaces `fetch` with a report site that holds these files, by path. */
 function site(files: Record<string, unknown>): void {
   globalThis.fetch = (async (url: string | URL | Request) => {
     const path = String(url).replace('https://site.example/', '');

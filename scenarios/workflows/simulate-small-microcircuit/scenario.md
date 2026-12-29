@@ -5,10 +5,10 @@ page. obi-one describes the form, and the seed fills it in, following obi-one's
 own circuit simulation example: a neuron set, a clamp on it, and a recording of
 it. The circuit is a nine-neuron hippocampal CA1 cylinder.
 
-Nine neurons simulate in about three minutes, so the test follows the run to
-the end and reads both files it leaves behind.
+Nine neurons simulate in about three minutes, so the test follows the run to the
+end and reads both of its output files.
 
-The seed also says which deployments the workflow runs on, so no line here does.
+The `env` list in the seed says which deployments run this workflow.
 
 Launching prices the simulation first: the estimate is shown and has to be
 confirmed before anything starts.

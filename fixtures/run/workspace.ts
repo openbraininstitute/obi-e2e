@@ -1,4 +1,4 @@
-/** Gives the project a run took back to the lab: the credits first, then the project. */
+/** Gives the run's project back to the lab: returns its credits, then deletes it. */
 
 import { spawn } from 'node:child_process';
 import * as fs from 'node:fs';
@@ -11,13 +11,16 @@ import { isCI, RUN_DIR, RUN_ID, workspacePath } from './env';
 import { log } from './logger';
 import { accessToken } from './token';
 
+/** The project that was given back, and whether its deletion succeeded. */
 export type Teardown = { projectId: string; removed: 'ok' | 'failed' };
 
 /**
- * Returns the project's credits and deletes it. The workspace file goes with
- * the project, so calling this again finds nothing and does nothing. That is
- * what lets the teardown project, Playwright's global teardown, the guard and
- * the CI step all call it without treading on each other.
+ * Returns the project's unspent credits to the lab and deletes the project.
+ *
+ * It also deletes the workspace file, so a second call does nothing. The teardown project,
+ * Playwright's global teardown, the guard process and the CI step can therefore all call it.
+ *
+ * @returns The result, or `undefined` when this run has no project.
  */
 export async function teardownWorkspace(): Promise<Teardown | undefined> {
   const file = workspacePath();
@@ -84,7 +87,7 @@ export async function teardownWorkspace(): Promise<Teardown | undefined> {
   return { projectId, removed };
 }
 
-/** True when a process with this id exists. */
+/** Whether a process with this id exists. `EPERM` means it exists but belongs to another user. */
 export function alive(pid: number): boolean {
   try {
     process.kill(pid, 0);
@@ -97,13 +100,14 @@ export function alive(pid: number): boolean {
 const TEARDOWN_SCRIPT = path.resolve(process.cwd(), 'scripts/ci/teardown.ts');
 
 /**
- * Leaves a process behind that gives the project back once the runner is gone.
+ * Starts a background process that gives the project back after the test runner exits.
  *
- * One Ctrl+C lets Playwright run its global teardown. A second one, or a kill,
- * does not, so the give-back also waits in a process of its own, outside the
- * terminal's process group, for the runner to exit. Call it from a worker: its
- * parent is the runner. A worker has no terminal, so the guard writes to the
- * tty directly, or nowhere. Not in CI, where a workflow step does this.
+ * One Ctrl+C lets Playwright run its global teardown, but a second Ctrl+C or a kill does not. The
+ * guard runs outside the terminal's process group, so it survives both.
+ *
+ * Call it from a worker, because it watches the parent process, which is the runner. A worker has
+ * no terminal output, so the guard writes to `/dev/tty` when it can. On CI it does nothing: a
+ * workflow step gives the project back.
  */
 export function guardWorkspace(): void {
   if (isCI) return;

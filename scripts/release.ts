@@ -1,24 +1,24 @@
 #!/usr/bin/env bun
 
 /**
- * Tells this repository that a web-app release is live on staging, by hand.
+ * Reports by hand that a web-app release is live on staging.
  *
- * Normally the Azure deploy does this: azure-terraform-deployment's E2E gate
- * waits until staging serves the new tag, then sends `core-web-app-release`.
- * That starts the staging run and the `main` → `release` pull request. When the
- * gate did not fire, or a release has to be tested again, this sends the same
- * event, then follows it through: it finds the run the event started, waits for
- * its `release-branch` job, and opens the pull request itself if the job could
- * not (GitHub refuses it while Actions may not create pull requests here).
+ * Normally the E2E gate of azure-terraform-deployment does this: it waits until staging serves the
+ * new tag, then sends `core-web-app-release`. That event starts the staging run and the
+ * `main` → `release` pull request. Use this script when the gate did not send the event, or to test
+ * a release again.
  *
- *   bun run release --tag 2026.10.28.2     the release, once staging serves it
- *   bun run release --tag latest           core-web-app's newest release
+ * After sending, it finds the run, waits for its `release-branch` job, and opens the pull request
+ * itself if the job did not. GitHub can block that job from creating pull requests.
+ *
+ * Usage:
+ *   bun run release --tag 2026.10.28.2     sends the release, once staging serves it
+ *   bun run release --tag latest           uses the newest release of core-web-app
  *   bun run release --tag … --dry-run      checks everything, sends nothing
  *   bun run release --tag … --force        sends even if staging serves another tag
- *   bun run release --tag … --no-wait      sends, and leaves the run to itself
+ *   bun run release --tag … --no-wait      sends, and does not wait for the run to open the PR
  *
- * Needs `gh`, signed in with write access to obi-e2e. Exit 1 on a failure,
- * 2 on a usage error.
+ * Needs `gh`, signed in with write access to obi-e2e. Exits 1 on a failure, 2 on a usage error.
  */
 
 import { parseArgs } from 'node:util';
@@ -32,18 +32,22 @@ import { newestAfter, type Run } from './ci/app-version';
 const E2E_REPO = 'openbraininstitute/obi-e2e';
 const WEB_APP_REPO = 'openbraininstitute/core-web-app';
 
-/** The event the Azure gate sends, and the title e2e.yml gives the run it starts. */
+/** Name of the event. e2e.yml gives the run it starts the same title. */
 export const RELEASE_EVENT = 'core-web-app-release';
 
-/** A dispatched run shows up in the run list within seconds; a minute is generous. */
+/** Maximum time for the new run to appear in the run list. It normally takes seconds. */
 const RUN_APPEARS_WITHIN_MS = 60_000;
-/** `release-branch` needs only `matrix` before it, so it is done in a minute or two. */
+
+/** Maximum time for the `release-branch` job to finish. It normally takes a minute or two. */
 const PR_JOB_DONE_WITHIN_MS = 5 * 60_000;
 
+/** A wrong command line. The script prints the help and exits 2. */
 export class UsageError extends Error {}
-/** A failure the person running this can act on: printed as is, without a stack. */
+
+/** A failure the user can fix. The script prints the message without a stack trace and exits 1. */
 export class Stop extends Error {}
 
+/** The parsed command line. */
 export type Options = { tag: string; dryRun: boolean; force: boolean; wait: boolean };
 
 const HELP = `release — tell obi-e2e that a web-app release is live on staging
@@ -61,7 +65,11 @@ starts the staging run and the main → release pull request. It then waits for
 the run's release-branch job and opens that pull request itself if the job could
 not.`;
 
-/** The command line, or a UsageError naming what is wrong with it. `null` asks for the help. */
+/**
+ * Parses the command line. Returns null when the user asked for help.
+ *
+ * @throws {@link UsageError} when an option is unknown or `--tag` is missing.
+ */
 export function parseOptions(argv: string[]): Options | null {
   let parsed;
   try {
@@ -90,13 +98,14 @@ export function parseOptions(argv: string[]): Options | null {
   return { tag, dryRun: values['dry-run'], force: values.force, wait: !values['no-wait'] };
 }
 
+/** A core-web-app release. `url` is its GitHub page. */
 export type Release = { tag: string; url: string; commit: string };
 
 /**
- * The payload, field by field as `gh api --field` takes it.
+ * Builds the event payload as `gh api --field` arguments.
  *
- * What the Azure gate sends, plus the release's commit, which the Teams card
- * links to. `repository` says where the event came from.
+ * Same fields as the Azure gate sends, plus `commit`, which the Teams card shows. `repository` says
+ * that the event was sent by hand.
  */
 export function dispatchFields(release: Release): string[] {
   return [
@@ -108,22 +117,21 @@ export function dispatchFields(release: Release): string[] {
   ];
 }
 
-/** Whether staging's `/app/version` answer names the tag. */
+/** Returns true when the answer of staging's `/app/version` names this tag. */
 export function servesTag(answer: { version?: string } | null, tag: string): boolean {
   return answer?.version?.trim() === tag;
 }
 
-/** The newest run after `baseline` that the release event started. */
+/** Returns the URL of the newest run after `baseline` that the release event started, or ''. */
 export function startedRun(runs: Run[], baseline: number): string {
   return newestAfter(runs, baseline, (run) => run.displayTitle === RELEASE_EVENT);
 }
 
 /**
- * What to do about the `main` → `release` pull request.
+ * Decides what to do about the `main` → `release` pull request.
  *
- * By content, not by commits: a squash merge never makes main's commits part
- * of release, so "commits ahead" stays above zero after the release pull
- * request merged. The two trees are equal exactly when release has what main has.
+ * Compares file content, not commits. After a squash merge, `main` still has commits that `release`
+ * does not have, even when both hold the same files.
  */
 export function pullRequestPlan(
   openUrl: string,
@@ -133,7 +141,7 @@ export function pullRequestPlan(
   return sameContent ? 'nothing' : 'open';
 }
 
-/** The same words the `release-branch` job of e2e.yml uses, so either one reads alike. */
+/** Builds the title and body. Keep the text the same as in the `release-branch` job of e2e.yml. */
 export function pullRequestText(release: Release): { title: string; body: string } {
   return {
     title: `Release ${release.tag}: update the staging tests`,
@@ -143,7 +151,7 @@ export function pullRequestText(release: Release): { title: string; body: string
   };
 }
 
-/** Runs `gh` and returns its output, or stops with what `gh` said. */
+/** Runs `gh` and returns its output. Throws {@link Stop} with the error of `gh` on failure. */
 async function gh(args: string[], what: string): Promise<string> {
   const result = await $`gh ${args}`.nothrow().quiet();
   if (result.exitCode !== 0) {
@@ -156,7 +164,7 @@ async function ghJson<T>(args: string[], what: string): Promise<T> {
   return JSON.parse(await gh(args, what)) as T;
 }
 
-/** Calls `check` every `everyMs` until it returns something, or gives up after `withinMs`. */
+/** Calls `check` every `everyMs` until it returns a value. Returns null after `withinMs`. */
 async function poll<T>(
   check: () => Promise<T | null>,
   everyMs: number,
@@ -172,13 +180,14 @@ async function poll<T>(
 
 type GitHubRelease = { tag_name: string; html_url: string; draft: boolean; prerelease: boolean };
 
+/** Finds the release and its commit. Throws {@link Stop} when it does not exist or is a draft. */
 async function resolveRelease(tag: string): Promise<Release> {
   const path = tag === 'latest' ? 'releases/latest' : `releases/tags/${encodeURIComponent(tag)}`;
   const found = await ghJson<GitHubRelease>(
     ['api', `repos/${WEB_APP_REPO}/${path}`],
     `find the core-web-app release "${tag}"`
   );
-  // The gate never sends these, so neither does this.
+  // The Azure gate never sends drafts or pre-releases, so refuse them here too.
   if (found.draft || found.prerelease) {
     throw new Stop(
       `${found.tag_name} is a ${found.draft ? 'draft' : 'pre-release'}, not a release.`
@@ -192,11 +201,12 @@ async function resolveRelease(tag: string): Promise<Release> {
   return { tag: found.tag_name, url: found.html_url, commit };
 }
 
-/** The staging URL CI tests, from the same repository variable. */
+/** Reads the staging URL from the repository variable that CI also uses. */
 async function stagingUrl(): Promise<string> {
   return gh(['variable', 'get', 'STAGING_APP_URI', '--repo', E2E_REPO], 'read STAGING_APP_URI');
 }
 
+/** Checks that staging serves the release. With `force`, only prints a warning when it does not. */
 async function checkStaging(release: Release, force: boolean): Promise<void> {
   const url = await stagingUrl();
   const answer = await requestJson<{ version?: string }>(new URL('/app/version', url).href);
@@ -237,6 +247,7 @@ async function recentRuns(): Promise<Run[]> {
 
 type Job = { name: string; status: string; conclusion: string };
 
+/** Returns the `release-branch` job of a run once it has completed, else null. */
 async function prJob(runUrl: string): Promise<Job | null> {
   const { jobs } = await ghJson<{ jobs: Job[] }>(
     ['run', 'view', runUrl, '--repo', E2E_REPO, '--json', 'jobs'],
@@ -246,6 +257,7 @@ async function prJob(runUrl: string): Promise<Job | null> {
   return job?.status === 'completed' ? job : null;
 }
 
+/** Opens the `main` → `release` pull request unless it exists or is not needed. */
 async function ensurePullRequest(release: Release, dryRun: boolean): Promise<void> {
   const open = await gh(
     [
@@ -323,7 +335,7 @@ async function sendRelease(options: Options): Promise<void> {
     return;
   }
 
-  // Ids only grow, so the run this event starts is the first one newer than this.
+  // Run ids only increase, so the run this event starts has a higher id than this one.
   const baseline = Math.max(0, ...(await recentRuns()).map((one) => one.databaseId));
 
   await gh(

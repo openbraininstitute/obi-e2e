@@ -1,13 +1,16 @@
 /**
- * Checks a parsed Casebook and says what is wrong, in plain words.
+ * Checks a parsed scenario and reports what is wrong, in plain words.
  *
- * Only six things are errors, and each one silently breaks something:
- * a missing or unknown `User:`, a case with no `Expected:`, an `After:` that
- * names nothing, a `Seed:` that is not there, and a `Page:` carrying an id
- * from someone's own lab. The parser adds one more: a line it cannot place.
+ * Only a mistake that would silently break a test is an error:
  *
- * Everything else is a warning. A scenario is written by a person and read by
- * an agent, and neither is helped by a tool that refuses the file over taste.
+ * - `User:` is missing or unknown
+ * - a case has no `Expected:`
+ * - `After:` does not name an earlier case
+ * - the file named by `Seed:` does not exist
+ * - `Page:` contains an id from the author's own lab
+ *
+ * The parser adds one more: a line it cannot place. Everything else is a warning, so that a
+ * question of style never blocks an author.
  */
 
 import { distance } from './parse';
@@ -51,8 +54,10 @@ type Report = (
   rest?: Partial<Diagnostic>
 ) => void;
 
+/** The values that `User:` accepts. */
 export const USER_VALUES = Object.keys(USERS);
 
+/** Normalises a `User:` value: lower case, with single spaces. */
 export function normalizeUser(value: string): string {
   return value
     .toLowerCase()
@@ -62,9 +67,10 @@ export function normalizeUser(value: string): string {
 }
 
 /**
- * Where a `Seed:` points. A bare name sits beside the scenario, which is how
- * every scenario keeps its own; anything with a slash is a path as written,
- * from the repository root.
+ * Returns the path of the file that `Seed:` names, or null for an empty value.
+ *
+ * A plain file name is looked up beside the scenario. A value with a slash is a path from the
+ * repository root.
  */
 export function seedLocation(value: string, scenarioFile: string): string | null {
   const name = value.trim();
@@ -79,7 +85,7 @@ function field(owner: { fields: Field[] }, key: FieldKey): Field | undefined {
   return owner.fields.find((f) => f.key === key);
 }
 
-/** The case's field, or the file's. */
+/** Returns the field of the case, or else the field of the file. */
 function resolve(casebook: Casebook, testCase: Case, key: FieldKey): Field | undefined {
   return field(testCase, key) ?? field(casebook, key);
 }
@@ -88,6 +94,7 @@ function quotedStrings(text: string): string[] {
   return [...text.matchAll(/"([^"]*)"/g)].map((m) => m[1] ?? '');
 }
 
+/** Checks a parsed scenario against all rules. Returns nothing for an old gherkin file. */
 export async function checkCasebook(
   casebook: Casebook,
   options: ValidateOptions = {}
@@ -130,7 +137,7 @@ export async function checkCasebook(
     checkFields(testCase.fields, report);
     await checkSeed(field(testCase, 'Seed'), file, options, error);
 
-    // --- who runs it: a case with no User never runs, and nothing warns ---
+    // Who runs it.
     const user = resolve(casebook, testCase, 'User');
     if (user === undefined) {
       error('no-user', testCase.line, 'This case does not say who runs it.', {
@@ -162,7 +169,7 @@ export async function checkCasebook(
       });
     }
 
-    // --- After: naming a case that is not there ---
+    // The case it follows.
     const after = field(testCase, 'After');
     if (after !== undefined) {
       const wanted = after.value.trim().toLowerCase();
@@ -192,7 +199,7 @@ export async function checkCasebook(
       }
     }
 
-    // --- sections ---
+    // Its sections.
     const sections = testCase.sections;
     const steps = sections.filter((s) => s.kind === 'Steps');
     const expected = sections.filter((s) => s.kind === 'Expected');
@@ -230,7 +237,7 @@ export async function checkCasebook(
       });
     }
 
-    // --- the lines themselves ---
+    // The text of each line.
     const actions = sections.filter((s) => s.kind !== 'Expected').flatMap((s) => s.items);
     const results = expected.flatMap((s) => s.items);
     const noted = hasNote(casebook, testCase, new Set());
@@ -282,7 +289,7 @@ function lastLineOf(testCase: Case): number {
   return last?.items.at(-1)?.line ?? last?.line ?? testCase.line;
 }
 
-/** Whether the case, or a case it comes after, has a "Note …" step. */
+/** Returns true when the case, or a case it follows, has a step that starts with "Note". */
 function hasNote(casebook: Casebook, testCase: Case, seen: Set<Case>): boolean {
   if (seen.has(testCase)) return false;
   seen.add(testCase);
@@ -301,6 +308,7 @@ function hasNote(casebook: Casebook, testCase: Case, seen: Set<Case>): boolean {
   return target === undefined ? false : hasNote(casebook, target, seen);
 }
 
+/** Checks the wording of one step or result. */
 function checkItemText(
   item: Item,
   warn: (rule: string, line: number, message: string, rest?: Partial<Diagnostic>) => void
@@ -353,6 +361,7 @@ function checkItemText(
   }
 }
 
+/** Checks the fields of a file or a case. */
 function checkFields(fields: Field[], report: Report): void {
   const seen = new Set<FieldKey>();
 
@@ -417,6 +426,7 @@ function checkFields(fields: Field[], report: Report): void {
   }
 }
 
+/** Returns the accepted `User:` value closest in spelling. */
 function nearestUser(value: string): string {
   let best = USER_VALUES[0] ?? 'authenticated';
   let bestScore = Number.POSITIVE_INFINITY;
@@ -430,10 +440,11 @@ function nearestUser(value: string): string {
   return best;
 }
 
+/** Checks a `Page:` value: a path, or a URL of a known host. */
 function checkPage(f: Field, report: Report): void {
   const value = f.value.trim();
 
-  // The one Page error: an id from the author's own lab is wrong every run.
+  // An error, not a warning: an id from the author's own lab is wrong in every run.
   if (UUID.test(value)) {
     report('error', 'bad-page', f.line, 'This page holds an id that belongs to your lab.', {
       found: value,
@@ -469,6 +480,7 @@ function checkPage(f: Field, report: Report): void {
   }
 }
 
+/** Reports an error when the file named by `Seed:` does not exist. */
 async function checkSeed(
   seed: Field | undefined,
   scenarioFile: string,

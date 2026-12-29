@@ -28,8 +28,8 @@ SCENARIO_TITLE := $(strip $(TITLE) $(POSITIONAL_GOALS))
 
 .PHONY: $(KNOWN_TARGETS)
 
-# Extra command-line goals are accepted as positional arguments and consumed by
-# the requested command instead of being treated as separate make targets.
+# Passes extra words to the command as arguments, so that `make test scenarios/site` works. Without
+# this, make would treat each word as a target.
 ifneq ($(filter $(firstword $(MAKECMDGOALS)),$(KNOWN_TARGETS)),)
 ifneq ($(strip $(POSITIONAL_GOALS)),)
 .PHONY: $(POSITIONAL_GOALS)

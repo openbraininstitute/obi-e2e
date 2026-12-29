@@ -110,8 +110,7 @@ test.describe('Circuit listing', () => {
     await listing.columns.click();
     await expect(listing.columnsMenu).toBeVisible();
 
-    // Visibility (core-web-app #1998) and the two columns this test always kept stay on.
-
+    // The first three columns stay on: Visibility and the two after it.
     for (const column of SHOWN_COLUMNS.slice(3)) {
       await listing.columnToggle(column).click();
     }
@@ -153,8 +152,8 @@ test.describe('Circuit listing', () => {
     const subcircuits = listing.columnHeader('Subcircuits');
     await expectListing(page);
 
-    // The hierarchy view, where the listing opens, fetches no facets
-    // (core-web-app's circuit data source), so only the flat view can filter.
+    // The listing opens in the hierarchy view, which loads no filter values. Only the flat view can
+    // filter.
     await expect(subcircuits).toBeVisible();
     await expect(async () => {
       if (await subcircuits.isVisible()) await listing.viewToggle.click({ timeout: 5_000 });
@@ -175,8 +174,7 @@ test.describe('Circuit listing', () => {
 
     await listing.viewToggle.click();
     await expect(subcircuits).toBeHidden();
-    // The last column: the grid draws only the columns in view, and since the
-    // Visibility column (core-web-app #1998) this one starts past the right edge.
+    // The grid draws only the columns in view. This is the last column, so scroll right first.
     await expect(async () => {
       await listing.table.hover();
       await page.mouse.wheel(2_000, 0);

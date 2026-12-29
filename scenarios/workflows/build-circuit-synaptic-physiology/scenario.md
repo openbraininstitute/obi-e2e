@@ -1,19 +1,18 @@
 # Circuit synaptic physiology build
 
 The Circuit synaptic physiology workflow, under Build on the Workflows page. It
-gives the synapses of a circuit a physiology: each assignment picks an edge
-population and the Tsodyks-Markram model its synapses take, and the build
-registers a copy of the circuit with those parameters written into it. obi-one
-calls it synapse parameterization; it describes the form, and the seed fills it
-in.
+sets the physiology of the synapses in a circuit. Each assignment picks an edge
+population and the Tsodyks-Markram model for its synapses, and the build
+registers a copy of the circuit with those parameters. obi-one calls this
+synapse parameterization. It describes the form, and the seed fills it in.
 
-The circuit is a neuron pair, one excitatory neuron and the PV cell it targets,
-so the build is small enough to finish while the test waits. The seed holds two
-configurations, and each one becomes a test of its own. One gives the synapses
-between the two neurons a model of its own; the other leaves the model at the
-form's default and draws it with two random seeds, so the campaign comes out as
-a grid of two coordinates. The seed also says which deployments the workflow
-runs on, so no line here does.
+The circuit is a pair of neurons, one excitatory neuron and the PV cell it
+targets, so the build is short enough for the test to wait. The seed holds two
+configurations, and each one becomes its own test. The first gives the synapses
+between the two neurons their own model. The second keeps the default model of
+the form and draws it with two random seeds, so the campaign has two
+coordinates. The `env` list in the seed says which deployments run this
+workflow.
 
 User: credits
 Seed: seed.json
@@ -115,11 +114,11 @@ Expected:
 
 After: Generate a build campaign and launch it
 
-The circuit comes from the first configuration in the seed. It is simulated
-with the Paired neurons workflow, the way the original pair is simulated there:
-`simulation.json` beside this file holds that configuration. Every build of this
-pair registers its copy under the same name, so the circuit is told apart by the
-id its card links to.
+The circuit comes from the first configuration in the seed. The Paired neurons
+workflow simulates it in the same way as the original pair, with the
+configuration in `simulation.json` beside this file. Every build of this pair
+registers its copy under the same name, so the test finds the circuit by the id
+its card links to.
 
 Seed: simulation.json
 

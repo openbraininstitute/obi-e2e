@@ -1,11 +1,9 @@
 /**
- * The Paired neurons simulation, start to finish, in one take.
+ * Film of the Paired neurons simulation, from the Workflows page to the results.
  *
- * `video-recording.md` beside this file is the storyboard; each of its scenes
- * is one `test.step` here, named in the report. The path
- * is the spec's own, from `@fixtures/steps`; the tours of the viewer and of
- * the results, and the callouts, are the film's, from `@fixtures/recording`.
- * Run with `bun run test:video scenarios/workflows/simulate-paired-neurons`.
+ * `video-recording.md` beside this file is the storyboard. Each scene is one `test.step` here.
+ *
+ * Usage: `bun run test:video scenarios/workflows/simulate-paired-neurons`
  */
 
 import { NO_NAVIGATION } from '@fixtures/interactions';
@@ -37,11 +35,11 @@ import { scanConfigEditor, scanConfigField, scanConfigResults } from '@locators/
 import { circuitViewer } from '@locators/viewer';
 import { workflowsHub } from '@locators/workflows';
 
-/** How the film is shot: each action held this long on screen. */
+/** Time each action stays on screen, in milliseconds. */
 const PACE = 2_000;
 test.use(film({ pace: PACE }));
 
-/** The files the tours open, as the campaign names them. */
+/** Input files to open, by their name in the campaign, each with a text it contains. */
 const INPUTS = [
   { file: 'Node sets', shows: 'Mosaic' },
   { file: 'OBI-ONE Config', shows: 'obi_one_version' },
@@ -53,7 +51,7 @@ const fixture = loadSeed(import.meta.dir);
 
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 
-// The pace is spent on every action, so the film's clock is the spec's plus the holds.
+// Each action also waits for the pace, so a film needs more time than its spec.
 test.describe.configure({ timeout: CAMPAIGN_TIMEOUT + 5 * 60_000 });
 
 test('Paired neurons simulation, in one take', { tag: CREDITS }, async ({ page, workspace }) => {
@@ -72,8 +70,7 @@ test('Paired neurons simulation, in one take', { tag: CREDITS }, async ({ page, 
     const { selection } = fixture;
     await openEntityListing(page, selection);
 
-    // The spec's `chooseEntities`, taken apart so the camera can look closer
-    // between its steps. The seed names one circuit.
+    // The steps of `chooseEntities`, one by one, so the camera can move between them.
     const entities = selection.mode === 'none' ? [] : selection.entities;
     for (const entity of entities) {
       const { name } = entity;
@@ -107,7 +104,7 @@ test('Paired neurons simulation, in one take', { tag: CREDITS }, async ({ page, 
     const editor = scanConfigEditor(page);
     const field = (key: string) => scanConfigField(editor.block(), key);
 
-    // One move flows into the next: no pull back until the end.
+    // No `pullBack` between these: the camera moves from one field straight to the next.
     await focusOn(page, editor.rootElement('info'));
     await editor.rootElement('info').click(NO_NAVIGATION);
     await expect(field('campaign_name')).toBeVisible();
@@ -123,9 +120,8 @@ test('Paired neurons simulation, in one take', { tag: CREDITS }, async ({ page, 
     await pullBack(page);
   });
 
-  // The form, the campaign and the results are one shared step, as in the
-  // spec. The seed holds one configuration; a second would find the button
-  // reading "New simulation campaign" and fail there: that path is not driven yet.
+  // This supports one configuration only. After the first, the button reads "New simulation
+  // campaign", and `runCampaign` does not handle that.
   for (const configuration of fixture.cases) {
     await test.step(`The form, the campaign and the results: ${configuration.name}`, async () => {
       await callout(

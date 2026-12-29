@@ -4,6 +4,7 @@ import { expect, type Page } from '@playwright/test';
 import { NO_NAVIGATION } from '../interactions';
 import { expectListing, expectRows } from './listing';
 
+/** Returns the text of the first 12 filled cells, to compare one page with another. */
 async function pageSignature(page: Page): Promise<string> {
   const cells = await entityListing(page).cells.allInnerTexts();
   return cells
@@ -13,7 +14,7 @@ async function pageSignature(page: Page): Promise<string> {
     .join('|');
 }
 
-/** Checks page 2 holds other rows, and page 1 comes back the same. */
+/** Checks that page 2 shows other rows, and that page 1 shows the same rows again. */
 export async function checkPagination(page: Page): Promise<void> {
   const listing = entityListing(page);
 

@@ -1,7 +1,7 @@
 # Pricing page
 
-The four plans, what each one costs, and how to ask about the two that are
-quoted rather than priced.
+The four plans, what each one costs, and how to ask about the two plans that
+have no listed price.
 
 User: visitor
 Page: /pricing

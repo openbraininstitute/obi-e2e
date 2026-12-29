@@ -1,3 +1,9 @@
+/**
+ * Creates `scenarios/<slug of the title>/scenario.md` from a template.
+ *
+ * Usage: bun run scenario "<scenario title>"
+ */
+
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
 

@@ -1,15 +1,15 @@
 # Microcircuit simulation of layer 4
 
 The "Microcircuit" workflow, under Simulate on the Workflows page, run on the
-hexagonal column "nbS1-HEX0". The seed follows a scientist's demo of 2 September
-2026: three neuron sets picked by layer and synapse class, a current clamp on
-the layer 4 inhibitory neurons, and the soma voltage of the excitatory neurons
-of layer 4 and of layers 2 and 3 recorded.
+hexagonal column "nbS1-HEX0". The seed follows a demo by a scientist. It has
+three neuron sets picked by layer and synapse class, and a current clamp on the
+layer 4 inhibitory neurons. It records the soma voltage of the excitatory
+neurons of layer 4, and of layers 2 and 3.
 
-The campaign is generated and read, and never launched: the demo stops at the
-launch button, and so does the seed. Generating a campaign costs nothing.
+The test generates the campaign and reads it, but never launches it, because the
+demo also stops at the launch button. Generating a campaign costs nothing.
 
-The seed also says which deployments the workflow runs on, so no line here does.
+The `env` list in the seed says which deployments run this workflow.
 
 User: credits
 Seed: seed.json

@@ -1,4 +1,4 @@
-/** Signs a user in through Keycloak. */
+/** Signs a user in through Keycloak and saves the session. */
 
 import * as fs from 'node:fs';
 
@@ -10,6 +10,7 @@ const LOGIN_FORM = '#kc-form-login';
 const SUBMIT_BUTTON = '#kc-login';
 const HTML_PARSED = { waitUntil: 'domcontentloaded' } as const;
 
+/** Fills and submits the Keycloak login form. */
 async function submitCredentials(page: Page, role: Role): Promise<void> {
   const { username, password } = credentials(role);
 
@@ -39,6 +40,7 @@ async function submitCredentials(page: Page, role: Role): Promise<void> {
   );
 }
 
+/** Throws Keycloak's own message when it rejects the credentials. */
 async function failOnRejectedCredentials(page: Page, role: Role): Promise<void> {
   const error = page.locator('#input-error, .kcInputErrorMessageClass, .alert-error');
   if ((await error.count()) === 0) return;
@@ -49,6 +51,7 @@ async function failOnRejectedCredentials(page: Page, role: Role): Promise<void> 
   );
 }
 
+/** Clicks through the extra pages Keycloak can show after login. */
 async function clearRequiredActions(page: Page): Promise<void> {
   while (page.url().includes('/login-actions/')) {
     const current = page.url();
@@ -60,9 +63,10 @@ async function clearRequiredActions(page: Page): Promise<void> {
 }
 
 /**
- * Plain `fetch`, not `page.request`: Playwright writes a failed request into the
- * HTML report with its headers, the session cookie among them, and the report of
- * this repository is public.
+ * Reads the access token from the app's session endpoint.
+ *
+ * Use `fetch` here, never `page.request`: Playwright writes a failed request and its headers into
+ * the HTML report. That report is public, and the headers hold the session cookie.
  */
 async function readAccessToken(page: Page, role: Role): Promise<string> {
   const endpoint = new URL('/api/auth/session', baseURL).href;
@@ -73,7 +77,7 @@ async function readAccessToken(page: Page, role: Role): Promise<string> {
   });
   const session = (await response.json()) as { accessToken?: string; error?: string };
 
-  // A session the app could not renew still carries its old token, beside the error.
+  // When the app cannot renew a session, it returns the old token together with an error.
   if (!session.accessToken || session.error) {
     throw new Error(
       `No access token in the ${role} user's session. ` +
@@ -85,13 +89,12 @@ async function readAccessToken(page: Page, role: Role): Promise<string> {
 }
 
 /**
- * Saves the page's session and access token for the tests that start later and
- * for the teardown. The app's page renews its own cookies: it reads its session
- * every two minutes.
+ * Saves the page's cookies and access token for later tests and for the teardown.
  *
- * Written beside the file and moved over it, so a test that starts meanwhile
- * never reads half a file. Cookies only: a later test must not start with what
- * this page keeps in local storage.
+ * Each file is written under a temporary name and then renamed, so a test never reads a partial
+ * file. Local storage is left out: a later test must not start with this page's local state.
+ *
+ * @throws When the session has no valid access token. The saved files are then left as they were.
  */
 export async function saveSession(page: Page, role: Role): Promise<void> {
   const token = await readAccessToken(page, role);
@@ -107,7 +110,7 @@ export async function saveSession(page: Page, role: Role): Promise<void> {
   }
 }
 
-/** Signs the user in, then saves its session and access token for the run. */
+/** Signs the user in, then saves the session and access token for the run. */
 export async function signIn(page: Page, role: Role): Promise<void> {
   await page.goto('/app/log-in', HTML_PARSED);
   await page.waitForURL('**/auth/realms/**');
@@ -117,10 +120,9 @@ export async function signIn(page: Page, role: Role): Promise<void> {
   await page.waitForURL((url) => !url.pathname.includes('/openid-connect/'), HTML_PARSED);
   await failOnRejectedCredentials(page, role);
   await clearRequiredActions(page);
-  // Any app page but the log-in one. A callback NextAuth cannot complete sends
-  // the browser back to `/app/log-in?error=…`, which goes on to Keycloak and
-  // signs in again by itself; `**/app/**` took that stop for the landing, and
-  // the session read below came back empty: "No access token … Keys: none".
+  // Wait for any app page except the login page. When NextAuth cannot complete the callback, it
+  // sends the browser to `/app/log-in?error=…`, which then signs in again by itself. The session is
+  // still empty on that page.
   await page.waitForURL(
     (url) => url.pathname.startsWith('/app/') && !url.pathname.startsWith('/app/log-in'),
     HTML_PARSED

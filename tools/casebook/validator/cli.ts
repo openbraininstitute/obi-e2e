@@ -1,11 +1,12 @@
 /**
- * Checks scenario files, and writes spec skeletons.
+ * Command line of Casebook: checks scenario files, writes spec skeletons and runs specs.
  *
+ * Usage:
  *   bun run casebook [paths…] [--json | --github] [--no-seeds]
  *   bun run casebook skeleton [paths…]
  *   bun run casebook run [paths…] [playwright flags]
  *
- * Paths default to scenarios/. Exit 1 when any error is found.
+ * Paths default to scenarios/. Exits 1 when there is an error or a path does not exist.
  */
 
 import {
@@ -19,16 +20,18 @@ import {
   validateFiles,
 } from './index';
 
+/** The parsed command line. */
 type Args = {
   command: 'check' | 'skeleton' | 'run';
   paths: string[];
   format: 'text' | 'json' | 'github';
   seeds: boolean;
   help: boolean;
-  /** Flags this tool does not know, handed on to Playwright by `run`. */
+  /** Options unknown to this tool. `run` passes them to Playwright. */
   passthrough: string[];
 };
 
+/** Parses the command line. Without a path, it uses `scenarios`. */
 export function parseArgs(argv: string[]): Args {
   const args: Args = {
     command: 'check',

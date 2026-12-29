@@ -1,50 +1,58 @@
 /**
- * A callout: a few words beside an element, drawn into the recording.
+ * A callout: a short text beside an element, drawn into the recording.
  *
- * Playwright's screencast takes HTML and shows it over the page until it is
- * disposed, so the panel is plain HTML and CSS. Its look and motion are the
- * morph popover from beui.dev (components/motion/popover), translated: the
- * full-size panel reveals from the corner nearest its anchor through an
- * `inset()` clip, with the surface fading in over the first part of the
- * travel, and retraces the same clip on the way out. Motion's non-bouncing
- * spring of 260 ms becomes a decelerating curve of the same length; the exit
- * is 200 ms, eased out, as there. Enter, hold and exit are one CSS timeline,
- * so a callout is one overlay, shown once and removed once.
+ * Playwright's screencast shows it as an HTML overlay. Its look and motion copy the morph popover
+ * from beui.dev (components/motion/popover): the panel opens from the corner nearest its anchor
+ * and closes the same way. Entering, holding and leaving are one CSS timeline, so each callout is
+ * a single overlay.
  *
- * An arrow points from the panel to the middle of the anchor, as the Dock's
- * menus point at their icon: a square turned 45°, bordered on its two outward
- * sides, sitting over the panel's edge. It is the panel's sibling, so the
- * clip that reveals the panel leaves it whole.
+ * An arrow points at the middle of the anchor. It is a square turned 45° over the panel's edge,
+ * placed beside the panel in the HTML so the panel's clip does not cut it.
  */
 
 import type { Locator, Page } from '@playwright/test';
 
 import { hold } from './index';
 
+/** The side of the anchor where the panel sits. */
 type Side = 'top' | 'bottom';
+/** The edge of the anchor that the panel lines up with. */
 type Align = 'start' | 'end';
 
+/** Options of {@link callout}. */
 export type CalloutOptions = {
-  /** A heading above the words. */
+  /** A heading above the text. */
   title?: string;
-  /** Which side of the anchor the panel sits on. Below it by default. */
+  /**
+   * The side of the anchor where the panel sits.
+   *
+   * @defaultValue `'bottom'`
+   */
   side?: Side;
-  /** Which edge of the anchor the panel lines up with. Its left edge by default. */
+  /**
+   * The edge of the anchor that the panel lines up with. `'start'` is the left edge.
+   *
+   * @defaultValue `'start'`
+   */
   align?: Align;
-  /** How long the words stay, in milliseconds, between the entrance and the exit. */
+  /**
+   * How long the text stays between the entrance and the exit, in milliseconds.
+   *
+   * @defaultValue 4000
+   */
   duration?: number;
 };
 
 const SIDE_OFFSET = 14;
 const RADIUS = 16;
-/** The arrow's square. Turned 45°, its tip reaches `ARROW / √2` beyond the panel's edge. */
+/** Side of the arrow's square, in pixels. Turned 45°, its tip is `ARROW / √2` past the edge. */
 const ARROW = 14;
 const ENTER_MS = 260;
 const EXIT_MS = 200;
 const DEFAULT_DURATION = 4_000;
-/** Motion's `{ type: 'spring', duration: 0.26, bounce: 0 }`: a fast start that settles without overshoot. */
+/** CSS version of Motion's `{ type: 'spring', duration: 0.26, bounce: 0 }`: no overshoot. */
 const ENTER_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
-/** beui's EASE_OUT. */
+/** beui's `EASE_OUT` curve. */
 const EXIT_EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
 
 function escapeHtml(text: string): string {
@@ -55,7 +63,7 @@ function escapeHtml(text: string): string {
     .replaceAll('"', '&quot;');
 }
 
-/** The clip that hides `inset` percent of the panel from the edges away from the anchor. */
+/** Returns the clip that hides `inset` percent of the panel, from the edges far from the anchor. */
 function clipAt(side: Side, align: Align, inset: number): string {
   const top = side === 'top' ? inset : 0;
   const right = align === 'start' ? inset : 0;
@@ -65,12 +73,12 @@ function clipAt(side: Side, align: Align, inset: number): string {
 }
 
 /**
- * Shows `text` beside `anchor` for `duration`, then takes it away. Resolves
- * once the callout is gone, so the next action starts on a clean page.
+ * Shows `text` beside `anchor`, and resolves once the callout is gone.
  *
- * The panel is anchored by the edges nearest the element — `right` and
- * `bottom` when it sits to the end or above — so it needs no measuring of its
- * own size, which an overlay cannot do before it is shown.
+ * The panel is positioned from the edges nearest the anchor, because its own size is unknown until
+ * it shows.
+ *
+ * @throws If the anchor is not on the page, or the page has no viewport.
  */
 export async function callout(
   page: Page,
@@ -97,8 +105,8 @@ export async function callout(
       ? `left:${Math.round(box.x)}px`
       : `right:${Math.round(viewport.width - box.x - box.width)}px`;
 
-  // The arrow's tip sits under the middle of the anchor, measured from the
-  // panel's edge nearest it, and never closer to a corner than its rounding.
+  // Put the arrow's tip at the middle of the anchor, measured from the nearest edge of the panel,
+  // but keep it away from the rounded corners.
   const arrowEdge = align === 'start' ? 'left' : 'right';
   const arrowOffset = `clamp(${RADIUS}px, ${Math.round(box.width / 2 - ARROW / 2)}px, calc(100% - ${RADIUS + ARROW}px))`;
 

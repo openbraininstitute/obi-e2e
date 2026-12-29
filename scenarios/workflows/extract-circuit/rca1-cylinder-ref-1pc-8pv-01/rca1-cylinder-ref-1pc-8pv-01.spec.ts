@@ -29,8 +29,9 @@ const fixture = loadSeed(import.meta.dir);
 const words = scanConfigWords[fixture.activity];
 
 /**
- * The values the seed's neuron set filters each property on, such as
- * `{ synapse_class: ['INH'] }`: every neuron the extraction keeps holds one.
+ * Returns the property filter of the neuron set in the seed, such as `{ synapse_class: ['INH'] }`.
+ *
+ * Every extracted neuron must have one of these values.
  */
 function filteredValues(configuration: ScanConfigCase): Record<string, string[]> {
   const sets = Object.values(configuration.config.neuron_sets ?? {}) as {
@@ -45,7 +46,7 @@ function filteredValues(configuration: ScanConfigCase): Record<string, string[]>
   );
 }
 
-/** A cell reading exactly one of `values`. */
+/** Returns a pattern that matches a text equal to one of `values`. */
 function oneOf(values: string[]): RegExp {
   return new RegExp(`^(${values.map(escapeRegExp).join('|')})$`);
 }
@@ -53,7 +54,7 @@ function oneOf(values: string[]): RegExp {
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 test.describe.configure({ timeout: CAMPAIGN_TIMEOUT });
 
-/** Starts the workflow and picks the parent circuit, leaving the form open. */
+/** Starts the workflow and picks the parent circuit. The form stays open. */
 async function openEditor(page: Page, selection = fixture.selection): Promise<void> {
   await startWorkflow(page, fixture.activity, fixture.workflow);
   const missing = await chooseEntities(page, selection);
@@ -80,7 +81,7 @@ test.describe('Circuit extraction from rCA1-CYLINDER-REF-1PC-8PV-01', () => {
         await openEditor(page, configuration.selection);
         await runCampaign(page, fixture, configuration);
 
-        // Each coordinate in turn: its card, its downloads, then its nodes table.
+        // For each coordinate, check its card, its downloads, then its nodes table.
         const results = scanConfigResults(page);
         for (const [index, run] of (configuration.expect.completed ?? []).entries()) {
           const [circuit] = Object.keys(run.views ?? {});
@@ -90,12 +91,12 @@ test.describe('Circuit extraction from rCA1-CYLINDER-REF-1PC-8PV-01', () => {
 
           await checkCircuitDownloads(page, { connectivityMatrix: true });
 
-          // In a tab of its own, so the campaign stays here for the next coordinate.
+          // Use a new tab, so the campaign stays open for the next coordinate.
           const details = await openCircuitDetails(page, { newTab: true });
           const nodes = detailsNodesTable(details);
           await clickUntil(nodes.show, nodes.grid);
-          // Every row, each read: a neuron added or dropped fails here as well. A
-          // property's column is named after it, so the filter names the column.
+          // This checks every row, so an extra or missing neuron also fails. Each column has the
+          // name of its property.
           const neurons = cardCount(configuration, 'Number of neurons', index);
           for (const [property, values] of Object.entries(filteredValues(configuration))) {
             await expect(nodes.column(property)).toHaveText(Array(neurons).fill(oneOf(values)));

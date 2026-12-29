@@ -13,7 +13,7 @@ const SLUG = entitySlug(Type.PairedNeuronCircuitSimulation);
 
 const PROPERTIES = ['circuit_name', 'legacy_activity_status', 'creation_date', 'lifecycle_status'];
 
-/** Only the parts every simulation page carries: the rest follows its own configuration. */
+/** Only the parts that every simulation page has. The rest depends on the configuration. */
 const TABS = ['scan-config-tab-configuration', 'scan-config-tab-simulations'];
 
 const SECTIONS = ['scan-config-root-element-info'];
@@ -57,8 +57,8 @@ test.describe('Paired neurons details', () => {
       await expect(view.section(name).first()).toBeVisible();
     }
 
-    // The first click after the details page loads: the server sends the tab
-    // before React listens, and a click in that window is dropped.
+    // The server renders the tab before React attaches its handlers, so the page can ignore the
+    // first click.
     await clickUntil(
       view.section('scan-config-tab-configuration').first(),
       view.section('scan-config-root-element-info').first()

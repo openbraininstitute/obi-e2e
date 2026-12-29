@@ -1,25 +1,27 @@
-/** The download panel a circuit's card opens. */
+/** Locators of the download panel that a circuit's card opens. */
+
 import type { Locator, Page } from '@playwright/test';
 
 import { escapeRegExp, untilTestId } from './helpers';
 import { cssEscape } from './scan-config';
 
-/** A size as core-web-app's formatBytes prints it: "512.3 KB". */
+/** Matches a file size as core-web-app's `formatBytes` prints it, such as "512.3 KB". */
 export const FILE_SIZE = /\d+(\.\d+)? (Bytes|KB|MB|GB)/;
 
-/** The file obi-one writes the connectivity matrix of a circuit whose neurons connect to. */
+/** Name of obi-one's connectivity matrix file. Only a circuit with connected neurons has one. */
 export const CONNECTIVITY_MATRIX = 'connectivity_matrix.h5';
 
 /**
- * The panel by its test ids (core-web-app #2188). Each falls back to what the
- * panel shows, until every deployment has the ids.
+ * Returns the locators of the download panel.
+ *
+ * The test ids come from core-web-app #2188. The visible content is the fallback until every
+ * deployment has them.
  */
 export function circuitDownloads(page: Page) {
   const panel = page.getByTestId('circuit-download-panel');
   /**
-   * The line under each node file that names what it holds: "Node populations:
-   * S1nonbarrel_neurons (biophysical nodes)". One per file, and obi-one writes
-   * each population to a file of its own.
+   * The line under each node file that names its population, such as "Node populations:
+   * S1nonbarrel_neurons (biophysical nodes)". obi-one writes one population per file.
    */
   const nodePopulations = panel
     .getByTestId('circuit-download-node-population')
@@ -34,17 +36,15 @@ export function circuitDownloads(page: Page) {
           'circuit-download-panel-close'
         )
       ),
-    /**
-     * The "Download full circuit" row, which shows the compressed circuit's size
-     * and format once the circuit holds one.
-     */
+    /** The "Download full circuit" row. It shows the size once a compressed circuit exists. */
     fullCircuit: panel
       .getByTestId('circuit-download-full-circuit')
       .or(untilTestId(panel.locator('#download-header'), 'circuit-download-full-circuit')),
     /**
-     * A file the panel lists, by its base name, such as "connectivity_matrix.h5"
-     * under "Connectivity matrices". A section whose asset is missing lists no
-     * file, only an error, so the name alone says the asset is there.
+     * A file in the panel, by its base name, such as "connectivity_matrix.h5".
+     *
+     * A section with a missing asset shows an error and no file, so finding the name proves that
+     * the asset exists.
      */
     file: (name: string): Locator =>
       panel
@@ -52,7 +52,7 @@ export function circuitDownloads(page: Page) {
         .and(panel.locator(`[data-file-name="${cssEscape(name)}"]`))
         .or(untilTestId(panel.getByText(name, { exact: true }), 'circuit-download-file')),
     nodePopulations,
-    /** The node file of one population, by its name. */
+    /** The node file line of one population, by the population's name. */
     nodePopulation: (name: string): Locator =>
       panel
         .getByTestId('circuit-download-node-population')

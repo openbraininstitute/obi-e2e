@@ -2,13 +2,14 @@
 
 The "Circuit" workflow, under "Extract" on the Workflows page. It cuts a
 sub-circuit out of the public circuit "nbS1". obi-one describes the form, and
-the seed fills it in: one configuration per extraction target, each a neuron set
-that the extraction then targets.
+the seed fills it in. Each configuration in the seed defines one neuron set and
+chooses it as the target of the extraction.
 
-"nbS1" is too large to extract from: the launch is priced, then refused when
-obi-one estimates what the task needs. Nothing starts, so nothing is charged:
-the app reserves credits only for a launch the service accepts. The notice ends
-by saying "Extract fewer neurons", whichever limit the extraction is over.
+"nbS1" is too large to extract from. The launch is priced, then refused when
+obi-one estimates what the task needs. Nothing starts and nothing is charged,
+because the app reserves credits only for a launch that the service accepts. The
+notice ends with "Extract fewer neurons", whichever limit the extraction
+exceeds.
 
 User: credits
 Seed: seed.json

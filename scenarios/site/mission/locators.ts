@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test';
 
-/** The four things a virtual lab is for, as the page heads them. */
+/** Headings of the four purposes of a virtual lab, in page order. */
 export const PURPOSES = ['Explore', 'Build', 'Experiment', 'Collaborate'] as const;
 
+/** Locators of the Mission page. */
 export function missionLocators(page: Page) {
   return {
     heading: page.getByTestId('landing-mission-hero-heading'),

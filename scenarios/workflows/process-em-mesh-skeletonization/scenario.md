@@ -1,24 +1,23 @@
 # EM mesh skeletonization
 
 The EM mesh skeletonization workflow, under Process data on the Workflows page.
-obi-one describes the form, and the seed fills it in: the mesh is ticked in the
-browse table and arrives in the form already chosen, so the seed sets only the
-campaign details, the voxel size and the spine option.
+obi-one describes the form, and the seed fills it in. The mesh is picked in the
+browse table, so it is already chosen when the form opens. The seed sets only
+the campaign details, the voxel size and the spine option.
 
-The mesh is public rather than the project's own, so the browse step opens the
-"Public" tab and ticks the row there.
+The mesh is public, so the browse step opens the "Public" tab and ticks its row.
 
-The voxel size is in micrometres, and the seed writes it in rather than
-leaving obi-one's own default. The spines are removed from the skeleton, so
-the morphology carries the neuron alone.
+The voxel size is in micrometres. The seed sets it instead of using the default
+of obi-one. The spines are removed from the skeleton, so the morphology holds
+only the neuron.
 
-One mesh at this resolution took 18 minutes on staging on 2026-12-10, since
-obi-one moved to Ultraliser 3.0.6 (it took about five before). The test follows
-the run to the end and reads the morphology it registered, and expects the run
-within 30 minutes. It stays in the regular job: obi-one prices it by the mesh's surface
-area, about 1,400 credits, which the slow job's shared budget cannot spare.
+One mesh at this resolution takes about 18 minutes on staging with Ultraliser
+3.0.6. The test follows the run to the end and reads the morphology it
+registered. It expects the run within 30 minutes. The case stays in the regular
+job, because obi-one prices it by the surface area of the mesh, about 1,400
+credits, and the shared budget of the slow job cannot cover that.
 
-The seed also says which deployments the workflow runs on, so no line here does.
+The `env` list in the seed says which deployments run this workflow.
 
 Launching prices the reconstruction first: the estimate is shown and has to be
 confirmed before anything starts.

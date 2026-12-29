@@ -323,7 +323,7 @@ function Report({ run, suite }: { run: string; suite: Suite }) {
   );
 }
 
-/** A deployment nobody has taught the page about still gets a sensible glyph. */
+/** Icon of each environment. Any other environment gets a globe. */
 const ENVIRONMENT_ICON: Record<string, LucideIcon> = {
   preview: GitBranch,
   staging: FlaskConical,
@@ -333,6 +333,7 @@ const ENVIRONMENT_ICON: Record<string, LucideIcon> = {
 const EMPTY_SUMMARIES: Record<Suite, Summary | null> = { regular: null, slow: null };
 const EMPTY_SCENARIOS: Record<Suite, Record<string, string>> = { regular: {}, slow: {} };
 
+/** The dashboard: pickers for the run, then its results in tabs. */
 export function App() {
   const [runs, setRuns] = useState<string[]>([]);
   const [environment, setEnvironment] = useState<string>('staging');
@@ -348,8 +349,7 @@ export function App() {
     void (async () => {
       const loaded = await loadRuns();
       setRuns(loaded);
-      // Staging by default, as asked. Nothing has published production yet, so
-      // fall back to whatever is there rather than opening on an empty page.
+      // Open the newest staging run, or the newest run of any environment if there is none.
       const startOn = loaded.find((value) => runEnvironment(value) === 'staging') ?? loaded[0];
       if (startOn) {
         setEnvironment(runEnvironment(startOn));
@@ -363,9 +363,7 @@ export function App() {
     if (!run) return;
     let current = true;
     void (async () => {
-      // Both suites at once. The slow half is missing for most runs, and its
-      // absence is exactly what decides whether the suite switch is offered —
-      // so it is read here rather than probed when the switch is clicked.
+      // Load both suites now: the suite picker is shown only when the run has a slow suite.
       const [regular, slow, regularScenarios, slowScenarios] = await Promise.all([
         loadSummary(run, 'regular'),
         loadSummary(run, 'slow'),
@@ -375,9 +373,7 @@ export function App() {
       if (!current) return;
       setSummaries({ regular, slow });
       setScenarios({ regular: regularScenarios, slow: slowScenarios });
-      // Dispatched on its own, the slow suite publishes a folder with no regular
-      // half in it. Opening on Regular there shows "no summary" with the answer
-      // sitting unclicked in the switch beside it.
+      // A slow suite started on its own has no regular results, so show the slow ones.
       if (!regular && slow) setSuite('slow');
     })();
     return () => {
@@ -385,19 +381,16 @@ export function App() {
     };
   }, [run]);
 
-  // Derived, not stored: an environment with nothing published must not show the
-  // previous one's numbers while its own fetch never happens.
+  // Without a run, show nothing. `summaries` still holds the results of the previous run.
   const summary = run ? summaries[suite] : null;
 
-  // runs.json is newest first, so all of these come out newest first too.
-  // All three targets are always offered, even before one has published
-  // anything — production has not, and a picker with a single option in it is
-  // not a picker. Anything else that turns up in a folder name joins them.
+  // Always offer the three known environments, even before one has published a run.
   const environments = useMemo(
     () =>
       [...new Set(['preview', 'production', 'staging', ...runs.map(runEnvironment)])].toSorted(),
     [runs]
   );
+  // `runs` is newest first, so the days and the times below are too.
   const ofEnvironment = useMemo(
     () => runs.filter((value) => runEnvironment(value) === environment),
     [runs, environment]
@@ -408,25 +401,22 @@ export function App() {
     [ofEnvironment, run]
   );
 
-  // A drawer left open across a run change would show the wrong run's scenario.
-  // Closing it belongs to the event that picked the run, not to an effect — so
-  // both dropdowns go through here rather than one of them setting state raw.
+  // Every change of the run goes through this function, which also closes the scenario drawer. An
+  // open drawer would show a scenario of the previous run.
   const pickRun = useCallback((next: string) => {
     setOpenScenario(null);
-    // The next run may have no slow half, and a switch stuck on a suite that is
-    // not there would show an empty page.
+    // The next run may have no slow suite, and the page would then be empty.
     setSuite('regular');
     setRun(next);
   }, []);
 
-  // Same reasoning as pickRun: the open scenario belongs to the suite that was
-  // showing when it was opened.
+  // Close the drawer here too: its scenario belongs to the suite that was shown before.
   const pickSuite = useCallback((next: string) => {
     setOpenScenario(null);
     setSuite(next === 'slow' ? 'slow' : 'regular');
   }, []);
 
-  // A day is a prefix, not a run; land on its newest.
+  // Opens the newest run of the day.
   const pickDay = useCallback(
     (next: string) => {
       const newest = ofEnvironment.find((value) => runDay(value) === next);
@@ -435,9 +425,7 @@ export function App() {
     [ofEnvironment, pickRun]
   );
 
-  // Neither is an environment a run. Production may have nothing published at
-  // all, and the empty state below says so rather than leaving the last
-  // staging run on screen under a production label.
+  // Opens the newest run of the environment. Without one, the page says that nothing is published.
   const pickEnvironment = useCallback(
     (next: string) => {
       setEnvironment(next);
@@ -492,10 +480,8 @@ export function App() {
           ) : null}
         </div>
 
-        {/* One row, narrowing left to right: the deployment picks the runs, the
-            day picks among those, the time picks among that day's, and the suite
-            picks which half of the run. The last two hide when there is nothing
-            to choose. */}
+        {/* Each picker narrows the choice of the next: environment, day, time, suite. The last two
+            are hidden when there is only one choice. */}
         <div className="flex flex-wrap items-center gap-2">
           <Combobox value={environment} onValueChange={pickEnvironment} className="w-52 shrink-0">
             <ComboboxTrigger>
@@ -517,7 +503,7 @@ export function App() {
             </ComboboxContent>
           </Combobox>
 
-          {/* A deployment with nothing published has no days to offer. */}
+          {/* Without a published run there is no day to choose. */}
           {days.length > 0 ? (
             <Select value={runDay(run)} onValueChange={pickDay}>
               <SelectTrigger className="min-w-32">
@@ -532,7 +518,7 @@ export function App() {
               </SelectContent>
             </Select>
           ) : null}
-          {/* One run is the usual case; a dropdown of one option is just noise. */}
+          {/* Hidden when the day has only one run. */}
           {run && versions.length > 1 ? (
             <Select value={run} onValueChange={pickRun}>
               <SelectTrigger className="min-w-24">
@@ -547,9 +533,8 @@ export function App() {
               </SelectContent>
             </Select>
           ) : null}
-          {/* Only runs whose slow suite has published get the switch. `run` is in
-              here because the summaries are the last run's until the next one
-              loads, and a deployment with none never loads one. */}
+          {/* Shown only when the run has a slow suite. `run` is checked too, because `summaries`
+              keeps the previous results when no run is selected. */}
           {run && summaries.slow ? (
             <Select value={suite} onValueChange={pickSuite}>
               <SelectTrigger className="min-w-24">
@@ -576,7 +561,7 @@ export function App() {
         </p>
       ) : (
         <Tabs defaultValue="overview" variant="segment">
-          {/* Five tabs do not fit a phone; let the strip scroll rather than clip. */}
+          {/* Five tabs do not fit on a phone, so the row scrolls. */}
           <TabsList className="max-w-full overflow-x-auto">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="endpoints">Endpoints</TabsTrigger>

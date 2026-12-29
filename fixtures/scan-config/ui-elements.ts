@@ -1,4 +1,6 @@
-/** The ui_element names obi-one renders a field from. */
+/**
+ * The `ui_element` names in obi-one's schema. Each one tells the editor which control to render.
+ */
 
 export const ScanConfigUiElement = {
   BlockUnion: 'block_union',
@@ -30,4 +32,5 @@ export const ScanConfigUiElement = {
   EModelOptimisationParameters: 'emodel_optimisation_parameters',
 } as const;
 
+/** Any value of {@link ScanConfigUiElement}. */
 export type TScanConfigUiElement = (typeof ScanConfigUiElement)[keyof typeof ScanConfigUiElement];

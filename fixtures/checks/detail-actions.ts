@@ -1,4 +1,4 @@
-/** The detail page's buttons are exactly the set its type is supposed to show. */
+/** Checks the action buttons of an entity's details page. */
 
 import { SHOWN } from '@locators/helpers';
 import { expect, type Page } from '@playwright/test';
@@ -6,12 +6,13 @@ import { expect, type Page } from '@playwright/test';
 const PREFIX = 'data-view-action-';
 
 /**
- * The buttons on the open detail page, the action menu and the "Start
- * workflow" box above it, equal `expected`, and each is enabled.
+ * Checks that the open details page shows exactly the `expected` buttons, all enabled.
  *
- * Presence is not enough: a button the type grew, or one it lost, both fail.
- * Only shown buttons count: a page left behind stays mounted, hidden, with the
- * same ids (Next.js Cache Components).
+ * This covers the action menu and the "Start workflow" box above it. Only visible buttons count,
+ * because Next.js keeps the previous page mounted but hidden, with the same ids.
+ *
+ * @param expected - Button ids without the `data-view-action-` prefix, or null when the page must
+ *   have no action menu.
  */
 export async function expectDetailActions(
   page: Page,
@@ -28,7 +29,7 @@ export async function expectDetailActions(
   }
   await expect(page.getByTestId('data-view-actions').filter(SHOWN)).toBeVisible();
 
-  // The workflow buttons depend on feature flags, which can arrive after the menu.
+  // Poll, because the workflow buttons depend on feature flags that can arrive after the menu.
   await expect
     .poll(
       async () =>

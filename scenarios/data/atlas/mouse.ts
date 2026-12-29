@@ -1,12 +1,9 @@
 /**
- * Where the mouse atlas lives on this deployment.
+ * Finds the mouse atlas of the current deployment and builds a URL that opens it.
  *
- * The species and brain region are a preference the app keeps for the user, not
- * for the tab, so the Data page opens on whatever was last chosen and most
- * species carry no neuron counts. Naming both in the URL outranks the
- * preference without writing it, which choosing in the selector would do.
- *
- * The ids differ between deployments, so they are read once per worker.
+ * The app saves the chosen species and brain region per user, so the Data page can open on a
+ * species without neuron counts. Ids in the URL take priority over that preference and do not
+ * change it. Choosing in the selector would change it for the other tests.
  */
 
 import { cellApiUrl } from '@fixtures/run/env';
@@ -52,12 +49,19 @@ async function find(): Promise<MouseAtlas> {
   return { hierarchyId: mouse.id, regionId: root.id };
 }
 
+/**
+ * Returns the ids of the mouse hierarchy and of its root brain region.
+ *
+ * They differ between deployments, so each worker reads them once from the API.
+ *
+ * @throws If the deployment has no mouse hierarchy, or the API returns an error.
+ */
 export function mouseAtlas(): Promise<MouseAtlas> {
   resolving ??= find();
   return resolving;
 }
 
-/** The Data page, opened on the whole mouse brain whatever the user last chose. */
+/** Returns the path that opens the Data page on the whole mouse brain. */
 export async function mouseAtlasRoute(labId: string, projectId: string): Promise<string> {
   const { hierarchyId, regionId } = await mouseAtlas();
   return `/app/virtual-lab/${labId}/${projectId}/data?h_id=${hierarchyId}&br_id=${regionId}&s=focused`;

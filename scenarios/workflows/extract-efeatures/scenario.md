@@ -1,17 +1,17 @@
 # Intracellular e-feature extraction
 
 The "Intracellular E-features" workflow, under Extract on the Workflows page.
-obi-one describes the form and the seed fills it in. Nothing is browsed for
-first: the recording is chosen inside the form.
+obi-one describes the form, and the seed fills it in. There is no browse step,
+because the recording is picked inside the form.
 
-The seed names that recording by id, because two public recordings share the
-name "C190101A1-MT-C1" and hold different protocols. Which protocols the form
-offers, and the amplitudes each was measured at, are read from the recording it
-names. The features come with the protocol; the seed only says how many.
+The seed names the recording by id, because two public recordings share the name
+"C190101A1-MT-C1" and hold different protocols. The form reads the protocols it
+offers, and the amplitudes of each, from the chosen recording. The features come
+with the protocol, and the seed only says how many.
 
-The workflow sits behind a feature flag, which the seed names. The flag is set
-before the page loads, because the hub renders the card disabled otherwise. The
-seed also says which deployments the workflow runs on, so no line here does.
+The workflow is behind a feature flag, named in the seed. The test sets the flag
+before the page loads, because the hub disables the card without it. The `env`
+list in the seed says which deployments run this workflow.
 
 User: credits
 Seed: seed.json

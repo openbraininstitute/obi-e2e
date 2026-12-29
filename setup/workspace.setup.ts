@@ -1,4 +1,4 @@
-/** Creates the project this run works in, and funds it. */
+/** Creates the project this run works in and moves credits into it. */
 
 import { PROJECT_LIMIT, VirtualLabApi } from '@api/virtual-lab';
 import { credits, recordCredits } from '@fixtures/run/credit-report';

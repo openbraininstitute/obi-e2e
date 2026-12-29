@@ -1,16 +1,16 @@
 #!/usr/bin/env bun
 
 /**
- * Gives the run's project back when the test run could not do it itself.
+ * Deletes the run's projects when the test run could not do it itself.
  *
- * Playwright runs the teardown project only when a run reaches its end. One
- * Ctrl+C skips it but still runs this file as the global teardown. A second
- * Ctrl+C, or a kill, stops even that, so the workspace setup also starts this
- * file detached, with `--after <pid>`: it waits for the runner to exit, then
- * gives back whatever the run still holds. A cancelled CI job kills the process
- * outright, and a workflow step runs this file instead. A run that ended
- * normally has already given its project back, and every one of these finds
- * nothing.
+ * Playwright runs its teardown project only when a run reaches its end. This file covers the rest:
+ *
+ * - One Ctrl+C: Playwright runs it as the global teardown.
+ * - A second Ctrl+C, or a kill: the workspace setup has already started it in the background with
+ *   `--after <pid>`. It waits for the test runner to exit, then cleans up.
+ * - A cancelled CI job: a workflow step runs it.
+ *
+ * It does nothing when the run already cleaned up.
  *
  * Usage: E2E_RUN_ID=<run> bun scripts/ci/teardown.ts [--after <pid>]
  */
@@ -21,6 +21,11 @@ import { workspacePath } from '@fixtures/run/env';
 import { teardownOnboardingWorkspace } from '@fixtures/run/onboarding-workspace';
 import { alive, teardownWorkspace } from '@fixtures/run/workspace';
 
+/**
+ * Deletes the project and the onboarding resources of this run.
+ *
+ * @throws When something could not be deleted. `bun run reclaim` can remove it later.
+ */
 export default async function globalTeardown(): Promise<void> {
   const primary = await teardownWorkspace();
   if (primary?.removed === 'failed') {
@@ -39,11 +44,11 @@ export default async function globalTeardown(): Promise<void> {
   }
 }
 
-/** Waits for the runner to exit, then gives back what it left. Quiet when it left nothing. */
+/** Waits for the test runner to exit, then deletes what the run left behind, if anything. */
 async function afterExit(pid: number): Promise<void> {
   if (!Number.isInteger(pid)) throw new Error('--after needs the pid of the runner to wait for.');
 
-  // Ctrl+C is for the run, never for this.
+  // Ctrl+C stops the test run. This process must continue and clean up.
   process.on('SIGINT', () => undefined);
 
   while (alive(pid)) await Bun.sleep(500);

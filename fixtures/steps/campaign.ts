@@ -1,4 +1,4 @@
-/** Filling a scan config from its seed, generating the campaign, and following it. */
+/** Fills a scan config from its seed, generates the campaign, launches it and follows it. */
 
 import { describe } from '@api/errors';
 import { request as send } from '@api/http';
@@ -28,104 +28,92 @@ import { ScanConfigDriver } from '../scan-config/driver';
 import { CREDITS, SLOW } from '../tags';
 
 /**
- * How long an ordinary run is expected to take.
+ * Expected length of an ordinary run, in minutes.
  *
- * An expectation, not a limit: a run that takes longer and ends well still
- * passes, and the report says it was slow (see `waitForCampaign`). Since
- * core-web-app #2047 every simulation runs on the launch system, which starts
- * a machine first. Against the preview on 2026-11-11 a small microcircuit took
- * over five minutes.
+ * This is not a limit: a longer run that ends well passes and is reported as slow
+ * (see {@link waitForCampaign}). Even a small microcircuit can take over five minutes. The queue
+ * is extra: see {@link QUEUE_MINUTES}.
  */
 const RUN_MINUTES = 15;
 
 /**
- * Minutes every run may spend in the queue ("pending") before it counts as
- * slow, on top of what it is expected to take.
+ * Extra minutes any run may wait in the queue ("pending") before it counts as slow.
  *
- * With no free slot the launch system starts a machine: 38 to 128 s plus about
- * 20 s of image pull, measured on 2026-11-17. Ten minutes covers a cold start a
- * few times. Queue and run share one clock.
+ * With no free slot, the launch system starts a machine: 38 to 128 s, plus about 20 s to pull the
+ * image. Ten minutes covers that several times. Queue and run share one clock.
  */
 const QUEUE_MINUTES = 10;
 
-/** How long a run marked `slow` is expected to take, when its seed names no length. */
+/** Expected length of a run marked `slow`, in minutes, when its seed gives none. */
 const SLOW_MINUTES = 240;
 
 /**
- * When this run of the suite stops following campaigns: five hours after it
- * started.
+ * When this run of the suite stops following campaigns: five hours after it started.
  *
- * GitHub ends a hosted job at six hours, and a job it ends writes no report. The
- * hour left is for the tests still queued behind a stuck campaign: the whole
- * regular suite takes about one (56 to 63 minutes, five runs of 21 and 22 Dec
- * 2026). The longest campaign followed takes two hours. One clock for the run
- * rather than one per test, because a test can start late. Off CI no job ends,
- * and a UI session stays open all day, so there it counts from the worker's start.
+ * GitHub ends a hosted job at six hours, and a job it ends writes no report. The last hour is for
+ * the tests still queued behind a stuck campaign; the regular suite takes about one hour. The
+ * clock belongs to the whole run because a test can start late. Outside CI no job ends and a UI
+ * session can stay open all day, so there it counts from the start of the worker.
  */
 const RUN_STOPS_AT = (isCI ? Date.parse(RUN_STARTED_AT) : Date.now()) + 5 * 60 * 60_000;
 
 /**
- * How long the page may show no status at all before the wait ends.
+ * Maximum time the page may show no status before the wait ends, in milliseconds.
  *
- * A slow campaign still reads "Running". A crashed or frozen tab reads nothing,
- * and would hold the test for hours. Reopening the campaign after a reload is
- * given less than this (`keepCampaign`).
+ * A slow campaign still shows "Running". A crashed or frozen tab shows nothing and would hold the
+ * test for hours. Keep this longer than the time `keepCampaign` has to reopen a campaign
+ * ({@link CALL_TIMEOUT}).
  */
 const OUT_OF_SIGHT = 5 * 60_000;
 
 /**
- * How often a followed campaign renews the saved sign-in.
+ * How often a followed campaign renews the saved sign-in, in milliseconds.
  *
- * Every test and the teardown start from the file sign-in wrote. A session left
- * idle for four hours answered with no token (`fixtures/run/token.ts`), and a
- * campaign can hold the run for longer. Half the hour an access token lives.
+ * Every test and the teardown start from the saved sign-in file. A session idle for four hours
+ * returns no token (see `fixtures/run/token.ts`), and a campaign can last longer. The value is
+ * half the lifetime of an access token.
  */
 const SESSION_RENEWAL = 30 * 60_000;
 
 /**
- * Time on the clock for a campaign test: the form, the launch and the outputs.
+ * Timeout of a campaign test, in milliseconds: the form, the launch and the outputs.
  *
- * The campaign's own time is not in it: `waitForCampaign` gives that back. Three
- * live tests took one to four minutes with their campaign (2026-12-23); the rest
- * is for a slow server, and a page that hangs still fails within the half hour.
+ * It excludes the time the campaign runs, which {@link waitForCampaign} adds back. A test needs
+ * one to four minutes; the rest allows for a slow server.
  */
 export const CAMPAIGN_TIMEOUT = 30 * 60_000;
 
-/** The tab the form itself sits on. Every activity names it the same. */
+/** Id of the tab that holds the form. It is the same for every activity. */
 const CONFIGURATION_TAB = 'configuration';
 
-/** How often the page is asked again while a run is in flight. */
+/** How often the status is read while a campaign runs, in milliseconds. */
 const POLL_INTERVAL = 15_000;
 
 /**
- * How long the request behind a button may take.
+ * Maximum time for the request behind a button, in milliseconds.
  *
- * Generating a grid is server work, not an element appearing. A brain-region
- * circuit was measured at 39s against staging on 2026-09-08, so the request
- * observation gets more time than ordinary editor assertions.
+ * Generating a grid is server work: it took 39 s for a brain-region circuit on staging. It needs
+ * more time than an ordinary editor assertion.
  */
 const CALL_TIMEOUT = 120_000;
 
-/**
- * Statuses a coordinate stops at. The badge prints entitycore's activity status
- * as it is (core-web-app `status-badge.tsx`), and `cancelled` is one of them.
- */
+/** Final statuses of a coordinate. The badge shows entitycore's activity status unchanged. */
 const SETTLED = /^(done|error|cancelled)$/i;
 
 /** Statuses of a coordinate that has not started. */
 const QUEUED = /^(created|pending)$/i;
 
-/** The POST behind the Generate button. Each activity has a grid endpoint of its own. */
+/** URL of the POST that generates the campaign. Each activity has its own grid endpoint. */
 const GENERATES_THE_CAMPAIGN = /scan-config-generate-grid/;
 
 /**
- * The POST the Generate button sends first: how many coordinates the grid
- * would hold, refused above a hundred. The campaign itself is only sent once
- * this has been answered.
+ * URL of the POST that Generate sends first, to count the coordinates of the grid.
+ *
+ * The service refuses more than a hundred. The app sends the campaign only after this answer.
  */
 const COUNTS_THE_GRID = /grid-scan-coordinate-count/;
 
-/** The headers the app put on a call. The rest are the browser's, and the runner's fetch sets its own. */
+/** The headers the app itself sets on a call. The browser or the runner's fetch adds the others. */
 const APP_HEADERS = new Set([
   'authorization',
   'accept',
@@ -135,47 +123,52 @@ const APP_HEADERS = new Set([
 ]);
 
 /**
- * The POST behind the Launch button.
+ * URL of the POST behind the Launch button.
  *
- * Which service runs a campaign depends on the workflow: obi-one launches a
- * declared task, the small-scale simulator runs a batch of its own.
+ * The workflow decides the service: obi-one launches a declared task, and the small-scale
+ * simulator runs a batch.
  */
 const LAUNCHES_THE_CAMPAIGN = /\/declared\/task\/launch|\/circuit\/simulation\/run-batch/;
 
-/** Whether this case is followed to the end at all. */
+/** Whether the test follows this case until its runs end. */
 function isFollowed(configuration: ScanConfigCase): boolean {
   return (configuration.expect.completed?.length ?? 0) > 0;
 }
 
-/** How long this case's run is expected to take: what its seed measured, or its kind's length. */
+/**
+ * Returns the expected length of a case, in minutes.
+ *
+ * Uses the length its seed gives (`within`), or the default for its kind.
+ */
 export function runMinutes(configuration: ScanConfigCase): number {
   const blanket = configuration.slow ? SLOW_MINUTES : RUN_MINUTES;
-  // The coordinates run side by side, so the case gets the longest of theirs.
+  // The coordinates run in parallel, so the longest one gives the length of the case.
   const runs = configuration.expect.completed ?? [];
   return runs.length === 0 ? blanket : Math.max(...runs.map((run) => run.within ?? blanket));
 }
 
 /**
- * The tag one campaign case runs under.
+ * Returns the tags of one campaign case.
  *
- * A case its seed marks `slow` sits out the nightly suite and runs in the job
- * that has hours to spare.
+ * A case its seed marks `slow` is excluded from the nightly suite and runs in the slow job.
  */
 export function campaignTags(configuration: ScanConfigCase): string[] {
   return configuration.slow ? [...CREDITS, SLOW] : CREDITS;
 }
 
 /**
- * Fills the open form from one configuration, generates the campaign, launches
- * it, and follows it as far as the seed asks.
+ * Fills the open form from one configuration, generates the campaign, launches it and follows it.
  *
- * A configuration that says what the finished run holds is followed to "done"
- * and read; one that says nothing only has to start; one marked `launch: false`
- * stops before it starts at all. See `keepCampaign` for how it survives a
- * reload.
+ * The seed decides where it stops:
+ * - `launch: false`: before the launch.
+ * - `expect.refused`: after the service refuses the launch.
+ * - no `expect.completed`: once the campaign has started.
+ * - `expect.completed`: once each run is "done" and its files are checked.
  *
- * `afterFill` runs once the form is filled and before it is generated: a film
- * renames the blocks there, as a scientist would.
+ * A page reload does not lose the generated campaign (see `keepCampaign`).
+ *
+ * @param afterFill - Runs after the form is filled and before the campaign is generated. A film
+ *   uses it to rename the blocks.
  */
 export async function runCampaign(
   page: Page,
@@ -197,13 +190,13 @@ export async function runCampaign(
     return await generateCampaign(page, editor.submit);
   });
 
-  // The scenario reads the first coordinate, whatever the campaign holds.
+  // The checks before the runs read only the first coordinate, however many the campaign holds.
   const status = results.coordinates.first().getByTestId('scan-config-status');
 
   await keepCampaign(page, campaign, words.resultsTab, async (step) => {
     await step(async () => {
-      // The completed response carries the campaign ID, but the editor enables the
-      // tab only once it has read the grid back: server work, so the call's clock.
+      // The editor enables the tab only after it reads the grid back from the server, so this
+      // needs the timeout of a request.
       await expect(editor.tab(words.resultsTab)).toBeEnabled({ timeout: CALL_TIMEOUT });
 
       await expect(results.coordinates).toHaveCount(configuration.expect.coordinateCount);
@@ -213,7 +206,7 @@ export async function runCampaign(
     });
 
     await step(async () => {
-      // Back on the form, the button offers a new campaign rather than the same one again.
+      // Back on the form, the button offers a new campaign instead of the same one.
       await openTab(page, editor, CONFIGURATION_TAB);
       await expect(editor.submit).toHaveText(words.newCampaign);
 
@@ -221,10 +214,10 @@ export async function runCampaign(
       await expect(results.launch).toContainText(words.launch);
     });
 
-    // A case the lab cannot afford to run stops with the button offered, unpressed.
+    // The lab cannot afford this case: stop with the Launch button offered.
     if (configuration.launch === false) return;
 
-    // A case the service refuses to run stops where the refusal leaves it.
+    // The service refuses to run this case: stop after the refusal.
     const refusal = configuration.expect.refused;
     if (refusal !== undefined) {
       await step(() => launchRefused(page, fixture, configuration, refusal));
@@ -240,12 +233,11 @@ export async function runCampaign(
 
     if (!isFollowed(configuration)) return;
 
-    // Each coordinate the seed names is followed to "done", then read on its
-    // own: the results tab shows the files of the coordinate selected.
+    // Follow each coordinate the seed names to "done", then read each one separately: the results
+    // tab shows only the files of the selected coordinate.
     const completed = configuration.expect.completed ?? [];
     const launched = Date.now();
-    // Checked as each one ends, so a run in "error" is not reported hours later,
-    // once the others are through.
+    // Check each run as soon as it ends, so an "error" is not reported hours later.
     for (const index of completed.keys()) {
       const coordinate = coordinateStatus(page, index);
       await waitForCampaign(coordinate, runMinutes(configuration), launched);
@@ -261,7 +253,7 @@ export async function runCampaign(
   });
 }
 
-/** The status a coordinate reads, counting from the first the results tab lists. */
+/** Returns the status of a coordinate, by its zero-based position in the results tab. */
 function coordinateStatus(page: Page, index: number): Locator {
   return scanConfigResults(page).coordinates.nth(index).getByTestId('scan-config-status');
 }
@@ -269,10 +261,11 @@ function coordinateStatus(page: Page, index: number): Locator {
 /**
  * Selects one coordinate, so the results tab shows its files.
  *
- * Its own output is what says the click took: the entity its seed entry names
- * a card for, or else its first output besides the task log. Where the page
- * marks the selected card, that mark is waited for as well. That needs a name no other
- * coordinate's outputs share, which scanned values give their registrations.
+ * It waits for an output that only this coordinate has: the first file in the seed's `views`, else
+ * the first output other than the task log. Scanned values make these names differ between
+ * coordinates. Where the page marks the selected card, it waits for that mark too.
+ *
+ * @throws If the seed names no such output for this coordinate.
  */
 export async function showCoordinate(
   page: Page,
@@ -289,8 +282,8 @@ export async function showCoordinate(
   }
   const results = scanConfigResults(page);
   const card = results.coordinates.nth(index);
-  // A deployment with core-web-app #2188 marks the selected card with
-  // `aria-current`; one from before shows the selection by colour alone.
+  // core-web-app #2188 marks the selected card with `aria-current`. Older deployments show the
+  // selection by colour only.
   const marks = (await results.coordinates.and(page.locator('[aria-current="true"]')).count()) > 0;
   await clickUntil(card, results.file(own));
   if (marks) {
@@ -302,12 +295,11 @@ export async function showCoordinate(
 }
 
 /**
- * Runs a campaign for what it leaves behind rather than to test it: the
- * precondition of a case that works from its result, such as the e-features
- * an e-model optimization aims at, or the circuit a simulation runs.
+ * Runs a campaign only to get its output, as the precondition of another case.
  *
- * Nothing the campaign shows is checked — its own scenario does that — only
- * that each call behind a button is accepted and the run reaches "done".
+ * Example: the e-features an e-model optimization needs, or the circuit a simulation runs. It
+ * checks only that each call is accepted and that the run reaches "done". The campaign's own
+ * scenario checks what the page shows.
  */
 export async function runForItsOutput(
   page: Page,
@@ -343,12 +335,13 @@ export async function runForItsOutput(
 }
 
 /**
- * The id of the entity a finished campaign registered under this name.
+ * Returns the id of the entity a finished campaign registered under this name.
  *
- * Its card links to its details page, and that address ends with the id. The
- * lab and the project come earlier in it, and are ids too. A second workflow
- * picks the entity by this id, since every run of a build registers its copy
- * under the same name.
+ * The id is the last one in the address of the card's details link; the ids before it are the lab
+ * and the project. A second workflow must pick the entity by id, because every run of a build
+ * registers its copy under the same name.
+ *
+ * @throws If the link of the card holds no id.
  */
 export async function registeredId(page: Page, name: string): Promise<string> {
   const results = scanConfigResults(page);
@@ -364,19 +357,18 @@ export async function registeredId(page: Page, name: string): Promise<string> {
 }
 
 /**
- * Runs `steps`, failing with `lost` the moment the page loads a new document.
+ * Runs `steps`, and fails with the message `lost` as soon as the page loads a new document.
  *
- * Until the campaign is generated, the form is all there is, and it lives in
- * the editor's state, so a reload takes it away. The step in flight would then
- * wait out its whole clock on a form that will never fill. A deploy mid-test is
- * what reloads it (see `watchPage`).
+ * Before the campaign is generated, the form exists only in the editor's state, so a reload
+ * deletes it. Without this check, the current step would wait its full timeout on an empty form.
+ * A deployment during the test causes such a reload (see `watchPage`).
  */
 async function onOnePage<T>(
   page: Page,
   steps: () => Promise<T>,
   lost = 'The page loaded again before the campaign was generated, and the form went with it.'
 ): Promise<T> {
-  // The executor runs at once, so this is set before anything can call it.
+  // The Promise executor runs synchronously, so `reloaded` is set before any use.
   let reloaded!: () => void;
   const gone = new Promise<never>((_, reject) => {
     reloaded = () => reject(new Error(`${lost}${alsoSeen(page)}`));
@@ -390,24 +382,20 @@ async function onOnePage<T>(
   }
 }
 
-/** One part of following a campaign, run again whenever the page reloaded under it. */
+/** Runs one part of following a campaign, and repeats it when the page reloads during it. */
 type Step = (run: () => Promise<void>) => Promise<void>;
 
 /**
- * Follows a generated campaign, reopening it whenever the page loads a new
- * document.
+ * Follows a generated campaign, and reopens it whenever the page loads a new document.
  *
- * A deploy mid-run reloads the page (see `watchPage`), and the editor comes
- * back empty, because the campaign lived in its state. Two campaigns on 16 Oct
- * were lost that way. The campaign itself is on the server, so the page is sent
- * where the activity table's "View results" sends it, `?origin=<campaign>&tab=
- * <results tab>`, which shows the same coordinates, files, views and Launch
- * button (checked against staging on 16 Oct). Credits tests run without
- * retries, since a retry would pay for a second run, so picking the run back up
- * is the only way to keep it.
+ * A deployment during the run reloads the page (see `watchPage`), and the editor comes back
+ * empty. The campaign is still on the server, so this opens
+ * `?origin=<campaign>&tab=<results tab>`, the address "View results" uses in the activity table.
+ * That page shows the same coordinates, files, views and Launch button. Credits tests have no
+ * retries, because a retry would pay for a second run, so the run must be recovered here.
  *
- * The step in flight fails on its own clock and runs again on the reopened
- * page. The status wait needs no second run: it reads whatever page is there.
+ * The current step fails with its own timeout and runs again on the reopened page. The status
+ * wait does not need this: it reads the page that is open.
  */
 async function keepCampaign(
   page: Page,
@@ -423,30 +411,31 @@ async function keepCampaign(
   let reopening: Promise<void> = Promise.resolve();
   let navigating = false;
 
-  // Rejects when the campaign does not come back, so nothing waits out its
-  // clock on an empty editor: the status wait would sit there for hours.
+  // Rejects when the campaign does not reopen. Otherwise the status wait would keep reading an
+  // empty editor.
   let lost!: (error: unknown) => void;
   const gone = new Promise<never>((_, reject) => {
     lost = reject;
   });
 
   const reopen = (): void => {
-    // Our own navigation loads a document too.
+    // The `goto` below also loads a document.
     if (navigating) return;
     navigating = true;
     reloads += 1;
 
     reopening = page
       .goto(results.href)
-      // The coordinates come from a query only the browser runs, so once they
-      // show, the page has hydrated and the next click will take.
+      // Only the browser runs the query for the coordinates. Once they show, the page is hydrated
+      // and answers clicks.
       .then(() =>
         expect(
           scanConfigResults(page).coordinates.first(),
           `The page loaded again mid-campaign, and campaign ${campaign} did not reopen.`
         ).toBeVisible({ timeout: CALL_TIMEOUT })
       )
-      // So the report blames what fails next, not the deploy (see `causeOf`).
+      // Tells the report that the campaign recovered, so it does not blame the deployment for a
+      // later failure (see `causeOf`).
       .then(() => notePageProblem(page, CAMPAIGN_REOPENED))
       .finally(() => {
         navigating = false;
@@ -455,7 +444,7 @@ async function keepCampaign(
   };
 
   const step: Step = async (run) => {
-    // Ends when a run passes, or fails with no reload under it.
+    // Ends when a run passes, or when it fails without a reload.
     for (;;) {
       await reopening;
       const before = reloads;
@@ -483,14 +472,12 @@ async function keepCampaign(
 }
 
 /**
- * Launches the campaign, pressing Launch again after a reload only when the
- * first press sent nothing.
+ * Launches the campaign, and never sends a second launch.
  *
- * Pricing the run and launching it take seconds each, time enough for a deploy
- * to land, and forced reloads in a local run landed in both. A launch that
- * reached the service may be paid for, and a second press would pay twice, so
- * it is not pressed again: the coordinate leaving "created" says whether it
- * took. Checked here, because the wait that follows reads "created" as queued.
+ * Pricing and launching take seconds each, so a deployment can reload the page during either. If
+ * the reload comes before the launch request, this clicks Launch again. If the request was sent,
+ * it does not: the run may already be paid for. The coordinate leaving "created" proves that the
+ * launch worked. That is checked here because {@link waitForCampaign} treats "created" as queued.
  */
 async function launchOnce(
   page: Page,
@@ -521,8 +508,7 @@ async function launchOnce(
 }
 
 /**
- * Presses Launch, confirms the cost where the workflow asks, and waits for the call.
- * A seed that names the cost has the dialog's total read before Confirm.
+ * Clicks Launch, confirms the cost if the workflow asks for it, and waits for an accepted call.
  */
 async function launchCampaign(
   page: Page,
@@ -537,9 +523,9 @@ async function launchCampaign(
 }
 
 /**
- * Presses Launch, confirms the cost, and expects the service to refuse the
- * call and the app to say why. A launch it refuses reserves no credits: the
- * app refetches the balance only after one it accepted.
+ * Launches a campaign that the service must refuse, and checks that the app shows the reason.
+ *
+ * A refused launch reserves no credits: the app reloads the balance only after an accepted one.
  */
 async function launchRefused(
   page: Page,
@@ -566,7 +552,7 @@ async function launchRefused(
   );
 }
 
-/** Confirms the cost where the workflow asks, reading the total when the seed names it. */
+/** Confirms the cost if the workflow asks for it. Checks the total first when the seed gives it. */
 async function confirmCost(
   page: Page,
   fixture: ScanConfigFixture,
@@ -586,20 +572,18 @@ async function confirmCost(
 }
 
 /**
- * Presses Generate and waits for the campaign to exist.
+ * Clicks Generate and waits until the campaign exists.
  *
- * The button sends two calls, the grid's size and then the campaign, and it is
- * the first that the browser drops now and then under eight workers — "Response
- * to preflight request doesn't pass access control check" — after which the app
- * stops with the button still offered and nothing else sent. Two nightlies read
- * that as a button that sent nothing. A dropped call carries no status, so the
- * same request is sent again from here, where there is no CORS to hide it: a
- * service that answers means the browser dropped a call the service was fine
- * with, and the button is pressed once more; one that refuses is reported with
- * the status the browser could not show. Counting a grid changes nothing on the
- * server, which is what makes both the replay and the second press safe.
+ * The button sends two calls: the size of the grid, then the campaign. With eight workers the
+ * browser sometimes drops the first one with a CORS preflight error. The app then stops, and the
+ * browser hides the real status. In that case this sends the same request again from the runner,
+ * where CORS does not apply:
+ * - If the service accepts it, this clicks Generate once more.
+ * - If the service refuses it, the error reports the real status.
  *
- * Returns the campaign's ID, which the generating call answers with.
+ * Both repeats are safe, because counting a grid changes nothing on the server.
+ *
+ * @returns The id of the campaign.
  */
 async function generateCampaign(page: Page, submit: Locator): Promise<string> {
   const generated = callSent(page, GENERATES_THE_CAMPAIGN, COUNTS_THE_GRID);
@@ -638,17 +622,14 @@ async function generateCampaign(page: Page, submit: Locator): Promise<string> {
 }
 
 /**
- * Presses Generate, and confirms the campaign's name when the app asks for it.
+ * Clicks Generate, and confirms the campaign's name if the app asks for it.
  *
- * Since core-web-app #2106 Generate opens a dialog holding the name and
- * description the Info block was filled with, and only the dialog's own button
- * sends the campaign. A build from before it (production, until its next
- * release) sends on the first press. The two are told apart by what happens
- * first, the dialog or the request, so neither build waits on a guess; the
- * request side can go once every deployment has the dialog.
+ * Since core-web-app #2106 Generate opens a dialog with the name and description from the Info
+ * block, and the dialog's button sends the campaign. Older builds send it on the first click.
+ * This waits for whichever comes first, the dialog or the request. Remove the request side once
+ * every deployment has the dialog.
  *
- * A dialog the seed left without a name keeps its button `aria-disabled`, and
- * the click fails there, naming the button.
+ * If the seed gives no name, the dialog's button stays `aria-disabled` and the click on it fails.
  */
 export async function pressGenerate(page: Page, submit: Locator): Promise<void> {
   const confirm = scanConfigEditor(page).campaignInfo.submit;
@@ -675,7 +656,7 @@ export async function pressGenerate(page: Page, submit: Locator): Promise<void> 
   if (await Promise.race([asked, sent])) await confirm.click(NO_NAVIGATION);
 }
 
-/** The ID a generating call answers with: a JSON string, the bare UUID. */
+/** Reads the campaign id from the generate response, whose body is one JSON string. */
 async function campaignId(response: Response): Promise<string> {
   const id: unknown = await response.json();
   if (typeof id !== 'string' || id === '') {
@@ -684,7 +665,7 @@ async function campaignId(response: Response): Promise<string> {
   return id;
 }
 
-/** Only what the app itself set, so a call can be sent again from outside the browser. */
+/** Keeps only the headers the app set, so a call can be sent again from outside the browser. */
 export function replayHeaders(headers: Record<string, string>): Record<string, string> {
   return Object.fromEntries(
     Object.entries(headers).filter(([name]) => APP_HEADERS.has(name.toLowerCase()))
@@ -692,23 +673,22 @@ export function replayHeaders(headers: Record<string, string>): Record<string, s
 }
 
 /**
- * The call a button sends, watched from before the click.
+ * Watches for the POST that a button sends. Call it before the click.
  *
- * The app swallows what these answer — a 403 refusing a launch reaches the
- * console and nothing else, a 500 refusing to generate leaves the results tab
- * disabled and nothing on the page — so a run that watches only the editor
- * reports every backend refusal as an element that never moved. The call is
- * where the reason is. `page.waitForResponse()` resolves when response headers
- * arrive; `expectAccepted()` waits for the response body before allowing a UI
- * assertion that depends on it.
+ * The app often hides a refusal: a 403 on launch appears only in the console, and a 500 on
+ * generate only leaves the results tab disabled. Reading the call gives the real reason.
+ *
+ * It resolves when the response headers arrive. `expectAccepted` waits for the body.
+ *
+ * @param url - The call to wait for.
+ * @param first - A call the app sends before it. It ends the wait only when it fails.
  */
 function callSent(page: Page, url: RegExp, first?: RegExp): Promise<CallOutcome> {
   const matches = (request: Request) =>
     request.method() === 'POST' &&
     (url.test(request.url()) || (first?.test(request.url()) ?? false));
 
-  // The call itself answering, or either call refused. A call that has to be
-  // answered before it is not the answer.
+  // Resolves on any answer to `url`, or on a refusal of either call.
   const answered = page
     .waitForResponse(
       (response) => matches(response.request()) && (!response.ok() || url.test(response.url())),
@@ -717,8 +697,8 @@ function callSent(page: Page, url: RegExp, first?: RegExp): Promise<CallOutcome>
     .then((response): CallOutcome => ({ response }))
     .catch(() => null);
 
-  // A request the browser drops answers nothing, so the response wait alone
-  // reports it as a button that sent nothing at all.
+  // A request the browser drops has no response. Without this wait it would look like a button
+  // that sent nothing.
   const dropped = page
     .waitForEvent('requestfailed', {
       predicate: matches,
@@ -733,10 +713,10 @@ function callSent(page: Page, url: RegExp, first?: RegExp): Promise<CallOutcome>
   return Promise.race([answered, dropped]);
 }
 
-/** What a call did: answered, dropped by the browser, or never sent. */
+/** The result of a call: answered, dropped by the browser, or `null` when it was never sent. */
 type CallOutcome = { response: Response } | { dropped: string; request: Request } | null;
 
-/** Fails naming what the service said, rather than what the editor did not do. Returns the answer. */
+/** Returns the response of an accepted call. Otherwise fails with what the service or app said. */
 async function expectAccepted(
   page: Page,
   call: Promise<CallOutcome>,
@@ -745,22 +725,20 @@ async function expectAccepted(
   const outcome = await call;
 
   if (outcome === null) {
-    // The app refused before sending: no credits shows a notice and stops here.
+    // The app can refuse before it sends: with no credits it shows a notice and stops.
     throw new Error(`${what} sent no request${await whatTheAppSaid(page)}.${alsoSeen(page)}`);
   }
 
   if ('dropped' in outcome) {
-    // The app catches this one and puts it in a notification.
+    // The app catches this error and shows it in a notification.
     throw new Error(
       `${what} never reached the service: ${outcome.dropped}` +
         `${await whatTheAppSaid(page)}.${alsoSeen(page)}`
     );
   }
 
-  // waitForResponse observes headers. The core API client decodes the body before
-  // resolving api.post<string>(), so wait for that body before checking UI state.
-  // A reload abandons the body, and `finished()` then never settles: a launch
-  // waited out the rest of its test on one in a local run.
+  // The app updates its UI only after it decodes the body, so wait for the body before any UI
+  // check. A reload abandons the body and `finished()` then never settles, so fail on a reload.
   const completionError = await onOnePage(
     page,
     () => outcome.response.finished(),
@@ -785,16 +763,18 @@ async function expectAccepted(
 }
 
 /**
- * The app's error notification. Next.js's route announcer is also
- * role="alert" and holds the page title; the notification is the alert
- * carrying antd's close-circle icon.
+ * Returns the app's error notification.
+ *
+ * Next.js's route announcer also has role "alert", so this looks for the alert that holds antd's
+ * close-circle icon.
  */
 function errorNotice(page: Page): Locator {
   return page.getByRole('alert').filter({ has: page.getByRole('img', { name: 'close-circle' }) });
 }
 
+/** Returns what the app's notice says, ready to append to an error message, or "" for none. */
 async function whatTheAppSaid(page: Page): Promise<string> {
-  // The low-credits notice, when there is one, says more than the generic one.
+  // first(): both notices can be on the page, and either one gives a reason.
   const notice = lowCredits(page).notice.or(errorNotice(page)).first();
 
   const said = await notice
@@ -805,20 +785,17 @@ async function whatTheAppSaid(page: Page): Promise<string> {
   return said === '' ? '' : `, and said "${said}"`;
 }
 
+/** Returns the problems recorded on the page, ready to append to an error message. */
 function alsoSeen(page: Page): string {
   const problems = pageProblems(page);
   return problems.length === 0 ? '' : `\nThe page also saw:\n${problems.join('\n')}`;
 }
 
 /**
- * Moves to one of the editor's tabs.
+ * Opens one of the editor's tabs.
  *
- * The pointer is left wherever the last click landed, and a tooltip that opens
- * under it is drawn into a popper that can cover the tab bar and swallow every
- * click until the action gives up — thirty seconds spent being told that
- * "virtual" intercepts pointer events. Escape closes whatever is showing, and
- * what it dismissed stays shut until the pointer leaves and comes back, which
- * the click itself does.
+ * A tooltip under the pointer can cover the tab bar and intercept every click until the action
+ * times out. Escape closes it first, and it stays closed until the pointer leaves and returns.
  */
 async function openTab(
   page: Page,
@@ -829,38 +806,30 @@ async function openTab(
   await editor.tab(id).click(NO_NAVIGATION);
 }
 
-/** Whole minutes since `from`, for a message a person reads. */
+/** Returns the whole minutes since `from`, for a message. */
 function minutesSince(from: number): number {
   return Math.round((Date.now() - from) / 60_000);
 }
 
 /**
- * Follows a coordinate until it ends, however long that takes: how it ends is
- * the result, and how long it took is only a note in the report.
+ * Follows a coordinate until it ends, however long that takes.
  *
- * A user whose simulation finishes late still has their simulation. So a run
- * past `minutes` (plus `QUEUE_MINUTES`) is not a failure; when it reaches
- * "done" it leaves a `SLOW_RUN` annotation, which the summary and the Teams
- * card show. "error" returns, and the caller's check for "done" fails it.
- * "cancelled" fails here, saying so.
+ * The final status decides the result:
+ * - "done" passes. If it took longer than `minutes` plus {@link QUEUE_MINUTES}, it adds a
+ *   `SLOW_RUN` annotation, which the summary and the Teams card show.
+ * - "error" returns, and the caller's check for "done" fails.
+ * - "cancelled" fails here.
  *
- * The wait is off the test's clock: `info` gets the time back at the end, so
- * the steps around it keep the short limit that catches a page that hangs.
+ * It also fails at {@link RUN_STOPS_AT}, as not finished, and when the page shows no status for
+ * {@link OUT_OF_SIGHT}. A campaign launched after `RUN_STOPS_AT` is read only once: during an
+ * outage, waiting for each one would outlast the CI job.
  *
- * Two things end the wait without a result. At `RUN_STOPS_AT` the run is
- * reported as not finished, naming whether it was queued or running. A campaign
- * launched after that gets one look: in an outage every one of them is stuck,
- * and waiting for each would outlast the job. And a page that shows no status
- * for `OUT_OF_SIGHT` is a broken page, not a slow campaign.
+ * The time spent here is added to the test's timeout, so the other steps keep their short limit.
  *
- * The wait reads whatever the page shows; the editor asks the server itself.
- * A reload mid-wait sends the page back to the campaign (see `keepCampaign`),
- * and the locator then reads the reopened page.
- *
- * The coordinates run side by side but the test waits for them in turn, so
- * `since` is the launch and one clock from it covers them all. A coordinate
- * already running at its first look started at launch, as far as the test can
- * tell.
+ * @param minutes - Expected length of the run, without the queue.
+ * @param since - Time of the launch, in epoch milliseconds. Coordinates run in parallel, so pass
+ *   the same value for each. One already running at the first read counts as started at the launch.
+ * @param info - The test's timeout and annotations. Unit tests pass their own.
  */
 export async function waitForCampaign(
   status: Locator,
@@ -881,8 +850,8 @@ export async function waitForCampaign(
 
   info.setTimeout(clock + longest);
   try {
-    // Every ending returns and is told apart below. One left to `toPass` would
-    // read "Timeout exceeded" whenever its clock ran out during a look.
+    // Every ending returns from here and is checked below. If `toPass` ended the wait, its error
+    // would say only "Timeout exceeded".
     await expect(async () => {
       try {
         text = (await status.innerText()).trim();

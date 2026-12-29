@@ -1,8 +1,7 @@
 /**
- * Two charts, both about the run being looked at.
+ * The two charts of the selected run.
  *
- * Colours are the CSS variables the rest of the page uses, passed straight
- * through to SVG `fill`, so a theme change reaches the charts without a rebuild.
+ * Colours are CSS variables, so the charts follow the theme without a new render.
  */
 
 import { barX } from '@tanstack/charts/bar';
@@ -29,7 +28,7 @@ const CREDIT_FILL: Record<string, string> = {
   left: 'var(--skip)',
 };
 
-/** Every chart sits in the same framed box, so a row of them lines up. */
+/** Shows a chart in a frame with a title. */
 export function ChartCard({
   title,
   hint,
@@ -61,7 +60,7 @@ function Empty({ children, height }: { children: React.ReactNode; height: number
   );
 }
 
-/** The run's four verdicts, as one rounded donut. */
+/** Shows passed, failed, flaky and skipped tests as a donut. */
 export function OutcomeDonut({ summary }: { summary: Summary }) {
   const slices = useMemo(
     () =>
@@ -79,8 +78,7 @@ export function OutcomeDonut({ summary }: { summary: Summary }) {
             polar({
               radiusRatio: 0.8,
               marks: [
-                // `pie` materialises the gap into each slice's own interval, so
-                // the arc must not pad again on top of it.
+                // `pie` already adds the gap between slices, so the arc must not add padding.
                 radialArc(pie(slices, { value: 'count', gapAngle: (Math.PI / 180) * 3 }), {
                   key: 'outcome',
                   innerRadius: ({ radius }) => radius * 0.58,
@@ -91,7 +89,7 @@ export function OutcomeDonut({ summary }: { summary: Summary }) {
               scales: { angle: null, radius: null },
             }),
           ],
-          // A donut has no cartesian axes, and it should reach the card's edges.
+          // A donut has no axes, and it fills the card up to its edges.
           scales: { x: null, y: null },
           margin: 0,
         },
@@ -104,19 +102,12 @@ export function OutcomeDonut({ summary }: { summary: Summary }) {
   return <Chart definition={definition} height={260} ariaLabel="Outcomes for this run" />;
 }
 
-/**
- * The project's credits as one line cut into segments.
- *
- * Assigned is the whole line, split where the run stopped spending. Two numbers
- * on one axis is the thing a tile cannot show and a second tile makes you
- * subtract for.
- */
+/** Shows the credits of the project as one bar, split into spent and left. */
 export function CreditsBar({ credits }: { credits: CreditReport }) {
   const segments = useMemo(() => {
     const assigned = credits.assigned ?? credits.required;
     const spent = Math.max(0, credits.spent ?? 0);
-    // Prefer what the service reported over the subtraction, and never let the
-    // two disagreeing push a segment below zero.
+    // Use the balance that the service reported if there is one. Never show a negative value.
     const left = Math.max(0, credits.remaining ?? assigned - spent);
     return [
       { label: 'Credits', segment: 'spent', value: spent },
@@ -140,7 +131,7 @@ export function CreditsBar({ credits }: { credits: CreditReport }) {
         ],
         scales: {
           x: { scale: scaleLinear, nice: true, grid: true },
-          // The single row needs no label: the card title already says Credits.
+          // The card title already says "Credits", so the only row needs no label.
           y: { scale: () => scaleBand().padding(0.6), axis: false },
         },
         tooltip,
@@ -152,7 +143,7 @@ export function CreditsBar({ credits }: { credits: CreditReport }) {
   return <Chart definition={definition} height={120} ariaLabel="Credits spent and left" />;
 }
 
-/** The colours, spelled out under the chart that uses them. */
+/** Lists the colours of a chart with their meaning. */
 export function Legend({ items }: { items: readonly { key: string; label: string }[] }) {
   return (
     <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">

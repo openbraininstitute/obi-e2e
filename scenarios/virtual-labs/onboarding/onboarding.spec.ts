@@ -12,27 +12,26 @@ type OnboardingPage = Parameters<typeof onboardingLocators>[0];
 const COUNTRY = 'Switzerland';
 const AFFILIATION = 'E2E Test Organization';
 
-/** A workspace route: the lab, then the project. */
+/** Path of a workspace. It captures the lab id, then the project id. */
 const WORKSPACE_PATH = /^\/app\/virtual-lab\/([^/]+)\/([^/?#]+)$/;
 
 /**
- * Provisioning creates the lab, its first project and its billing account on
- * the server, one streamed step at a time, before the next screen can show.
+ * Maximum time to create the lab, in milliseconds.
+ *
+ * The server creates the lab, its first project and its billing account one after the other.
  */
 const PROVISION_TIMEOUT = 90_000;
 
 /**
- * An address that belongs to no person.
+ * Returns an email address for invites that reaches nobody, because `example.com` is reserved.
  *
- * The invite is asserted on the members list, which is what the app records.
- * Reading the mail itself needs a mailbox, which this suite does not have.
- * `example.com` is reserved, so a message that does leave cannot reach anyone.
+ * The suite has no mailbox, so the tests check the invite in the members list, not the email.
  */
 function inviteAddress(): string {
   return `e2e-${RUN_ID}@example.com`;
 }
 
-/** The pending invite, whether the members list is a table or a plain list. */
+/** Finds the pending invite. The members list can be a table or a plain list. */
 function pendingInvite(page: OnboardingPage, email: string) {
   return page
     .getByRole('row')
@@ -40,7 +39,7 @@ function pendingInvite(page: OnboardingPage, email: string) {
     .or(page.getByRole('listitem').filter({ hasText: email }));
 }
 
-/** Sees the pending invite, then withdraws that one. */
+/** Checks that the pending invite is listed, then cancels it. */
 async function expectPendingThenWithdraw(page: OnboardingPage, email: string): Promise<void> {
   const pending = pendingInvite(page, email);
   await expect(pending).toBeVisible();
@@ -60,12 +59,9 @@ function workspaceOf(url: string): { labId: string; projectId: string } {
 }
 
 /**
- * Goes through the first-run wizard, and records what it created.
+ * Completes the first-run wizard and opens the new project.
  *
- * The identity step wants a country and an affiliation; the names come
- * prefilled. The provisioning step runs by itself and hands over to the
- * customization step, whose button opens the new project. The lab and that
- * first project are tracked as the run's own, so the teardown removes both.
+ * It records the lab and its first project, so the teardown removes both.
  */
 async function createVirtualLab(page: OnboardingPage): Promise<void> {
   const locators = onboardingLocators(page);
@@ -78,8 +74,7 @@ async function createVirtualLab(page: OnboardingPage): Promise<void> {
 
   await expect(locators.goToProject).toBeEnabled({ timeout: PROVISION_TIMEOUT });
   await locators.goToProject.click();
-  // The URL, not the load event: the project home keeps loading long after it
-  // is usable, and `waitForURL` would wait out its clock on a page that is there.
+  // `waitForURL` also waits for the load event, which comes long after the project home is usable.
   await expect.poll(() => new URL(page.url()).pathname).toMatch(WORKSPACE_PATH);
 
   const { labId, projectId } = workspaceOf(page.url());
@@ -88,11 +83,10 @@ async function createVirtualLab(page: OnboardingPage): Promise<void> {
 }
 
 /**
- * Waits for the workspace, creating the virtual lab first when the user has none.
+ * Waits for the workspace, and creates the virtual lab first if the user has none.
  *
- * `/app/virtual-lab/sync` sends a user with no virtual lab to the first-run
- * wizard, not to a workspace. The onboarding user is the one that goes through
- * it; a retry of this serial group finds the lab it made and skips the wizard.
+ * The app sends a user without a lab to the first-run wizard. A retry of this serial group finds
+ * the lab from the first attempt and skips the wizard.
  */
 async function enterWorkspace(page: OnboardingPage): Promise<void> {
   const locators = onboardingLocators(page);
@@ -116,13 +110,13 @@ test.describe('Onboarding user', () => {
     { tag: ONBOARDING },
     async ({ page }) => {
       const locators = onboardingLocators(page);
-      // Room for the wizard: provisioning alone may take most of a test's clock.
+      // Creating the lab in the wizard can take most of the default test timeout.
       test.slow();
 
       await page.goto('/');
       for (const line of homeLocators(page).headlineLines) await expect(line).toBeVisible();
 
-      // The auth setup has already completed the real Keycloak sign-in for this project.
+      // The auth setup has already signed this user in through Keycloak.
       await page.goto('/app/log-in');
       await enterWorkspace(page);
       await expect(page).toHaveURL(/\/app\/virtual-lab\//);
@@ -137,8 +131,8 @@ test.describe('Onboarding user', () => {
     async ({ page }, testInfo) => {
       const locators = onboardingLocators(page);
       const { labId, projectId: initialProjectId } = await openCurrentWorkspace(page);
-      // A serial group retries from its first test, and the first attempt may have
-      // created its project already: a retry needs a name of its own.
+      // A serial group retries from its first test, and the first attempt may already have created
+      // its project. So each retry needs a new name.
       const retry = testInfo.retry ? ` retry ${testInfo.retry}` : '';
       const projectName = `Onboarding project ${RUN_ID}${retry}`;
 

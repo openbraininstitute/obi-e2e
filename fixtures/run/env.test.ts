@@ -35,7 +35,7 @@ test('the suite comes from the project the command line selects', () => {
 test('a suite CI names no amount for falls back to its default', () => {
   expect(creditsFor('regular', undefined)).toBe(2_000);
   expect(creditsFor('slow', undefined)).toBe(500);
-  // GitHub passes an unset repository variable through as an empty string.
+  // GitHub passes an unset repository variable as an empty string.
   expect(creditsFor('slow', '')).toBe(500);
 });
 

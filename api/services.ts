@@ -1,7 +1,6 @@
-/** The backend services this suite checks. */
-
 import { cellApiUrl } from '@fixtures/run/env';
 
+/** A backend service that the suite checks. */
 export type Service = {
   key: string;
   label: string;
@@ -9,6 +8,7 @@ export type Service = {
   baseUrl: string;
   healthUrl: string;
   versionUrl?: string;
+  /** True when the service is reachable only from inside the VPC, so it cannot be checked. */
   vpcOnly: boolean;
 };
 
@@ -106,7 +106,9 @@ const DEFINITIONS: Definition[] = [
   },
 ];
 
-/** Every service. Its URL comes from its env var, or from the deployment. */
+/**
+ * Lists every service. Its base URL comes from its environment variable, or else the deployment.
+ */
 export function services(): Service[] {
   const apiUrl = cellApiUrl();
 
@@ -127,7 +129,7 @@ export function services(): Service[] {
   });
 }
 
-/** The services that can be reached from outside the VPC. */
+/** Lists the services that are reachable from outside the VPC. */
 export function checkableServices(): Service[] {
   return services().filter((service) => !service.vpcOnly);
 }

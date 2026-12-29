@@ -1,11 +1,11 @@
 # Paired neurons simulation
 
-This video shows how to run a paired neurons simulation from start to end.
-We go to the Workflows page, pick Simulate, then Paired neurons, choose the
-circuit and play a bit with the viewer. Then we fill the form, generate the
-simulation, launch it and wait for the results. At the end we look around:
-the input files, the voltage traces and the spikes. All in one take, slow
-enough to follow every click, with small popups to explain the important parts.
+This video shows how to run a paired neurons simulation from start to end. We
+open the Workflows page, pick Simulate, then Paired neurons, choose the circuit
+and explore the viewer. Then we fill the form, generate the simulation, launch
+it and wait for the results. At the end we look at the input files, the voltage
+traces and the spikes. The video is one take, slow enough to follow every click,
+with small popups that explain the important parts.
 
 Pace: 2 seconds
 User: credits
@@ -145,11 +145,11 @@ Show:
 - "Spiking" pressed, and "N of N spikes" counted
 - The raster, held for one pace at the end
 
-A "Point at" line is a callout: a panel beside the element, with an arrow to
-it, headed by the title after "as" and holding the words, shown for a few
-seconds, then gone, before the next step.
+A "Point at" line is a callout. It opens a panel beside the element, with an
+arrow to it. The words after "as" are the title of the panel, and the last quote
+is its text. The panel stays for a few seconds and closes before the next step.
 
-"Focus on" moves the camera in on an element, with room around it, scrolling
-it into view first; one "Focus on" after another is one move flowing into the
-next. "Pull back" returns to the whole screen. "Scroll to" brings an element
-into view where the camera is. The steps between happen where the camera is.
+"Focus on" scrolls to an element and moves the camera in on it, with some room
+around it. Two "Focus on" lines in a row make one continuous move. "Pull back"
+returns to the whole screen. "Scroll to" brings an element into view without
+moving the camera. The steps between them happen where the camera is.

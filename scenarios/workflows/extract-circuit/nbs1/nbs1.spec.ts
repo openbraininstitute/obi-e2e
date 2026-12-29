@@ -14,7 +14,7 @@ const words = scanConfigWords[fixture.activity];
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 test.describe.configure({ timeout: CAMPAIGN_TIMEOUT });
 
-/** Starts the workflow and picks the parent circuit, leaving the form open. */
+/** Starts the workflow and picks the parent circuit. The form stays open. */
 async function openEditor(page: Page, selection = fixture.selection): Promise<void> {
   await startWorkflow(page, fixture.activity, fixture.workflow);
   const missing = await chooseEntities(page, selection);

@@ -1,42 +1,41 @@
 /**
- * What a film needs and a test does not.
+ * Settings and holds for films, the recordings made from each scenario's `video-recording.ts`.
  *
- * A scenario's `video-recording.ts` declares at its top how long each action
- * stays on screen. Steps only a film takes — a
- * scene the scientist wants shown that no case checks — live in this folder
- * too, never in `fixtures/steps`: a spec imports nothing from here (oxlint
- * refuses it), so a film can grow without the suite paying for it.
+ * Steps that only films take live in this folder, not in `fixtures/steps`. Specs must not import
+ * from here (oxlint refuses it).
  *
- * Playwright draws the recording's cursor itself (`video.show.actions`): before
- * every click, fill or keypress it moves a pointer to the target, highlights
- * it, captions the action, and holds for `pace` milliseconds, so the viewer
- * sees the page that the last action produced and where the next one lands.
- * The hold is Playwright's, awaited inside the action, so no test code sleeps.
+ * Playwright draws the pointer itself (`video.show.actions`). Before each action it moves the
+ * pointer to the target, highlights it and waits for `pace` milliseconds.
  */
 
 import type { Page, PlaywrightWorkerOptions } from '@playwright/test';
 
+/** A width and height, in pixels. */
 export type Size = { width: number; height: number };
 
-/** The video every film is delivered at: HD, 16:9, the ratio most screens show. */
+/** The default size of a delivered video: HD, 16:9. */
 export const HD: Size = { width: 1920, height: 1080 };
 
 /**
- * How wide the page is laid out, in CSS pixels. The video guide
- * (VideoRecording_Guidelines, 2025-12-12) records a 14-inch MacBook Pro at its
- * default scale, 1512 wide, and checks that the side menu takes about a
- * quarter of the width. Laid out 1920 wide, the menu keeps its 336 pixels and
- * falls to 17.5%; at 1512 it is 22%.
+ * Width of the recorded page, in CSS pixels.
+ *
+ * The video guide (VideoRecording_Guidelines) records a 14-inch MacBook Pro at its default scale,
+ * which is 1512 wide, and wants the side menu to take about a quarter of the width. The menu is
+ * 336 pixels: 22% at this width, but only 17.5% at 1920.
  */
 export const GUIDE_WIDTH = 1512;
 
-/** How a scenario wants to be filmed. */
+/** How a scenario is filmed. */
 export type Film = {
-  /** Milliseconds each action is held on screen before it runs. */
+  /** How long each action is shown before it runs, in milliseconds. */
   pace: number;
 };
 
-/** `1920x1080`, as `E2E_VIDEO_SIZE` spells it. */
+/**
+ * Parses a video size such as `1920x1080`, the format of `E2E_VIDEO_SIZE`.
+ *
+ * @throws If the text is not WIDTHxHEIGHT.
+ */
 export function parseSize(spec: string): Size {
   const match = /^(\d{3,5})x(\d{3,5})$/.exec(spec.trim());
   if (!match) throw new Error(`A video size is WIDTHxHEIGHT, such as 1920x1080, not "${spec}".`);
@@ -44,19 +43,19 @@ export function parseSize(spec: string): Size {
 }
 
 /**
- * The size of the delivered video: `E2E_VIDEO_SIZE` for one run, else HD. One
- * size for every film, so no two have different ratios; a storyboard does not
- * choose its own.
+ * Returns the size of the delivered video: `E2E_VIDEO_SIZE` when set, else {@link HD}.
+ *
+ * All films share one size, so a storyboard cannot choose its own.
  */
 export function videoSize(fromEnv = process.env.E2E_VIDEO_SIZE): Size {
   return fromEnv ? parseSize(fromEnv) : HD;
 }
 
 /**
- * The page a film records: the guide's width, and the height that gives the
- * video's ratio (1512x850 for HD). Playwright records it at that size and
- * never scales up, so `bun run test:video` scales it to the video's size
- * when it encodes the file. Even, because H.264 in yuv420p needs it.
+ * Returns the size of the page to record: {@link GUIDE_WIDTH}, at the ratio of the video.
+ *
+ * Playwright records at this size and never scales up. `bun run test:video` scales the result to
+ * the video's size. The height is even because H.264 in yuv420p requires it.
  */
 export function pageSize(video: Size): Size {
   const height = Math.round((GUIDE_WIDTH * video.height) / video.width / 2) * 2;
@@ -64,9 +63,12 @@ export function pageSize(video: Size): Size {
 }
 
 /**
- * The options a recording file passes to `test.use`: the window, and the video
- * with its holds. Nothing else is drawn over the page: the film is the screen
- * as a scientist sees it, plus the pointer and the callouts.
+ * Returns the options a recording file passes to `test.use`: the viewport and the video settings.
+ *
+ * @example
+ * ```ts
+ * test.use(film({ pace: 1500 }));
+ * ```
  */
 export function film(options: Film): { viewport: Size; video: PlaywrightWorkerOptions['video'] } {
   const page = pageSize(videoSize());
@@ -75,15 +77,14 @@ export function film(options: Film): { viewport: Size; video: PlaywrightWorkerOp
     video: {
       mode: 'on',
       size: page,
-      // Smoother than the default 25 for the pointer's travel and the page's
-      // own animations, at half the encoding cost of 60.
+      // Smoother than the default 25 for the pointer and the page's animations, and half the
+      // encoding cost of 60.
       fps: 30,
       show: {
         actions: {
           duration: options.pace,
-          // Playwright also captions each action ("Click getByRole(…)") in a
-          // corner; the viewer follows the pointer and the highlight, and the
-          // caption is not the screen a scientist sees.
+          // Hide Playwright's caption of each action ("Click getByRole(…)"): it is not part of
+          // the app's screen.
           style: { title: 'display: none' },
         },
       },
@@ -92,20 +93,20 @@ export function film(options: Film): { viewport: Size; video: PlaywrightWorkerOp
 }
 
 /**
- * Keeps the picture as it is for `ms`.
+ * Keeps the current picture for `ms` milliseconds.
  *
- * A hold for the viewer, not a wait for the app: nothing in the suite waits
- * on a clock for a page to answer, and this is the one `waitForTimeout` in
- * it. A film spends it on its last picture and on each callout's words.
+ * Only for films, to give the viewer time. Never use it to wait for the app: this is the only
+ * `waitForTimeout` allowed in the suite.
  */
 export async function hold(page: Page, ms: number): Promise<void> {
   await page.waitForTimeout(ms);
 }
 
 /**
- * Holds the final picture for one pace: Playwright holds before an action,
- * never after the last one, and the video ends with the test, so the result
- * the whole film led up to would show for the length of its assertion.
+ * Shows the final picture for one pace.
+ *
+ * Playwright waits before each action but not after the last one, and the video ends with the test.
+ * Without this, the result would barely show.
  */
 export async function lastFrame(page: Page, pace: number): Promise<void> {
   await hold(page, pace);

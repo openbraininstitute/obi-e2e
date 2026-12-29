@@ -1,7 +1,8 @@
-/** Short helpers for role-based locators. */
+/** Helpers shared by the locator modules. */
 
 import type { Locator, Page } from '@playwright/test';
 
+/** Short forms of the common Playwright queries. */
 export const by = {
   button: (page: Page, name: string | RegExp): Locator => page.getByRole('button', { name }),
   link: (page: Page, name: string | RegExp): Locator => page.getByRole('link', { name }),
@@ -10,53 +11,53 @@ export const by = {
   testId: (page: Page, id: string): Locator => page.getByTestId(id),
 };
 
-/** Quotes every character a regular expression gives a meaning to. */
+/** Escapes the characters that have a special meaning in a regular expression. */
 export function escapeRegExp(text: string): string {
   return text.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /**
- * Only the element on screen. Since core-web-app #2226 (Next.js Cache
- * Components) a page you left stays mounted, hidden, under the next one, and
- * carries the same test ids: the workflows page holds the Data listing you came
- * from, a circuit's details page the campaign that opened it.
+ * Filter that keeps only visible elements: `locator.filter(SHOWN)`.
+ *
+ * Since core-web-app #2226 (Next.js Cache Components), the previous page stays mounted but hidden,
+ * with the same test ids. Without this filter a locator can match both pages.
  */
 export const SHOWN = { visible: true } as const;
 
 /**
- * `fallback`, only on a page where no element carries the test id yet: a
- * deployment from before the id shipped. Staging and production lag the app,
- * so a locator by test id alone would fail there.
+ * Returns `fallback`, but only while no element on the page carries the test id.
  *
- * Pair it with the test id: `page.getByTestId(id).or(untilTestId(fallback, id))`.
- * The fallback then matches nothing once the id is on the page, so the two
- * halves of the `or` never both match, even where the fallback finds another
- * element than the id marks, an ancestor or a descendant. A trailing `*`
- * matches ids by their start, for ids carrying a name: `populations-menu-row-*`.
+ * Staging and production can run an older app that lacks a new test id. Pair both locators with
+ * `.or()`. They never match together, even when the fallback is a parent or child of the marked
+ * element. Remove the fallback once every deployment has the test id.
  *
- * Drop the fallback once every deployment has the id.
+ * @param testId - The exact id, or a prefix that ends with `*`, such as `populations-menu-row-*`.
+ *
+ * @example
+ * ```ts
+ * page.getByTestId(id).or(untilTestId(page.getByRole('grid'), id));
+ * ```
  */
 export function untilTestId(fallback: Locator, testId: string): Locator {
   const quoted = JSON.stringify(testId.endsWith('*') ? testId.slice(0, -1) : testId);
   const carried = testId.endsWith('*')
     ? `//*[starts-with(@data-testid, ${quoted})]`
     : `//*[@data-testid = ${quoted}]`;
-  // Absolute inside the predicate: whether the id is anywhere on the page.
+  // The path in the predicate is absolute, so it searches the whole page for the id.
   return fallback.locator(`xpath=self::*[not(${carried})]`);
 }
 
-/** The half of a listing a test picks from: public data, or the project's own. */
+/** Which entities a listing shows: public ones, or the project's own. */
 export type Scope = 'public' | 'project';
 
 /**
- * What to click so a listing shows only one scope, and what is on screen once
- * it does.
+ * Returns what to click so a listing shows only one scope, and what is visible once it does.
  *
- * Two Visibility toggles in the grid header since core-web-app #1998, one
- * always on. "project" is the Private toggle: a listing shows other projects'
- * public data only, so its private rows are this project's. From both on, a
- * click leaves only the clicked one; from the other one alone it turns both
- * on, so `clickUntil` may take two.
+ * The grid header has two Visibility toggles (core-web-app #1998), and one is always on. "project"
+ * is the Private toggle: a listing never shows private data of other projects.
+ *
+ * Use it with `clickUntil`. With both toggles on, one click leaves only the clicked one. With only
+ * the other one on, the first click turns both on, so it takes two.
  */
 export function scopeControl(root: Page | Locator, scope: Scope) {
   const [mine, other] = scope === 'public' ? ['public', 'private'] : ['private', 'public'];

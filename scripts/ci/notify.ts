@@ -1,11 +1,12 @@
 #!/usr/bin/env bun
 
 /**
- * Posts a run to Teams.
+ * Posts the result of a run to Teams.
  *
- *   bun run notify          the test run: rebuilds the summary, then posts its cards
- *   bun run notify --perf   the Lighthouse run: posts the performance card only
- *   bun run notify --perf --start   announces that run's Teams thread
+ * Usage:
+ *   bun run notify                  test run: rebuilds the summary, then posts its card
+ *   bun run notify --perf           Lighthouse run: posts the performance card only
+ *   bun run notify --perf --start   Lighthouse run: announces its Teams thread
  */
 
 const steps = Bun.argv.includes('--perf')

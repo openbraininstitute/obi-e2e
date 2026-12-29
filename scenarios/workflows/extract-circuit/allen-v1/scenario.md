@@ -2,23 +2,24 @@
 
 The "Circuit" workflow, under "Extract" on the Workflows page. It cuts a
 sub-circuit out of the public circuit "Allen-V1". obi-one describes the form,
-and the seed fills it in: one configuration per extraction target, each a neuron
-set that the extraction then targets. The target has to be chosen: left alone,
-the form extracts all biophysical neurons.
+and the seed fills it in. Each configuration in the seed defines one neuron set
+and chooses it as the target of the extraction. Without a chosen target, the
+form extracts all biophysical neurons.
 
-The seed names the circuit, the target, the cost the launch is estimated at, and
-what the finished extraction registers. "Allen-V1" is a hybrid circuit:
-biophysical neurons, point neurons, and virtual populations feeding them. One
+The seed names the circuit, the target, the estimated launch cost, and what the
+finished extraction registers. "Allen-V1" is a hybrid circuit, with biophysical
+neurons, point neurons, and virtual populations that feed them. One
 configuration picks twenty point neurons, with 10 connections of one synapse
-each between them: a circuit of scale "small", which the app reads as "Small
-Microcircuit". The other combines a 1% sample of the biophysical neurons with a
-1% sample of the point neurons, 520 and 1,789 of them: a "Microcircuit".
+each between them. Its scale is "small", which the app shows as "Small
+Microcircuit". The other configuration combines a 1% sample of the biophysical
+neurons (520) with a 1% sample of the point neurons (1,789). The app shows it as
+a "Microcircuit".
 
-The card counts the neurons of the circuit's default population: the biophysical
-one, or the point one where there is none. So it counts the twenty point
-neurons, but only the 520 biophysical neurons of the combined circuit. The nodes
+The card counts only the default population of the circuit, which is the
+biophysical one, or the point one when there is no biophysical one. So it shows
+twenty neurons for the first circuit, and 520 for the combined one. The nodes
 table counts each population. obi-one makes a connectivity matrix only for a
-circuit whose neurons connect, which both do.
+circuit whose neurons connect, and both circuits have such connections.
 
 Each circuit an extraction registers keeps its provenance: its parent is the
 circuit it was cut from, and its root is the parent's root, or the parent itself

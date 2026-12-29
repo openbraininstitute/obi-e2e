@@ -153,8 +153,8 @@ describe('stillWaitingOn', () => {
     browser = await chromium.launch();
     page = await browser.newPage();
     watchPage(page);
-    // The page asks for three things: one answers, one never does, and one is
-    // a stream, which stays open by design.
+    // The page makes three requests: one is answered, one never is, and one is a stream, which
+    // stays open by design.
     await page.route(`${ORIGIN}/**`, (route) => {
       const url = route.request().url();
       if (url.endsWith('/app')) {
@@ -168,13 +168,13 @@ describe('stillWaitingOn', () => {
         });
       }
       if (url.endsWith('/fast')) return route.fulfill({ body: '{}' });
-      // The others are held, never answered.
+      // Leave the other requests unanswered.
       return undefined;
     });
     const asked = Promise.all([
       page.waitForRequest(/\/slow$/),
       page.waitForRequest(/\/stream$/),
-      // Finished, not answered: the call counts as open until its body is in.
+      // Wait for `requestfinished`: a call counts as open until its body has arrived.
       page.waitForEvent('requestfinished', (request) => request.url().endsWith('/fast')),
     ]);
     await page.goto(`${ORIGIN}/app`);

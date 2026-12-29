@@ -1,18 +1,18 @@
 /**
- * Turns one stress run's results into a short report in plain English.
+ * Turns the results of a stress run into a short Markdown report.
  *
- * Pure: results in, Markdown out, so `report.test.ts` can check it without a
- * network. `bun stress/report.ts <results.json>` rewrites the report of a past run.
+ * The report first says what happened and why, then lists each failure and the measured numbers.
+ * `renderReport` only reads its input, so `report.test.ts` can test it without a network.
  *
- * The report leads with what happened and why, then gives the evidence: every
- * failure with its ids and log line, then the numbers.
+ * Usage: bun stress/report.ts <results.json>   writes report.md for a past run
  */
 
 import type { Container, MachineSample, ScalingActivity } from './aws';
 
+/** What a call was for. `poll`, `probe` and `diagnose` are the script's own, not a student's. */
 export type Phase = 'generate' | 'estimate' | 'launch' | 'poll' | 'probe' | 'diagnose';
 
-/** One HTTP call the script made. */
+/** One HTTP call made by the script. `at` is in epoch milliseconds; `status` 0 means no answer. */
 export type Call = {
   at: number;
   phase: Phase;
@@ -21,44 +21,47 @@ export type Call = {
   status: number;
   ok: boolean;
   error?: string;
-  /** The request path, for the failure list. */
+  /** Request path, shown in the list of failures. */
   path?: string;
-  /** Which student made it, when a student did. */
+  /** Number of the student who made the call, if any. */
   user?: number;
 };
 
+/**
+ * How a simulation ended. `refused` means it was never launched, and `timeout` means it had not
+ * finished when watching stopped.
+ */
 export type Outcome = 'done' | 'error' | 'timeout' | 'refused';
 
-/** One simulation, from the student's click to its last status. */
+/** One simulation, from the launch to its last status. Times are in epoch milliseconds. */
 export type Simulation = {
   user: number;
   experiment: 1 | 2 | 3;
   campaignId?: string;
   simulationId?: string;
   executionId?: string;
-  /** The launch system's job; the ECS task running it carries it as its JobId tag. */
+  /** Job id of the launch system. The ECS task that runs the job has it as its `JobId` tag. */
   jobId?: string;
-  /** ARN of that ECS task, once matched. */
+  /** ARN of that ECS task, when it was found. */
   container?: string;
-  /** Epoch ms. */
   launchedAt?: number;
-  /** When it started running: the container's start when AWS was watched. */
+  /** Start of the run. This is the container's start time when AWS was watched. */
   runningAt?: number;
-  /** When it settled. */
+  /** Time of the final status. */
   endedAt?: number;
   outcome: Outcome;
   error?: string;
-  /** Statuses in the order they were seen, with the time each one was first seen. */
+  /** Statuses in the order they were seen, each with the time it was first seen. */
   statuses: { status: string; at: number }[];
-  /** For a failure: what the launch system says about the job, and its log lines. */
+  /** For a failure: what the launch system reports about the job, and its log lines. */
   job?: { status?: string; reason?: string; log?: string[] };
 };
 
-/** One student working through the experiments. */
+/** One student who works through the experiments. */
 export type Student = {
   user: number;
   startedAt: number;
-  /** Per experiment: how long Generate took, then how long Launch took. */
+  /** Per experiment: the duration of Generate and of Launch. */
   experiments: {
     experiment: 1 | 2 | 3;
     generateMs?: number;
@@ -67,7 +70,7 @@ export type Student = {
   }[];
 };
 
-/** A metric read from CloudWatch after the run, already summarised. */
+/** One CloudWatch metric, already summarised. `before` is the average before the run. */
 export type CloudMetric = {
   label: string;
   unit: string;
@@ -76,9 +79,10 @@ export type CloudMetric = {
   before?: number;
 };
 
-/** Error lines from a service's log during the run, identical ones counted together. */
+/** An error line from a service log. Equal lines are counted together. */
 export type LogError = { service: string; message: string; count: number; first: number };
 
+/** Everything one stress run recorded, as written to `results.json`. */
 export type Results = {
   runId: string;
   env: string;
@@ -92,25 +96,26 @@ export type Results = {
   students: Student[];
   simulations: Simulation[];
   cloud: CloudMetric[];
-  /** The ECS tasks that ran this run's simulations. */
+  /** The ECS tasks that ran the simulations of this run. */
   containers: Container[];
-  /** The executor's EC2 machine count, sampled through the run. */
+  /** Machine counts, sampled during the run. */
   machines: MachineSample[];
   /** Machines added and removed during the run. */
   scaling: ScalingActivity[];
-  /** entitycore's request log for the run, per route. */
+  /** Request counts and times of entitycore during the run, per route. */
   insights: Record<string, unknown>[];
-  /** Error lines in the services' logs during the run. */
+  /** Error lines in the logs of the services during the run. */
   logErrors?: LogError[];
-  /** Server time minus this machine's time; recorded times are already corrected. */
+  /** Server time minus local time. Recorded times are already corrected. */
   clockOffsetMs?: number;
   dryRun?: boolean;
-  /** Things the run could not look at, and why. */
+  /** What the run could not check, and why. */
   notChecked: string[];
 };
 
 // ---------------------------------------------------------------- numbers
 
+/** Returns the `p`th percentile (0 to 100), or undefined for an empty list. */
 export function percentile(values: number[], p: number): number | undefined {
   if (values.length === 0) return undefined;
   const sorted = values.toSorted((a, b) => a - b);
@@ -118,24 +123,25 @@ export function percentile(values: number[], p: number): number | undefined {
   return sorted[Math.max(0, rank)];
 }
 
-/** "850 ms", "4.2 s", "27 s", "2 min 5 s". Rounded once, so never "4 min 60 s". */
+/** Formats milliseconds as `850 ms`, `4.2 s`, `27 s` or `2 min 5 s`. */
 export function duration(ms: number | undefined): string {
   if (ms === undefined || !Number.isFinite(ms)) return 'n/a';
   if (ms < 1000) return `${Math.round(ms)} ms`;
   if (ms < 10_000) return `${(ms / 1000).toFixed(1)} s`;
+  // Round before splitting into minutes, so the result is never "4 min 60 s".
   const s = Math.round(ms / 1000);
   if (s < 90) return `${s} s`;
   const m = Math.floor(s / 60);
   return s % 60 === 0 ? `${m} min` : `${m} min ${s % 60} s`;
 }
 
-/** "1 machine", "4 machines". */
+/** Returns a number with its noun, such as `1 machine` or `4 machines`. */
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 const typical = (values: number[]) => duration(percentile(values, 50));
 const slowest = (values: number[]) => (values.length === 0 ? 'n/a' : duration(Math.max(...values)));
 
-/** The most simulations in one state at once, sweeping start/end events. */
+/** Returns the highest number of overlapping spans, and the time at which it was reached. */
 export function peakConcurrent(spans: { from: number; to: number }[]): {
   peak: number;
   at?: number;
@@ -144,7 +150,7 @@ export function peakConcurrent(spans: { from: number; to: number }[]): {
     { at: span.from, delta: 1 },
     { at: span.to, delta: -1 },
   ]);
-  // An end and a start at the same instant: count the end first.
+  // When one span ends as another starts, count the end first.
   events.sort((a, b) => a.at - b.at || a.delta - b.delta);
   let now = 0;
   let peak = 0;
@@ -159,7 +165,7 @@ export function peakConcurrent(spans: { from: number; to: number }[]): {
   return { peak, at };
 }
 
-/** Busiest minute and the average per minute, of a list of event times. */
+/** Returns the count of the busiest minute and the average count per minute. */
 function perMinute(times: number[]): { peak: number; average: number } {
   if (times.length === 0) return { peak: 0, average: 0 };
   const buckets = new Map<number, number>();
@@ -169,7 +175,7 @@ function perMinute(times: number[]): { peak: number; average: number } {
   return { peak: Math.max(...buckets.values()), average: times.length / Math.max(1, span) };
 }
 
-/** Ids, numbers and times out of a log line, so identical errors count together. */
+/** Replaces ids and times in a log line, so that equal errors can be counted together. */
 export function normalise(line: string): string {
   return line
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<id>')
@@ -182,10 +188,7 @@ export function normalise(line: string): string {
 
 // ---------------------------------------------------------------- what errors mean
 
-/**
- * Errors we have seen and understood, in plain words. Data, not code: a new
- * one is one more entry. Matched against the error and its log lines.
- */
+/** Known errors with their explanation. Matched against the error text and its log lines. */
 const KNOWN: { match: RegExp; means: string }[] = [
   {
     match: /list index out of range/,
@@ -227,6 +230,7 @@ function meaning(...texts: (string | undefined)[]): string | undefined {
   return KNOWN.find((k) => k.match.test(all))?.means;
 }
 
+/** Explanations of the `error_reason` values that the launch system returns. */
 const REASONS: Record<string, string> = {
   start_failure: 'the launch system could not start it (no container was ever created)',
   executor_failure: 'it crashed while running',
@@ -242,11 +246,13 @@ const NAMES = {
   3: 'Experiment 3 (Integration)',
 };
 
-/** A CPU or memory peak at or above this is called out. */
+/** CPU or memory peak, in percent, from which the report marks a service as near its limit. */
 const HOT = 80;
-/** Simulations per executor machine: 16 CPUs, 4 per simulation. */
+
+/** Simulations that fit on one machine: 16 CPUs, 4 per simulation. */
 const PER_MACHINE = 4;
-/** Failures listed one by one; the rest are counted. */
+
+/** Maximum number of failures listed one by one. The others are only counted. */
 const LISTED = 20;
 
 const utc = (t: number | undefined) =>
@@ -261,6 +267,7 @@ const between = (list: Simulation[], a: keyof Simulation, b: keyof Simulation) =
 
 const took = (list: ScalingActivity[]) => list.flatMap((a) => (a.end ? [a.end - a.start] : []));
 
+/** Renders the full report as Markdown. */
 export function renderReport(results: Results): string {
   const { simulations: sims, calls, students, containers, machines, scaling } = results;
   const done = sims.filter((s) => s.outcome === 'done');
@@ -356,7 +363,7 @@ export function renderReport(results: Results): string {
     );
   }
 
-  // The biggest wait, and why.
+  // The longest wait, and its cause.
   const stages = [
     { name: 'queue', ms: percentile(queue, 50) ?? 0 },
     { name: 'machine', ms: percentile(place, 50) ?? 0 },
@@ -586,7 +593,7 @@ function renderFailures(results: Results, say: (...t: string[]) => void): void {
   }
   if (failed.length > LISTED) say(`…and ${failed.length - LISTED} more, all in results.json.`, '');
 
-  // Calls that failed before a simulation existed (Generate, launch refusals), grouped.
+  // Failed calls, grouped. Most happened before a simulation existed.
   if (badCalls.length > 0) {
     say(`**Calls that failed** (${badCalls.length}):`, '');
     const groups = new Map<string, Call[]>();
