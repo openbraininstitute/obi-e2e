@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
+import { existsSync } from 'node:fs';
 
-import { creditsFor, suiteOf, workersFor } from './env';
+import { credentials, creditsFor, requireEnv, suiteOf, workersFor } from './env';
 
 test('a machine gets as many workers as it has cores', () => {
   expect(workersFor({ cpus: 2, memoryGB: 16 })).toBe(2);
@@ -56,4 +57,24 @@ test('loading the env leaves the Teams badge name alone', () => {
 test('an amount that is not a positive number is refused', () => {
   expect(() => creditsFor('slow', '0')).toThrow('E2E_SLOW_PROJECT_CREDITS');
   expect(() => creditsFor('regular', 'plenty')).toThrow('E2E_PROJECT_CREDITS');
+});
+
+test('the errors for missing settings name an example file that exists', () => {
+  const names = ['LAB_ID', 'E2E_TEST_USERNAME'];
+  const before = names.map((name) => [name, process.env[name]] as const);
+  for (const name of names) delete process.env[name];
+  try {
+    for (const read of [() => requireEnv('LAB_ID'), () => credentials('primary')]) {
+      let message = '';
+      try {
+        read();
+      } catch (error) {
+        message = (error as Error).message;
+      }
+      const example = /Copy (\S+) to/.exec(message)?.[1] ?? 'no file named';
+      expect(existsSync(`${import.meta.dir}/../../${example}`), example).toBe(true);
+    }
+  } finally {
+    for (const [name, value] of before) if (value !== undefined) process.env[name] = value;
+  }
 });

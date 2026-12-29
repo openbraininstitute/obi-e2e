@@ -40,13 +40,11 @@ on:
         default: ''
 
 concurrency:
-  # One group per run, so a slow run never waits on or cancels another. The same
-  # key twice is the same run started again, and that queues behind the first.
-  # Except a push to main: its runs share one group, and the newest cancels the
-  # one before it, as e2e.yml does for the regular suite. Hours of campaigns
-  # testing tests that main has replaced would hold a runner for nothing.
+  # One group per run. The same key means the same run started again, and that one waits for the
+  # first. Runs started by a push share one group per branch, and the newest cancels the one before
+  # it. e2e.yml starts this workflow on the pushed branch, so `ref_name` is that branch.
   group: >-
-    ${{ github.workflow }}-${{ inputs.event == 'push' && 'push-main'
+    ${{ github.workflow }}-${{ inputs.event == 'push' && format('push-{0}', github.ref_name)
         || inputs.thread_key || github.run_id }}
   cancel-in-progress: ${{ inputs.event == 'push' }}
 
