@@ -1,9 +1,11 @@
-/** The Data page: sections and type links. */
+/** Locators of the Data page: its sections and its links to entity types. */
 
 import type { Page } from '@playwright/test';
 
+/** A section of the Data page. */
 export type DataSection = 'experimental' | 'models' | 'simulations';
 
+/** Returns the locators of the Data page. */
 export function dataPage(page: Page) {
   const typeList = page.getByTestId('data-type-items-container');
 

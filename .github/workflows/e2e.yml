@@ -1,23 +1,19 @@
 name: E2E
 
-# A run that restarts on a new build is named for it, so a second suite that
-# saw the same move finds it rather than starting another (see
-# scripts/ci/app-version.ts). Empty for every other run, which GitHub then names
-# as usual.
+# Only a run restarted on a new build gets a title here. The second suite uses the title to find
+# that run instead of starting another (scripts/ci/app-version.ts). GitHub names all other runs.
 run-name: >-
   ${{ inputs.release && format('E2E · {0} · {1}', inputs.environment, inputs.release) || '' }}
 
 on:
   schedule:
-    # 08:00 in Zurich. GitHub reads cron in UTC and knows no time zones, so both
-    # offsets are listed and `matrix` keeps the one that is 08:00 there today:
-    # 06:00 UTC in summer (CEST), 07:00 UTC in winter (CET). The other plans
-    # nothing. The string must match `github.event.schedule` exactly.
+    # 08:00 in Zurich. GitHub cron uses UTC only, so both offsets are listed: 06:00 UTC in summer,
+    # 07:00 UTC in winter. The `matrix` job stops the run that is not at 08:00 today. It compares
+    # `github.event.schedule` with the exact string, so keep this format.
     - cron: '0 6 * * *'
     - cron: '0 7 * * *'
   push:
-    # `main` is tested on the preview, `release` on staging: see "Two branches"
-    # in README.md.
+    # `main` is tested on the preview, `release` on staging. See "Two branches" in README.md.
     branches: [main, release]
   workflow_dispatch:
     inputs:
@@ -39,26 +35,20 @@ on:
         type: string
         default: ''
   repository_dispatch:
-    # `core-web-app` fires this when it releases, with the tag in
-    # `client_payload.release`. The release goes to staging, like every other
-    # unattended run.
+    # `core-web-app-release`: staging serves a new web-app release. The tag is in
+    # `client_payload.release`. The E2E gate of azure-terraform-deployment sends this event.
     #
-    # `core-web-app-main` is fired on every merge to `core-web-app`'s main, with
-    # the merge commit in `client_payload.commit`, once the main preview serves
-    # that commit — the waiting happens there. It tests the main preview.
+    # `core-web-app-main`: the preview serves a new merge to core-web-app's main. The merge commit
+    # is in `client_payload.commit`. A workflow in core-web-app sends this event.
     types: [core-web-app-release, core-web-app-main]
 
-# Pull requests are not tested here for the time being: the suite runs against
-# staging and production only. Putting per-PR runs back means restoring the
-# `pull_request` trigger, or adding the `e2e-preview` type that
-# `.github/examples/pr-label-bridge.example.yml` fires to the dispatch above — see git history
-# for both.
+# Targets, each with its URL in a repository variable:
+#   preview     PREVIEW_APP_URI     the web app's main branch, on the staging backend
+#   staging     STAGING_APP_URI
+#   production  PRODUCTION_APP_URI
+# The preview uses the staging secrets and skips the tests tagged `@production`.
 #
-# Three targets, each with its URL in a repository variable: `preview`
-# (PREVIEW_APP_URI, the main branch's Amplify preview), `staging`
-# (STAGING_APP_URI) and `production` (PRODUCTION_APP_URI). The preview runs on
-# the staging backend, so it signs in with the staging secrets and skips what
-# `@production` marks.
+# Pull requests are not tested. To test them, see "The `e2e` label bridge" in README.md.
 
 concurrency:
   # Each run has its own group, so runs do not wait for or cancel one another. A shared group would
@@ -83,17 +73,14 @@ permissions:
   contents: read
 
 jobs:
-  # Decides what this run is, once, for every job and for the slow suite: its
-  # targets, whether the slow suite runs, and the key that names its Teams thread
-  # and its report folder. Computed in one place, the two suites cannot disagree
-  # about it — when each workflow worked it out for itself, a merge landing
-  # between two delayed schedules, or a run starting at midnight, gave the two
-  # halves of one run two threads and two folders.
+  # Decides the run's identity once, for all jobs and for the slow suite: the targets, whether the
+  # slow suite runs, and the key that names the Teams thread and the report folder. If each
+  # workflow computed the key itself, the two suites of one run could get different keys.
   matrix:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pull-requests: read # to read the labels of the PR a push to main merged
+      pull-requests: read # to read the labels of the merged PR
     outputs:
       runs: ${{ steps.plan.outputs.runs }}
       slow: ${{ steps.plan.outputs.slow }}
@@ -119,8 +106,8 @@ jobs:
           PRODUCTION_APP_URI: ${{ vars.PRODUCTION_APP_URI }}
         run: |
           if [[ "$EVENT" == schedule ]]; then
-            # Zurich's offset now is its offset at 08:00 today: clocks change at
-            # 01:00 UTC, before either cron fires.
+            # The clocks change at 01:00 UTC, before both cron times, so the current offset is
+            # also the offset at 08:00 today.
             offset=$(TZ=Europe/Zurich date +%z)
             want="0 $((8 - 10#${offset:1:2})) * * *"
             if [[ "$SCHEDULE" != "$want" ]]; then
@@ -130,9 +117,8 @@ jobs:
             fi
           fi
 
-          # A PR labelled `skip` does not start the tests when it merges to `main`.
-          # The PR is found from the merge commit; a failed lookup, or a push with
-          # no PR, runs the tests: skipping is opt-in and never the fallback.
+          # A merged PR with the `skip` label does not start the tests. A push with no PR, or a
+          # failed label lookup, still runs them.
           if [[ "$EVENT" == push && "$REF" == main ]]; then
             if labels=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[].labels[].name') \
               && grep -qx skip <<< "$labels"; then
@@ -144,43 +130,37 @@ jobs:
 
           case "$EVENT" in
             schedule)
-              # Production is off until its credentials exist. To bring it back, add
+              # Production is off until its credentials exist. To enable it, add
               # {name:"production",environment:"production",grep:""} to this list.
               runs=$(jq -cn '[{name:"staging",environment:"staging",grep:""}]')
               slow=true ;;
             repository_dispatch)
               env=$([[ "$ACTION" == core-web-app-main ]] && echo preview || echo staging)
               runs=$(jq -cn --arg env "$env" '[{name:$env,environment:$env,grep:""}]')
-              # A core-web-app merge runs the regular suite only: hours of campaigns
-              # on every merge.
+              # No slow suite after a core-web-app merge: it would take hours on every merge.
               slow=$([[ "$ACTION" == core-web-app-main ]] && echo false || echo true) ;;
             workflow_dispatch)
               runs=$(jq -cn --arg env "$INPUT_ENV" --arg grep "$INPUT_GREP" \
                 '[{name:$env,environment:$env,grep:$grep}]')
               slow=$([[ "$INPUT_SLOW" == true ]] && echo true || echo false) ;;
             *)
-              # A push to this repository: a PR merged to `main` is tested against
-              # the main preview, one merged to `release` against staging, the
-              # deployment that branch is for. Only the manual arm reads an input,
-              # and only a manual dispatch can set one, so production stays
-              # unreachable from anything automatic.
+              # A push: `release` is tested on staging, `main` on the preview. Only a manual run
+              # can select production.
               env=$([[ "$REF" == release ]] && echo staging || echo preview)
               runs=$(jq -cn --arg env "$env" '[{name:$env,environment:$env,grep:""}]')
               slow=true ;;
           esac
 
-          # The key names the Teams thread and the report folder. A release seeds
-          # it with its tag, a core-web-app merge with that repository's commit, a
-          # manual run with its own run id, everything else with this sha. The
-          # environment is in it, so two targets of one run never share either.
+          # The key is `<UTC date>-<event>-<seed>-<environment>`. The seed is the release tag, the
+          # core-web-app commit, the run id of a manual run, or this repository's commit. The
+          # environment is included so that two targets never share a thread or a folder.
           now="$(date -u +'%F %H:%M')"
           seed="${RELEASE:-${RELEASE_COMMIT:-$SHA}}"
           [[ -n "$RELEASE" ]] || seed="${seed:0:7}"
           [[ "$EVENT" != workflow_dispatch ]] || seed="$RUN"
           prefix="${now%% *}-$EVENT-$seed"
 
-          # The host each target serves, for the job title: "staging" alone does
-          # not say which URL the run hit.
+          # Adds each target's host, which the job title shows, and its key.
           runs=$(jq -c --arg preview "$PREVIEW_APP_URI" --arg staging "$STAGING_APP_URI" \
             --arg production "$PRODUCTION_APP_URI" --arg prefix "$prefix" \
             'map(.host = ({$preview, $staging, $production}[.environment] // "" | sub("^https?://"; ""))
@@ -192,11 +172,9 @@ jobs:
             echo "started=$now"
           } >> "$GITHUB_OUTPUT"
 
-  # The `release` branch is what staging and production run (README.md, "Two
-  # branches"). Nothing here merges: people merge. This job only makes sure the
-  # branch exists, and on a web-app release opens the pull request `main` →
-  # `release` so that the update cannot be forgotten. Always runs, and does
-  # nothing on most events, so `run` can wait on it without an `always()`.
+  # Makes sure the `release` branch exists and, on a web-app release, opens the pull request
+  # `main` → `release`. It never merges. See "Two branches" in README.md.
+  # It runs on every event, so `run` can depend on it without `always()`.
   release-branch:
     needs: matrix
     if: needs.matrix.outputs.runs != '[]'
@@ -206,8 +184,7 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      # The first run after this job lands finds no `release` branch: it starts
-      # as a copy of `main`, so that day's staging run is what it was yesterday.
+      # Creates `release` as a copy of `main` when the branch does not exist.
       - name: Create release from main the first time
         env:
           GH_TOKEN: ${{ github.token }}
@@ -217,14 +194,12 @@ jobs:
           gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/heads/release -f sha="$main" > /dev/null
           echo "Created release from main ($main)." >> "$GITHUB_STEP_SUMMARY"
 
-      # One open PR at a time: a second release while it waits only reports.
-      # Nothing to open when `release` already has everything `main` has.
+      # Does nothing when the pull request is already open, or when `release` has the same files as
+      # `main`.
       #
-      # The pull request is a reminder, not the run: `run` waits on this job, so
-      # a refused PR would leave staging untested. GitHub refuses it while the
-      # repository setting "Allow GitHub Actions to create and approve pull
-      # requests" is off; the step then warns and links the page to open it by
-      # hand, and the run goes on.
+      # A refused pull request must not stop the tests, because `run` waits for this job. GitHub
+      # refuses it when the repository setting "Allow GitHub Actions to create and approve pull
+      # requests" is off. The step then shows a warning with a link to open it by hand.
       - name: Open the release pull request
         if: github.event.action == 'core-web-app-release'
         env:
@@ -238,8 +213,8 @@ jobs:
             echo "::notice::The release pull request is already open: $open"
             exit 0
           fi
-          # By content, not commits: after a squash merge main still counts commits
-          # ahead of release while both hold the same files (as after #50).
+          # Compares files, not commits: after a squash merge, main still has commits that release
+          # does not have, even when the files are the same.
           tree() { gh api "repos/$GITHUB_REPOSITORY/commits/$1" --jq .commit.tree.sha; }
           if [[ "$(tree main)" == "$(tree release)" ]]; then
             echo "release already has everything main has; no pull request to open." >> "$GITHUB_STEP_SUMMARY"
@@ -261,20 +236,17 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      # To cancel this run when the build under it changes, to start the run
-      # for the new build, and to find the run that tests it.
+      # To cancel this run when the build changes, and to start or find the run for the new build.
       actions: write
-    # The GitHub maximum. The suite takes about an hour, but a campaign is
-    # followed until it ends, and a slow backend must not cut it off. The tests
-    # stop waiting at five hours (`RUN_STOPS_AT` in fixtures/steps/campaign.ts),
-    # so the report is written before GitHub ends the job.
+    # The GitHub maximum. The suite takes about an hour, but a campaign is followed until it ends.
+    # The tests stop waiting after five hours (`RUN_STOPS_AT` in fixtures/steps/campaign.ts), so the
+    # report is written before GitHub ends the job.
     timeout-minutes: 360
     strategy:
       fail-fast: false
       matrix:
         run: ${{ fromJSON(needs.matrix.outputs.runs) }}
-    # `staging · staging.openbraininstitute.org`. The artifact below keeps the bare
-    # name: a host there would only lengthen it.
+    # Example: `staging · staging.openbraininstitute.org`. The artifact name below has no host.
     name: >-
       ${{ matrix.run.host && format('{0} · {1}', matrix.run.name, matrix.run.host)
           || matrix.run.name }}
@@ -283,7 +255,7 @@ jobs:
       E2E_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
       E2E_ENVIRONMENT: ${{ matrix.run.environment }}
       E2E_GREP: ${{ matrix.run.grep }}
-      # The deployment behind the target: the preview is the staging backend.
+      # The backend behind the target. The preview uses the staging backend.
       E2E_ENV: ${{ matrix.run.environment == 'production' && 'production' || 'staging' }}
       E2E_BASE_URL: >-
         ${{ matrix.run.environment == 'production' && vars.PRODUCTION_APP_URI
@@ -306,22 +278,20 @@ jobs:
             || secrets.LAB_ID_STAGING }}
       E2E_PROJECT_CREDITS: ${{ vars.E2E_PROJECT_CREDITS }}
       PLAYWRIGHT_BROWSER: chromium
-      # The run's identity, decided by `matrix` and handed to the slow suite as
-      # is. The started stamp is frozen there because the parent card is rebuilt
-      # at the end of every suite, and reading the clock then would move
-      # "Started" to whichever suite finished last.
+      # The run's identity, from `matrix`. The slow suite gets the same values. The start time is
+      # fixed there because each suite rebuilds the parent card, and the clock would give a later
+      # time.
       TEAMS_THREAD_KEY: ${{ matrix.run.key }}
       E2E_STARTED: ${{ needs.matrix.outputs.started }} UTC
       E2E_EVENT: ${{ github.event_name }}
       E2E_RELEASE: ${{ github.event.client_payload.release || inputs.release }}
       E2E_RELEASE_URL: ${{ github.event.client_payload.release_url }}
       E2E_RELEASE_COMMIT: ${{ github.event.client_payload.commit }}
-      # What a restart on a new build runs: the suites this run runs.
+      # Whether a restart on a new build also runs the slow suite: the same as this run.
       E2E_RESTART_SLOW: ${{ needs.matrix.outputs.slow }}
     steps:
-      # The preview runs the tests of `main`; staging and production run the
-      # tests of `release`, which `release-branch` above has just brought up to
-      # date for a web-app release.
+      # The preview runs the tests of the commit that started the run. Staging and production run
+      # the tests of `release`.
       - uses: actions/checkout@v5
         with:
           ref: ${{ matrix.run.environment == 'preview' && github.sha || 'release' }}
@@ -334,15 +304,13 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
-      # Before the announce, so the thread names the build it tests. Empty when
-      # the target does not answer, and then nothing is watched.
+      # Runs before the announcement, so the thread shows the build. The value is empty when the
+      # target does not answer, and then the build is not watched.
       - name: Note the build under test
         run: echo "E2E_APP_VERSION=$(bun scripts/ci/app-version.ts note)" >> "$GITHUB_ENV"
 
-      # Only this workflow announces. It opens the thread in the first minute of
-      # the job, hours before any result, so the flow always has a parent message
-      # to reply to — including for the slow suite, which never announces. A
-      # webhook that is down must not cost us the suite.
+      # Creates the Teams thread before there is a result, so both suites can reply to it. The slow
+      # suite never announces. `continue-on-error`: a Teams failure must not stop the tests.
       - name: Announce the run in Teams
         continue-on-error: true
         env:
@@ -366,15 +334,14 @@ jobs:
           : "${E2E_BASE_URL:?No URL for ${E2E_ENVIRONMENT}: set the repository variable}"
           bun run preflight
 
-      # In the background, for as long as the tests run: a new build under them
-      # cancels the run, and the steps below say why.
+      # Runs in the background during the tests. A new build cancels the run, and the steps below
+      # report the reason.
       - name: Watch the build under test
         env:
           GH_TOKEN: ${{ github.token }}
         run: nohup bun scripts/ci/app-version.ts watch > app-version-watch.log 2>&1 &
 
-      # Without `--project=slow` the config defines no slow project, so the slow
-      # campaigns stay in their own job.
+      # Without `--project=slow`, Playwright does not run the slow campaigns.
       - name: Run tests
         id: tests
         run: |
@@ -384,7 +351,7 @@ jobs:
             bun run test
           fi
 
-      # The results are in. A build that changes from here on changed after them.
+      # The tests are done, so a new build no longer affects the results.
       - name: Stop watching
         if: always()
         run: |
@@ -410,9 +377,8 @@ jobs:
       - id: report
         uses: actions/upload-artifact@v4
         if: always()
-        # The report holds the stack traces and each failure's error-context;
-        # test-results/ holds the videos and traces, and stays behind. The two
-        # summaries go with it, because `publish` reads them.
+        # playwright-report/ holds the stack traces and the error-context of each failure. `publish`
+        # needs the two summaries. The rest of test-results/ is left out because it is large.
         with:
           name: playwright-report-${{ matrix.run.name }}
           path: |
@@ -427,13 +393,10 @@ jobs:
           E2E_REPORT_URL: ${{ steps.report.outputs.artifact-url }}
         run: bun scripts/ci/summarize-results.ts test-results/results.json test-results
 
-      # Cancelled on purpose: the build under test changed (the watcher above, or
-      # a newer merge), or a newer push to main replaced the run (see
-      # `concurrency`). Its results would mislead, so the thread gets why
-      # instead, with the run that replaced it. A run cancelled for any other
-      # reason writes nothing here and posts its card as before.
-      # `continue-on-error`, because a lookup that fails must not cost the thread
-      # its card.
+      # Finds out whether the build changed or a newer push replaced this run. The results would
+      # then be misleading, so the thread gets the reason and a link to the new run. For any other
+      # cancellation this step writes nothing, and the usual card is posted.
+      # `continue-on-error`: a failed lookup must not prevent the card.
       - name: Check why the run stopped
         id: stopped
         if: cancelled()
@@ -459,22 +422,18 @@ jobs:
           MS_TEAMS_WEBHOOK_URI: ${{ secrets.MS_TEAMS_WEBHOOK_URI }}
           TEAMS_LAYOUT: thread
           E2E_REPORT_URL: ${{ steps.report.outputs.artifact-url }}
-          # TEAMS_THREAD_KEY, E2E_RELEASE and E2E_STARTED are in the job's
-          # environment. E2E_SUITE names the badge this call adds to the parent;
-          # the rest of that card was stored when the announce opened the thread
-          # and is not rebuilt from here.
+          # Names the badge that this call adds to the parent card. The rest of the parent card was
+          # stored when the thread was created.
           E2E_SUITE: Regular
-          # Names to tag when the lab itself cannot pay for the run. A repository
-          # variable, not a secret: it is work addresses, and being able to read
-          # it back is the point.
+          # People to mention when the lab cannot pay for the run. A variable, not a secret, so that
+          # the list can be read and edited.
           TEAMS_ALERT_MENTIONS: ${{ vars.TEAMS_ALERT_MENTIONS }}
           E2E_PAGES_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
         run: bun scripts/ci/teams-card.ts test-results/summary.json
 
-  # The slow suite is its own workflow, for its six-hour clock, but never its own
-  # run: this job starts it with this run's key, so the two suites post into one
-  # Teams thread and publish into one report folder whatever started them. It
-  # starts with the regular suite and runs beside it, so neither waits.
+  # Starts the slow suite as a separate workflow, because it needs its own six-hour limit. It gets
+  # this run's key, so both suites share one Teams thread and one report folder. The two suites run
+  # in parallel.
   slow:
     needs: matrix
     if: needs.matrix.outputs.runs != '[]' && needs.matrix.outputs.slow == 'true'
@@ -503,11 +462,8 @@ jobs:
             -f release_url="$RELEASE_URL" -f release_commit="$RELEASE_COMMIT"
           echo "Started the slow suite for $KEY." >> "$GITHUB_STEP_SUMMARY"
 
-  # The dashboard is built here rather than in `publish`, and on purpose. `publish`
-  # runs `if: always()`, so it is the job that still reports a night the suite
-  # failed — which is the night people open the page. A bundler error in this job
-  # costs the new dashboard and nothing else: `publish` keeps serving the one
-  # already on the branch.
+  # Builds the dashboard in its own job, so that a build error cannot stop `publish`. In that case
+  # `publish` keeps the dashboard that is already on the branch.
   site:
     needs: matrix
     if: needs.matrix.outputs.runs != '[]'
@@ -530,12 +486,10 @@ jobs:
           path: gh-web/dist/
           retention-days: 5
 
-  # One publish per target, each into the folder its own key names, so a run
-  # that tests two deployments never folds one into the other.
+  # One job per target, so that each target publishes into its own folder.
   publish:
     needs: [matrix, run, site]
-    # Not for a cancelled run: its build changed under it, or someone stopped
-    # it, and a half-run report would sit on the dashboard as if it were a result.
+    # Not for a cancelled run: a partial report would look like a real result.
     if: ${{ !cancelled() && needs.matrix.outputs.runs != '[]' && needs.run.result != 'skipped' }}
     runs-on: ubuntu-latest
     permissions:
@@ -557,8 +511,7 @@ jobs:
           path: artifact
 
       - uses: actions/download-artifact@v5
-        # Absent when the site job failed. The step below keeps whatever the
-        # branch already serves rather than publishing an empty page.
+        # Missing when the `site` job failed. The step below then keeps the published dashboard.
         continue-on-error: true
         with:
           name: site
@@ -575,8 +528,8 @@ jobs:
           remote="https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }}"
           root=$PWD
 
-          # Builds the branch from a fresh clone: this run's folder, the history,
-          # the bundle and the five-day sweep. Run again from scratch on a retry.
+          # Builds the branch from a fresh clone: this run's folder, the history, the dashboard and
+          # the five-day cleanup. Each retry runs it again from the start.
           fold() {
             cd "$root"
             rm -rf _site
@@ -587,16 +540,13 @@ jobs:
             fi
             mkdir -p _site/runs
 
-            # Whichever suite publishes first opens the folder; the other one folds
-            # into it, found by the key both were handed.
+            # The suite that publishes first creates the folder. The other one finds it by the key.
             folder=$(grep -lx "$THREAD_KEY" _site/runs/*/thread-key 2>/dev/null |
               sort -r | head -1 | cut -d/ -f3 || true)
 
-            # A folder per run, not per day: a push at 10:00 used to overwrite the
-            # night's report. The name reads `<date>-<HHhMM>-<environment>`, so the
-            # page can offer one deployment at a time without opening every summary
-            # to find out which is which. The counter is only for a second run
-            # inside the same minute, and every form still sorts into time order.
+            # One folder per run, named `<date>-<HHhMM>-<environment>` in UTC. Names sort by time,
+            # and the dashboard reads the environment from them. A second run in the same minute
+            # gets `-1`, then `-2`.
             if [ -z "$folder" ]; then
               stamp="$(date -u +%F-%Hh%M)-$ENVIRONMENT"
               folder=$stamp
@@ -605,24 +555,21 @@ jobs:
             fi
 
             mkdir -p "_site/runs/$folder"
-            # `cp -r` into an existing directory nests rather than replaces, which a
-            # re-run under the same key would otherwise do.
+            # A re-run with the same key finds the old report here, and `cp -r` would copy the new
+            # one inside it.
             rm -rf "_site/runs/$folder/report"
             cp -r artifact/playwright-report "_site/runs/$folder/report"
             cp artifact/test-results/summary.json "_site/runs/$folder/summary.json"
             echo "$THREAD_KEY" > "_site/runs/$folder/thread-key"
             touch _site/.nojekyll
 
-            # The day sweep below takes the reports with it, so the numbers the trend
-            # charts read are kept separately. This is the only file on the branch
-            # that outlives five days.
+            # The cleanup below deletes old reports, so history.json keeps their main numbers.
             bun scripts/ci/history.ts \
               artifact/test-results/summary.json _site/history.json "$day"
 
             if [ -d site-dist ]; then
-              # Clear the paths the bundle owns before copying, or last week's hashed
-              # assets stay on the branch forever. Only those: `runs/`, `runs.json`
-              # and `history.json` sit beside the bundle and are not its to delete.
+              # Delete the old dashboard files first, or old hashed assets stay on the branch.
+              # Delete only the paths in the bundle: `runs/`, `runs.json` and `history.json` stay.
               find site-dist -mindepth 1 -maxdepth 1 -printf '%P\n' |
                 while read -r owned; do rm -rf "_site/$owned"; done
               cp -r site-dist/. _site/
@@ -630,14 +577,12 @@ jobs:
               echo "::warning::The site job produced no bundle; keeping the published one."
             fi
 
-            # Every run of the five newest days stays; older days go, runs and all.
-            # A folder's day is its first ten characters.
+            # Keeps all runs of the five newest days. The day is the first ten characters of a name.
             ls -1 _site/runs | cut -c1-10 | sort -ru | tail -n +6 |
               while read -r old; do rm -rf "_site/runs/$old"*; done
             ls -1 _site/runs | sort -r | jq -Rn '[inputs]' > _site/runs.json
 
-            # One commit with no history, so five days of reports never grow the
-            # repository.
+            # One commit without history, so the repository does not grow.
             cd _site
             git checkout -q --orphan publish
             git add -A
@@ -645,12 +590,9 @@ jobs:
               commit -qm "E2E results — $folder"
           }
 
-          # No lock: every run publishes as soon as it finishes, and the push only
-          # lands on the branch it was built from. When another run pushed in
-          # between, the lease refuses it and the fold starts again from a fresh
-          # clone, so a conflict costs a retry rather than a report. A concurrency
-          # group cannot promise that: GitHub keeps one waiting job per group and
-          # cancels it when a third arrives.
+          # No lock. `--force-with-lease` refuses the push when another run published after the
+          # clone, and the loop tries again. A concurrency group could lose a report: GitHub keeps
+          # one waiting job per group and cancels it when a third arrives.
           for attempt in 1 2 3 4 5 6 7 8; do
             fold
             if git push -q --force-with-lease="gh-pages:$base" "$remote" HEAD:refs/heads/gh-pages; then

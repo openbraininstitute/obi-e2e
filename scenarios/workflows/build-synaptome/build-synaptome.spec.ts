@@ -27,7 +27,7 @@ test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 
 test.describe.configure({ timeout: CAMPAIGN_TIMEOUT });
 
-/** Starts the workflow and picks the ME-model, leaving the form open. */
+/** Starts the workflow and picks the ME-model. The form stays open. */
 async function openEditor(page: Page, selection = fixture.selection): Promise<void> {
   await startWorkflow(page, fixture.activity, fixture.workflow);
 
@@ -37,7 +37,7 @@ async function openEditor(page: Page, selection = fixture.selection): Promise<vo
   await expect(page).toHaveURL(new RegExp(`/configure/${fixture.workflow.type}/`));
 }
 
-/** Adds an Explicit Morphology Locations strategy, so its panel shows. */
+/** Adds an Explicit Morphology Locations block, which opens its panel. */
 async function addExplicitLocations(page: Page): Promise<void> {
   const editor = scanConfigEditor(page);
 
@@ -49,7 +49,7 @@ async function addExplicitLocations(page: Page): Promise<void> {
 }
 
 test.describe('Synaptome build', () => {
-  /* The flag goes on before the first load: the hub draws the card disabled otherwise. */
+  // Set the flag before the hub loads, or the card is disabled.
   test.beforeEach(async ({ page, context, workspace, baseURL }) => {
     const flag = fixture.requires?.featureFlag;
     if (flag && baseURL) await enableFeature(context, flag, baseURL);
@@ -223,8 +223,7 @@ test.describe('Synaptome build', () => {
       await viewer.settings.click(NO_NAVIGATION);
 
       await expect(viewer.toggle.scaleBar).toBeChecked();
-      // Opacity belongs to a circuit's somas view since core-web-app #2022; a
-      // single neuron is drawn whole and has none to set.
+      // Only the somas view of a circuit has an opacity setting. A single neuron has none.
       await expect(viewer.slider.neuronOpacity).toHaveCount(0);
     }
   );

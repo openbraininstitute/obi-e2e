@@ -1,4 +1,4 @@
-/** Checks the backend services before anything else runs. */
+/** Checks that the backend services are healthy before any other test runs. */
 
 import { checkAllServices, formatStatusTable } from '@api/health';
 import { services } from '@api/services';

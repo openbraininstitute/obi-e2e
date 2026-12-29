@@ -1,37 +1,37 @@
 # E-model optimization
 
 The E-model optimization workflow, under Optimize on the Workflows page. It fits
-an e-model to the e-features extracted from a recording: the user names the
-e-model, picks its e-type, the extracted features and a morphology, chooses the
-ion channels, places each one on the sections it lives on, and says which of
-their conductances the optimizer may move, and between which bounds. obi-one
-describes the form and the seed fills it in; only the Mechanisms section is
-built by hand in the app, as four tabs of its own.
+an e-model to the e-features extracted from a recording. The user names the
+e-model, and picks its e-type, the extracted features and a morphology. Then the
+user chooses the ion channels, places each one on its sections, and says which
+conductances the optimizer may change, and between which bounds. obi-one
+describes the form, and the seed fills it in. Only the Mechanisms section is
+built by hand in the app, as four tabs.
 
 Nothing is browsed for first: every input is picked inside the form. The
-features have to exist before the form can be filled, and a new project holds
-none, so the test extracts them first, with the "Intracellular E-features"
-workflow on recording "C060109A1-SR-C1", a cADpyr cell, as `targets.json` beside
-this file describes.
+features must exist before the form can be filled, and a new project has none.
+So the test first extracts them with the "Intracellular E-features" workflow,
+from recording "C060109A1-SR-C1", a cADpyr cell. `targets.json` beside this file
+holds that extraction.
 
-The e-model is a cADpyr one to match, on a layer 5 pyramidal morphology. It
-follows a campaign a scientist ran by hand: sodium and two potassium channels
-on the soma, the same three and a persistent sodium channel on the axon, each
-conductance free between bounds. The morphology needs every section list the
-form's default passive parameters name, apical dendrites included: an
-interneuron, which has none, is refused two seconds into the run.
+The e-model is a cADpyr one too, on a layer 5 pyramidal morphology. It follows a
+campaign that a scientist ran by hand, with sodium and two potassium channels on
+the soma, and the same three plus a persistent sodium channel on the axon. Each
+conductance is free between bounds. The morphology needs every section list
+named in the default passive parameters of the form, apical dendrites included.
+An interneuron has no apical dendrites, so its run is refused after two seconds.
 
 The seed keeps the run as short as the optimizer allows: two individuals, one
-generation, where the hand-run campaign took thirty. Even so it takes longer
-than the nightly suite can wait for, so the seed marks it slow. The seed also
-says which deployments the workflow runs on, so no line here does.
+generation. The campaign run by hand used thirty. The run is still too long for
+the nightly suite, so the seed marks it slow. The `env` list in the seed says
+which deployments run this workflow.
 
 User: credits
 Seed: seed.json
 
-Off since 27 Oct 2026: obi-one rejects the seed's `gNaTgbar` conductance ("the
-model offers no parameter"), so both tests skip with that reason until the seed
-and the model agree again. The tests stay as they are.
+Both tests skip for now, because obi-one rejects the `gNaTgbar` conductance in
+the seed ("the model offers no parameter"). Remove the skip when the seed and
+the model agree again.
 
 ## The form will not launch until it is complete
 

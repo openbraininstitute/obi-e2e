@@ -61,6 +61,7 @@ const { values: opts } = parseArgs({
   },
 });
 
+// The header comment of this file is the text of `--help`.
 if (opts.help) {
   console.log(
     await Bun.file(import.meta.path)
@@ -90,11 +91,9 @@ function positive(name: 'users' | 'watch-minutes'): number {
   return n;
 }
 
-/*
- * Which app the session cookies belong to. Set before the repo's env module
- * loads its files, so a localhost E2E_BASE_URL in .env.local cannot win.
- * The token is the one `bun run auth` saved under the `live` run.
- */
+// `@fixtures/run/env` reads these when it loads, so set them before the imports below. Setting
+// E2E_BASE_URL here stops a localhost value in .env.local from replacing it. `live` is the run
+// under which `bun run auth` saves the session.
 process.env.E2E_ENV = ENV;
 process.env.E2E_RUN_ID = 'live';
 process.env.E2E_BASE_URL ??=
@@ -112,34 +111,41 @@ const RUN_ID = `stress-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, 
 const OUT = `.e2e-runs/stress/${RUN_ID}`;
 mkdirSync(OUT, { recursive: true });
 
-/** Credits per simulation (the handout: 20 for 2). The project gets this plus a margin. */
+/** Credits per simulation: the handout says 20 for 2. */
 const CREDITS_PER_SIMULATION = 10;
+
+/** The project gets this many times the credits it should need. */
 const MARGIN = 1.5;
-/** The launch system's AUTH_CACHE_MAX_TTL, plus a little. */
+
+/** Wait for a new project: the launch system's cache time (AUTH_CACHE_MAX_TTL) plus 10 s. */
 const LAUNCH_AUTH_CACHE_MS = 310_000;
 
-/** As often as the app asks while a simulation runs (TASK_STATUS_POLL_INTERVAL_MS). */
+/** Time between status checks, the same as in the web app (TASK_STATUS_POLL_INTERVAL_MS). */
 const POLL_MS = 10_000;
+
+/** Time between health checks, and between AWS samples. */
 const PROBE_MS = 15_000;
+
 /**
- * Simulation ids per status call. The gateway in front of entitycore answers 403
- * to a URL over about 2 KB (50 ids, 2.5 KB, refused on staging 2026-11-17);
- * 20 ids is 1 KB.
+ * Number of simulation ids per status call.
+ *
+ * The gateway in front of entitycore answers 403 when a URL is longer than about 2 KB. 50 ids are
+ * 2.5 KB; 20 ids are 1 KB.
  */
 const STATUS_BATCH = 20;
 
 // ---------------------------------------------------------------- clock
 
 /**
- * This machine's clock can be off from the servers' (9 s behind on 2026-11-17),
- * and the report subtracts our times from AWS and entitycore times. So every
- * time we record is server time: the local clock plus an offset measured from
- * the services' Date headers when the run starts.
+ * Server time minus local time, in milliseconds, measured at the start of the run.
+ *
+ * The local clock can be seconds off, and the report compares our times with times from AWS and
+ * entitycore. So every recorded time is server time: use `now()`, not `Date.now()`.
  */
 let clockOffsetMs = 0;
 const now = () => Date.now() + clockOffsetMs;
 
-/** Median of five readings. A Date header has one-second steps, so ±0.5 s. */
+/** Measures the offset as the median of five `Date` headers. Accurate to about 0.5 s. */
 async function measureClockOffset(): Promise<number> {
   const readings: number[] = [];
   for (let i = 0; i < 5; i++) {
@@ -177,7 +183,7 @@ const results: Results = {
 
 let stopping = false;
 let interrupts = 0;
-// A function, not `interrupts >= 2` inline: the SIGINT handler changes it, which a loop condition rule cannot see.
+// A function, because the linter does not see that the SIGINT handler changes `interrupts`.
 const leaving = () => interrupts >= 2;
 process.on('SIGINT', () => {
   interrupts += 1;
@@ -197,7 +203,7 @@ function log(message: string): void {
   console.log(`[${t}s] ${message}`);
 }
 
-/** The results file is written after every poll, so a crash loses at most ten seconds. */
+/** Writes the results file. Runs after every status check, so a crash loses about ten seconds. */
 async function save(): Promise<void> {
   results.endedAt = now();
   await Bun.write(`${OUT}/results.json`, JSON.stringify(results, null, 1));
@@ -205,10 +211,7 @@ async function save(): Promise<void> {
 
 // ---------------------------------------------------------------- http
 
-/**
- * The access token, asked of the app at most every five minutes. NextAuth
- * renews it behind /api/auth/session; a run lasts longer than its hour.
- */
+/** The access token, refreshed after five minutes because a run lasts longer than a token. */
 let token: { value: string; at: number } | undefined;
 async function bearer(): Promise<string> {
   if (!token || Date.now() - token.at > 5 * 60_000)
@@ -221,10 +224,10 @@ type Answer<T> =
   | { ok: false; status: number; error: string; ms: number };
 
 /**
- * One call to the platform, timed and recorded. Never throws: a failure is data.
- * No retries: Generate and Launch are not idempotent, and a retried launch is a
- * second paid simulation. A student who sees an error clicks again, which the
- * report counts as what it is, a failure.
+ * Calls the platform, and records the duration and the result.
+ *
+ * Never throws: a failed call is part of the results. Never retries: Generate and Launch are not
+ * idempotent, so a second launch would cost credits twice.
  */
 async function call<T>(
   phase: Phase,
@@ -287,6 +290,7 @@ const sleep = (ms: number) => Bun.sleep(ms);
 
 type Circuit = { id: string; lifecycle_status?: string };
 
+/** Plays one student: runs the chosen experiments one after the other. */
 async function student(user: number): Promise<void> {
   const me: Student = { user, startedAt: now(), experiments: [] };
   const ask = <T>(
@@ -303,6 +307,7 @@ async function student(user: number): Promise<void> {
     const experiment = EXPERIMENTS[id];
     const step: Student['experiments'][number] = { experiment: id };
     me.experiments.push(step);
+    // `refused` is the number of simulations that this failure prevents.
     const fail = (why: string, refused = 0) => {
       step.error = why;
       for (let i = 0; i < refused; i++) {
@@ -316,7 +321,7 @@ async function student(user: number): Promise<void> {
       }
     };
 
-    // "Public tab → search → Use model": entitycore, then OBI-ONE for the populations.
+    // "Public" tab, search, "Use model": find the circuit, then read its populations.
     const found = await ask<{ data: Circuit[] }>(
       'generate',
       'entitycore',
@@ -357,7 +362,7 @@ async function student(user: number): Promise<void> {
       },
     };
 
-    // "Generate simulation(s)": the count first, as the app does, then the grid.
+    // "Generate simulation(s)": count the grid first, as the app does, then create it.
     const count = await ask<number>(
       'generate',
       'obi-one',
@@ -409,7 +414,7 @@ async function student(user: number): Promise<void> {
       continue;
     }
 
-    // "Launch simulations (n)": the price dialog estimates all at once, then one launch each.
+    // "Launch simulations (n)": price all simulations at once, then launch them one by one.
     const launchStarted = performance.now();
     await Promise.all(
       simulations.map((s) =>
@@ -445,6 +450,7 @@ async function student(user: number): Promise<void> {
       sim.launchedAt = now();
       sim.executionId = launched.value.activity_id;
       sim.jobId = launched.value.job_id;
+      // Not a final result: `pollStatuses` changes it when the simulation settles.
       sim.outcome = 'timeout';
       sim.statuses.push({ status: 'pending', at: sim.launchedAt });
     }
@@ -472,12 +478,12 @@ type Execution = {
 const SETTLED = new Set(['done', 'error', 'cancelled']);
 const inFlight = () => results.simulations.filter((s) => s.launchedAt && !s.endedAt);
 
-/** One status poll for every launched simulation that has not settled. */
+/** Checks the status of every launched simulation that has not settled. */
 async function pollStatuses(): Promise<void> {
   const open = inFlight();
   for (let i = 0; i < open.length; i += STATUS_BATCH) {
     const batch = open.slice(i, i + STATUS_BATCH);
-    // entitycore reads a list as the parameter repeated, one id each (as the app sends it).
+    // entitycore expects a list as a repeated parameter, one id each.
     const query = new URLSearchParams({ page: '1', page_size: '100' });
     for (const s of batch) query.append('used__id__in', s.simulationId ?? '');
     const answer = await call<{ data: Execution[] }>(
@@ -493,7 +499,7 @@ async function pollStatuses(): Promise<void> {
       const last = sim.statuses.at(-1)?.status;
       if (execution.status !== last) sim.statuses.push({ status: execution.status, at: now() });
       if (execution.status === 'running' && !sim.runningAt) {
-        // Not start_time: entitycore sets it when the execution is created, still pending.
+        // Do not use start_time: entitycore sets it at creation, while the run is still pending.
         sim.runningAt = now();
       }
       if (SETTLED.has(execution.status)) {
@@ -505,7 +511,7 @@ async function pollStatuses(): Promise<void> {
   }
 }
 
-/** Light health checks, so the report can say whether a service slowed as load grew. */
+/** Calls the health endpoints, so the report can show whether a service slowed under load. */
 async function probe(): Promise<void> {
   await Promise.all([
     call('probe', 'obi-one', '/obi-one/health', { project: false, timeoutMs: 20_000 }),
@@ -513,7 +519,7 @@ async function probe(): Promise<void> {
   ]);
 }
 
-/** Runs `job` every `ms` until `until()` is true. One tick at a time, never overlapping. */
+/** Runs `job` every `ms` until `until()` is true. Two runs of `job` never overlap. */
 async function every(ms: number, until: () => boolean, job: () => Promise<void>): Promise<void> {
   while (!until()) {
     const started = Date.now();
@@ -528,6 +534,7 @@ async function every(ms: number, until: () => boolean, job: () => Promise<void>)
 
 // ---------------------------------------------------------------- AWS
 
+/** Prepares the AWS part. Returns undefined, and notes why, when AWS cannot be read. */
 async function startAws(): Promise<AwsWatch | undefined> {
   if (opts['no-aws']) {
     results.notChecked.push(
@@ -549,10 +556,10 @@ async function startAws(): Promise<AwsWatch | undefined> {
   }
 }
 
-/** For every failed simulation, what the launch system says about its job. */
+/** Asks the launch system about the job of every simulation that did not succeed. */
 async function diagnose(): Promise<void> {
   const failed = results.simulations.filter((s) => s.jobId && s.outcome !== 'done');
-  // Eight at a time: enough to be quick, few enough not to add load of our own.
+  // Eight at a time, to add little load of our own.
   for (let i = 0; i < failed.length; i += 8) {
     await Promise.all(
       failed.slice(i, i + 8).map(async (sim) => {
@@ -568,7 +575,7 @@ async function diagnose(): Promise<void> {
   }
 }
 
-/** The launch system and OBI-ONE log groups, by the name the report uses. */
+/** Log groups on AWS, by the service name used in the report. */
 const LOG_GROUPS: Record<string, string> = {
   'OBI-ONE': 'obi_one_v2',
   'launch system orchestrator': 'launch_system_orchestrator2025112013245385150000000e',
@@ -576,16 +583,17 @@ const LOG_GROUPS: Record<string, string> = {
   entitycore: 'entitycore20250623132916923400000001',
 };
 
-/** A line logged at error level, or one that says a job failed. DEBUG lines that merely contain "error_reason" are not. */
+/** Returns true for an error line. Skips debug and info lines, which can contain the same words. */
 const isErrorLine = (line: string) =>
   !/\| (DEBUG|INFO) |"level":"(DEBUG|INFO)"|^(DEBUG|INFO):/.test(line) &&
   /ERROR|failed to start|Exception|Error:/.test(line);
 
-/** Lines that say an error follows, not what it is. */
+/** Matches lines that announce an error without saying what it is. */
 const NOISE = /^(Traceback \(most recent call last\):|ERROR: Exception in ASGI application)$/;
 
+/** Reads the log lines of failed jobs, and counts the error lines of all services. */
 async function readLogs(watch: AwsWatch, from: number, to: number): Promise<void> {
-  // Each failed job's own lines in the orchestrator log: the reason it gave up.
+  // For the first 20 failed jobs, read their own lines in the orchestrator log.
   const failed = results.simulations.filter((s) => s.jobId && s.outcome !== 'done').slice(0, 20);
   for (const sim of failed) {
     const lines = await watch
@@ -594,7 +602,7 @@ async function readLogs(watch: AwsWatch, from: number, to: number): Promise<void
     const telling = lines.filter(isErrorLine);
     if (telling.length > 0) sim.job = { ...sim.job, log: telling };
   }
-  // Every error line in the services' logs during the run, identical ones counted together.
+  // Read the error lines of all services, and count equal lines together.
   const errors = new Map<string, LogError>();
   for (const [service, group] of Object.entries(LOG_GROUPS)) {
     const rows = await watch
@@ -618,22 +626,22 @@ async function readLogs(watch: AwsWatch, from: number, to: number): Promise<void
   results.logErrors = [...errors.values()].toSorted((a, b) => b.count - a.count);
 }
 
+/** Reads logs, containers, machines and metrics from AWS after the run. */
 async function readCloud(watch: AwsWatch, from: number, to: number): Promise<void> {
   await readLogs(watch, from, to);
-  // The containers this run caused: their JobId tag is the job id OBI-ONE's launch answered.
+  // Keep only the containers of this run: their JobId tag is a job id that we launched.
   const jobs = new Set(results.simulations.flatMap((s) => (s.jobId ? [s.jobId] : [])));
   await watch.sample();
   results.containers = [...watch.containers.values()].filter((c) => c.jobId && jobs.has(c.jobId));
   results.machines = watch.machines;
   results.scaling = await watch.scalingActivities(from - 60_000);
 
-  // Exact container times beat a ten-second poll: use them where we have them.
+  // Use the exact start times of the containers where available, instead of the polled ones.
   const byJob = new Map(results.containers.map((c) => [c.jobId, c]));
   for (const sim of results.simulations) {
     const container = sim.jobId ? byJob.get(sim.jobId) : undefined;
     if (!container) continue;
     sim.container = container.taskArn;
-    // The container's own start beats a ten-second poll.
     if (container.startedAt) sim.runningAt = container.startedAt;
   }
 
@@ -719,7 +727,7 @@ async function readCloud(watch: AwsWatch, from: number, to: number): Promise<voi
     }
   }
 
-  // entitycore's own view of the load: per route, how many, how slow, how many 5xx.
+  // Read entitycore's request log: calls, response times and 5xx errors per route.
   try {
     results.insights = await watch.insights(
       'entitycore20250623132916923400000001',
@@ -738,6 +746,7 @@ async function readCloud(watch: AwsWatch, from: number, to: number): Promise<voi
 
 // ---------------------------------------------------------------- the run
 
+/** Creates the project of the run, or uses `--project`, and gives it credits. */
 async function setUpProject(): Promise<void> {
   const lab = new VirtualLabApi(await bearer());
   const needed = Math.ceil(
@@ -767,17 +776,14 @@ async function setUpProject(): Promise<void> {
   await lab.assignBudget(LAB_ID, results.projectId, needed);
   log(`project ${results.projectId} created with ${needed} credits (lab had ${balance})`);
 
-  /*
-   * The launch system caches who may use which project for 300 s
-   * (AUTH_CACHE_MAX_TTL), keyed by the token alone when OBI-ONE calls it, so a
-   * project newer than that cache is refused: "User is not authorized for
-   * project". Seen on staging 2026-11-17. Waiting it out is the only fix from
-   * outside; --project skips it.
-   */
+  // The launch system caches each user's projects for 300 s (AUTH_CACHE_MAX_TTL). Until then it
+  // refuses launches in a new project with "User is not authorized for project". There is no way
+  // to clear this cache from here; `--project` avoids the wait.
   log('waiting 5 min so the launch system sees the new project (its access cache lasts 300 s)');
   await sleep(LAUNCH_AUTH_CACHE_MS);
 }
 
+/** Returns the remaining credits to the lab and deletes the project, unless it must be kept. */
 async function giveBack(): Promise<void> {
   if (!results.projectId) return;
   if (inFlight().length > 0) {
@@ -819,7 +825,7 @@ async function main(): Promise<void> {
     log(
       `this machine's clock is ${(clockOffsetMs / 1000).toFixed(1)} s off the servers'; times are corrected`
     );
-  // The clock starts when the students do, not during setup.
+  // Set the start time now, so the setup time is not included.
   results.startedAt = now();
   if (DRY)
     results.notChecked.push(
@@ -846,7 +852,7 @@ async function main(): Promise<void> {
       : Promise.resolve(),
   ];
 
-  // Students arrive spread over the ramp, as a room does when told "start now".
+  // Spread the starts of the students over the ramp.
   const gap = USERS > 1 ? (RAMP_S * 1000) / (USERS - 1) : 0;
   await Promise.all(
     Array.from({ length: USERS }, (_, i) =>
@@ -867,7 +873,7 @@ async function main(): Promise<void> {
   }
   const lastEnd = now();
 
-  // Machines leave after the work does: keep watching them for a while.
+  // Machines stop later than the simulations, so keep watching for a while.
   if (aws && TAIL_MS > 0 && launched > 0) {
     log(`all settled; watching machines scale down for ${TAIL_MS / 60_000} min`);
     await sleep(TAIL_MS);

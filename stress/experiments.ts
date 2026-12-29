@@ -1,29 +1,32 @@
 /**
- * The three experiments of the UC3M handout (sessions 8 and 9), as the body the
- * web app posts to OBI-ONE's `circuit-simulation-scan-config-generate-grid`.
+ * The three experiments of the UC3M handout (sessions 8 and 9), as the request body that the web
+ * app sends to OBI-ONE's `circuit-simulation-scan-config-generate-grid`.
  *
- * Data, not code: a new experiment is one more entry in EXPERIMENTS. Every
- * list-valued field is a grid axis, and each grid point is one simulation, so
- * `simulations` must equal the product of the list lengths. `experiments.test.ts`
- * checks that.
+ * A field with a list of values is a grid axis, and each grid point is one simulation. So
+ * `simulations` must equal the product of the list lengths; `report.test.ts` checks this.
+ *
+ * To add an experiment, add an entry to EXPERIMENTS and its number to `ExperimentId`, then update
+ * the experiment numbers and `NAMES` in report.ts.
  */
 
+/** Number of an experiment in the handout. */
 export type ExperimentId = 1 | 2 | 3;
 
+/** One experiment: its circuit, and the form that a student fills in. */
 export type Experiment = {
   id: ExperimentId;
   name: string;
-  /** Searched by exact name in entitycore, as the Public tab does. */
+  /** Exact name of the public circuit, used to find it in entitycore. */
   circuit: string;
-  /** How many simulations Generate must write. */
+  /** Number of simulations that Generate must create. */
   simulations: number;
-  /** Everything but `info` and the circuit id, which the run fills in. */
+  /** Builds the request body, without `info`, which the stress run adds. */
   config: (circuitId: string, population: string) => Record<string, unknown>;
 };
 
 const ref = (dict: string, name: string) => ({ block_dict_name: dict, block_name: name });
 
-/** A neuron set of one or more node ids. The handout's "BY ID". */
+/** Builds a neuron set from node ids: the "BY ID" option of the handout. */
 const byId = (population: string, name: string, ids: number[]) => ({
   type: 'BiophysicalPopulationIDNeuronSet',
   population,
@@ -63,7 +66,7 @@ const regular = (start: number) => ({
   number_of_repetitions: 2,
 });
 
-/** The parts every experiment shares: an empty form, and voltage from every cell. */
+/** Builds the parts that all experiments share: an empty form that records every soma voltage. */
 function base(
   circuitId: string,
   length: number,
@@ -82,7 +85,7 @@ function base(
       random_seed: 1,
     },
     recordings: {
-      // A null neuron set is "All Biophysical Neurons", the handout's choice.
+      // Null means "All Biophysical Neurons", as in the handout.
       'Soma voltage': { type: 'SomaVoltageRecording', neuron_set: null, dt: 0.1 },
     },
     timestamps: {},
@@ -93,6 +96,7 @@ function base(
   };
 }
 
+/** The experiments by number. */
 export const EXPERIMENTS: Record<ExperimentId, Experiment> = {
   1: {
     id: 1,
@@ -159,7 +163,11 @@ export const EXPERIMENTS: Record<ExperimentId, Experiment> = {
   },
 };
 
-/** Grid size of a config: the product of the lengths of its list-valued leaves. */
+/**
+ * Returns the number of simulations a config creates: the product of its list lengths.
+ *
+ * `neuron_ids` is skipped, because a list of neuron ids is one value and not a grid axis.
+ */
 export function gridSize(value: unknown): number {
   if (Array.isArray(value)) return value.length;
   if (value && typeof value === 'object') {

@@ -1,12 +1,9 @@
 /**
- * The Whole brain simulation of the male CNS, start to finish, in one take.
+ * Film of the Whole brain simulation of the male CNS, from the circuit to the results.
  *
- * `video-recording.md` beside this file is the storyboard; each of its scenes
- * is one `test.step` here, named in the report. The path is the spec's own,
- * from `@fixtures/steps`; the tours, the renames and the callouts are the
- * film's. The demo was shot with the `circuit-morphologies` feature flag on,
- * so the film turns it on.
- * Run with `bun run test:video scenarios/workflows/simulate-whole-brain-male-cns`.
+ * `video-recording.md` beside this file is the storyboard. Each scene is one `test.step` here.
+ *
+ * Usage: `bun run test:video scenarios/workflows/simulate-whole-brain-male-cns`
  */
 
 import { openGroups } from '@fixtures/checks/campaign-output';
@@ -39,42 +36,48 @@ import type { Page } from '@playwright/test';
 
 import { entityCard, morphologiesSwitch, nodeTableFilter, raster, spikePlayer } from './locators';
 
-/** How the film is shot: each action held this long on screen. */
+/** Time each action stays on screen, in milliseconds. */
 const PACE = 2_000;
 test.use(film({ pace: PACE }));
 
-/** The flag the demo was shot with: morphologies for circuits past a small microcircuit. */
+/** Flag that the demo had on. It allows morphologies for more than a small microcircuit. */
 const MORPHOLOGIES_FLAG = 'circuit-morphologies';
 
-/** The scene draws on the main thread; its veil goes once it can answer a click. */
+/**
+ * Maximum time for the 3D scene to load, in milliseconds.
+ *
+ * Drawing blocks the main thread. The loading overlay disappears when the scene accepts clicks.
+ */
 const SCENE_READY_WITHIN = 90_000;
 
+/** Name of the spike file, which is the name of the population. */
 const SPIKES = 'drosophila';
 
 /**
- * Where the raster's plot starts inside its canvas: core-web-app's `MARGIN`
- * in `spike-viewer/renderer/axis-overlay.ts`. The stimulus marker sits on the
- * plot's top edge, within 18 px of it.
+ * Offset of the plot inside the raster canvas, in pixels.
+ *
+ * It copies `MARGIN` in `spike-viewer/renderer/axis-overlay.ts` of core-web-app. The stimulus
+ * marker is within 18 px of the top edge of the plot.
  */
 const PLOT_MARGIN = { top: 36, left: 56 };
 
-/** The demo's names for the blocks, in place of the ones the form gives. */
+/** Names from the demo that replace the default block names of the form. */
 const RENAMES = [
   { root: 'neuron_sets', from: 'Neuron set 0', to: 'front leg ppk 23' },
   { root: 'neuron_sets', from: 'Neuron set 1', to: 'fru dsx' },
   { root: 'stimuli', from: 'Stimulus 0', to: 'Front leg sine' },
 ];
 
-/** The demo's filters on the viewer's node table, one after the other. */
+/** Filters to apply to the node table of the viewer, in order. */
 const TABLE_FILTERS = [
   { column: 'Entry nerve', value: 'ProLN' },
   { column: 'Receptor type', value: 'putative_ppk23' },
 ];
 
-/** The courtship neurons the form records, shown on their own in the table. */
+/** Filter that keeps only the courtship neurons, the ones the form records. */
 const COURTSHIP_FILTER = { column: 'Fru dsx', value: 'coexpress_low' };
 
-/** The neuron opacity the demo dims the 3D player to, in percent. */
+/** Neuron opacity to set in the 3D player, in percent. */
 const DIMMED_OPACITY = 25;
 
 const fixture = loadSeed(import.meta.dir);
@@ -85,10 +88,10 @@ const circuitName = circuit.name;
 
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 
-// The pace is spent on every action, so the film's clock is the spec's plus the holds.
+// Each action also waits for the pace, so a film needs more time than its spec.
 test.describe.configure({ timeout: CAMPAIGN_TIMEOUT + 8 * 60_000 });
 
-/** Colours the cells three ways, shows the settings, and narrows the table twice. */
+/** Colours the cells three ways, opens the settings, then filters and selects rows in the table. */
 async function tourCircuitViewer(page: Page): Promise<void> {
   const viewer = circuitViewer(page);
   const table = nodeTableFilter(page.getByRole('tabpanel', { name: 'configuration' }));
@@ -101,7 +104,7 @@ async function tourCircuitViewer(page: Page): Promise<void> {
     await expect(viewer.colourBy).toContainText(colour);
   }
 
-  // The switch is there, but this point-neuron circuit has no morphologies to draw.
+  // Only checks that the switch is there: a circuit of point neurons has no morphologies.
   await clickUntil(viewer.settings, viewer.dialog);
   await expect(morphologiesSwitch(page)).toBeVisible();
   await page.keyboard.press('Escape');
@@ -121,7 +124,7 @@ async function tourCircuitViewer(page: Page): Promise<void> {
   await table.tickAll.click(NO_NAVIGATION);
   await expect(table.ticked).toHaveText(/^Nodes: [1-9][\d,]*\//);
 
-  // Showing every neuron again lets the ticks go as well.
+  // This also clears the row selection.
   await table.showAll.click(NO_NAVIGATION);
   await expect(table.selected).toBeHidden();
 
@@ -137,11 +140,7 @@ async function tourCircuitViewer(page: Page): Promise<void> {
   await expect(table.selected).toBeHidden();
 }
 
-/**
- * The raster of the spikes: zoomed into a window and back, ordered two ways,
- * two cells ticked and let go, the cells that fired kept, ordered by firing
- * rate, and the stimulus's details shown.
- */
+/** Shows the raster: zoom, order, the cells that fired, row selection and the stimulus card. */
 async function tourSpikes(page: Page): Promise<void> {
   const results = scanConfigResults(page);
   const { chart, fileView } = results;
@@ -171,7 +170,7 @@ async function tourSpikes(page: Page): Promise<void> {
   await expect(chart.spiking).toHaveAttribute('aria-pressed', 'true');
   await expect(fileView).toContainText(/\d+ of \d+ spikes/);
 
-  // Ticked among the cells that fired, so the raster shows their spikes.
+  // Selected after the "Spiking" filter, so the raster shows spikes for both cells.
   await chart.nodes.select(0).click(NO_NAVIGATION);
   await chart.nodes.select(1).click(NO_NAVIGATION);
   await expect(chart.nodes.selection).toHaveText(/^Nodes: 2\//);
@@ -183,12 +182,11 @@ async function tourSpikes(page: Page): Promise<void> {
   await chart.option('Firing rate (Hz)').click(NO_NAVIGATION);
   await expect(chart.orderBy).toContainText('Firing rate');
 
-  // The stimulus's marker is drawn, not written: it sits on the plot's top
-  // edge at the stimulus's start, 0 ms here, so at the plot's top-left corner.
-  // Its card comes up on hover.
+  // The stimulus marker is drawn on the canvas, so it has no element to locate. The stimulus
+  // starts at 0 ms, so its marker is at the top-left corner of the plot. Its card opens on hover.
   const corner = await plot.canvas.boundingBox();
   if (!corner) throw new Error('The raster has no size, so its stimulus cannot be pointed at.');
-  // Slid along the top edge, over the marker and its name, until the card comes up.
+  // Move along the top edge, over the marker and its name, until the card opens.
   const top = corner.y + PLOT_MARGIN.top + 9;
   for (let x = PLOT_MARGIN.left - 10; x <= PLOT_MARGIN.left + 90; x += 6) {
     await page.mouse.move(corner.x + x, top, { steps: 2 });
@@ -198,9 +196,8 @@ async function tourSpikes(page: Page): Promise<void> {
 }
 
 /**
- * The spike file's 3D player, as the demo walks it: the panel opened beside
- * the raster, the replay played, the raster column dragged shut so the scene
- * has the page, its settings opened, and the raster brought back.
+ * Shows the 3D player: plays the spikes, closes the raster column, sets the opacity, then opens
+ * the raster again.
  */
 async function tourSpikePlayer(page: Page): Promise<void> {
   const player = spikePlayer(page);
@@ -208,12 +205,12 @@ async function tourSpikePlayer(page: Page): Promise<void> {
   const { orderBy, spiking } = scanConfigResults(page).chart;
   const allCells = view.getByRole('button', { name: 'All', exact: true });
 
-  // The spike tour left only the cells that fired; the demo opens the player on all of them.
+  // `tourSpikes` left the "Spiking" filter on. The player must open with all the cells.
   await allCells.click(NO_NAVIGATION);
   await expect(spiking).toHaveAttribute('aria-pressed', 'false');
 
   await player.open.click(NO_NAVIGATION);
-  // The scene, and under it the firing rate of the population.
+  // The panel shows the scene, with the firing rate of the population under it.
   await expect(player.panel).not.toContainText(/neurons selected/);
   await expect(player.panel).toContainText('Rate (Hz)');
   await expect(sceneLoading(page)).toHaveCount(0, { timeout: SCENE_READY_WITHIN });
@@ -221,9 +218,8 @@ async function tourSpikePlayer(page: Page): Promise<void> {
   await player.play.click(NO_NAVIGATION);
   await expect(player.pause).toBeVisible();
 
-  // The rule between the columns is a bare grab bar, no role and no id: it
-  // sits just before the panel's edge, and dragging it to the left shuts the
-  // raster column into a bar.
+  // The divider between the columns has no role and no test id, so it is found by position, just
+  // left of the panel. Dragging it to the left closes the raster column into a bar.
   const edge = await player.panel.boundingBox();
   if (!edge) throw new Error('The 3D player panel has no size, so its rule cannot be dragged.');
   const y = edge.y + edge.height / 2;
@@ -231,17 +227,16 @@ async function tourSpikePlayer(page: Page): Promise<void> {
   await page.mouse.down();
   await page.mouse.move(8, y, { steps: 30 });
   await page.mouse.up();
-  // A shut column slides off the page and its bar fades in; both stay in the
-  // DOM, faded rather than hidden, so where the raster's controls are is what
-  // says which column is up.
+  // A closed column stays in the DOM and still counts as visible, so check its position in the
+  // viewport instead.
   await expect(orderBy).not.toBeInViewport();
   await expect(player.reopenRaster).toBeVisible();
 
   await clickUntil(player.settings, page.getByRole('dialog'));
   await expect(page.getByRole('dialog')).toContainText('Spike afterglow');
 
-  // One click on the slider's track, at the mark for the demo's opacity: the
-  // slider runs from 5% to 100% (core-web-app, viewer-controls-menu.tsx).
+  // Click the slider track at the target opacity. The slider goes from 5% to 100%
+  // (`viewer-controls-menu.tsx` in core-web-app).
   const track = await player.opacity.getByRole('slider').locator('..').boundingBox();
   if (!track) throw new Error('The opacity slider has no size, so it cannot be set.');
   await page.mouse.click(
@@ -255,7 +250,7 @@ async function tourSpikePlayer(page: Page): Promise<void> {
   await player.reopenRaster.click(NO_NAVIGATION);
   await expect(orderBy).toBeInViewport();
 
-  // The table keeps the cells that fired, and the scene follows it.
+  // The scene shows the same cells as the table.
   await spiking.click(NO_NAVIGATION);
   await expect(spiking).toHaveAttribute('aria-pressed', 'true');
   await expect(player.panel).toContainText(/of [\d,]+ neurons selected/);
@@ -301,8 +296,7 @@ test(
       const { selection } = fixture;
       await openEntityListing(page, selection);
 
-      // The spec's `chooseEntities`, taken apart so the camera can look closer
-      // between its steps. The seed names one circuit.
+      // The steps of `chooseEntities`, one by one, so the camera can move between them.
       await focusOn(page, entityListing(page).search);
       const row = await searchEntity(page, circuit);
       test.skip(row === null, `This project holds no "${circuitName}" to simulate.`);
@@ -328,10 +322,9 @@ test(
       await tourCircuitViewer(page);
     });
 
-    // Filling the form and running the simulations are one shared step, as in
-    // the spec: the renames go in between, before it generates. The seed holds
-    // one configuration; a second would find the button reading "New
-    // simulation campaign" and fail there: that path is not driven yet.
+    // `afterFill` renames the blocks before the campaign is generated. This supports one
+    // configuration only. After the first, the button reads "New simulation campaign", and
+    // `runCampaign` does not handle that.
     for (const configuration of fixture.cases) {
       await test.step(`Filling the form, and running the simulations: ${configuration.name}`, async () => {
         await callout(
@@ -350,7 +343,7 @@ test(
     }
 
     await test.step('The spikes', async () => {
-      // One status per simulation; the first is the one the campaign step followed.
+      // `first()`: each simulation has a status, and `runCampaign` followed the first one.
       await callout(
         page,
         scanConfigResults(page).coordinates.first().getByTestId('scan-config-status'),

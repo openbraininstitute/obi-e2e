@@ -16,7 +16,7 @@ voltage of the second is recorded for the whole run.
 The clamp's maximum amplitude is scanned over three values, so one campaign
 holds three simulations. Each one finished in under two minutes in the demo.
 
-The seed also says which deployments the workflow runs on, so no line here does.
+The `env` list in the seed says which deployments run this workflow.
 
 Launching prices the simulation first: the estimate is shown and has to be
 confirmed before anything starts.

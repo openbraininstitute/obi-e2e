@@ -1,4 +1,4 @@
-/** Small fetch wrapper. It returns a Result instead of throwing. */
+/** A small `fetch` wrapper that returns a `Result` instead of throwing. */
 
 import { Result } from 'better-result';
 
@@ -8,7 +8,11 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 
 type Options = RequestInit & { timeoutMs?: number };
 
-/** Fetches a URL. A non-2xx reply comes back as an HttpError. */
+/**
+ * Fetches a URL. A status outside 200-299 is returned as an `HttpError`.
+ *
+ * The default timeout is 15 s; set `timeoutMs` to change it.
+ */
 export async function request(
   url: string,
   options: Options = {}
@@ -33,7 +37,7 @@ export async function request(
   return Result.ok(value);
 }
 
-/** Fetches a URL and parses the JSON body. */
+/** Fetches a URL and parses the JSON body. Invalid JSON is returned as a `ParseError`. */
 export async function requestJson<T>(
   url: string,
   options: Options = {}

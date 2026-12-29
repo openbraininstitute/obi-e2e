@@ -1,15 +1,19 @@
 import type { Page } from '@playwright/test';
 
-/** One legal page: where it lives, how it opens, and how its sections begin. */
+/** Expected content of one legal page. */
 export type LegalPage = {
+  /** Path of the page, without the leading slash. */
   slug: 'terms' | 'privacy' | 'financing';
   heading: string;
   intro: RegExp;
+  /** Accessible name of the button under the introduction. */
   next: string;
   firstSection: string;
+  /** Number of numbered sections. */
   sections: number;
 };
 
+/** The terms and conditions page. */
 export const TERMS: LegalPage = {
   slug: 'terms',
   heading: 'Terms and conditions - Platform',
@@ -19,6 +23,7 @@ export const TERMS: LegalPage = {
   sections: 11,
 };
 
+/** The privacy policy page. */
 export const PRIVACY: LegalPage = {
   slug: 'privacy',
   heading: 'Privacy policy',
@@ -28,6 +33,7 @@ export const PRIVACY: LegalPage = {
   sections: 13,
 };
 
+/** The financing policy page. */
 export const FINANCING: LegalPage = {
   slug: 'financing',
   heading: 'Financing policy',
@@ -37,13 +43,14 @@ export const FINANCING: LegalPage = {
   sections: 6,
 };
 
+/** Locators of one legal page. */
 export function legalLocators(page: Page, legal: LegalPage) {
   return {
     heading: page.getByTestId(`landing-${legal.slug}-hero-heading`),
-    // The hero's own description: the financing policy repeats its opening line in the body.
+    // Only the description in the hero: the financing policy repeats this line in its body.
     intro: page.locator('[data-information-description]').filter({ hasText: legal.intro }),
     next: page.getByTestId(`landing-${legal.slug}-hero-next`),
-    // Unnumbered headings ("Background", "Miscellaneous") frame the numbered ones.
+    // Only numbered headings: the page also has some without a number, such as "Background".
     sections: page.getByRole('heading', { level: 1, name: /^\d+\.\s/ }),
   };
 }

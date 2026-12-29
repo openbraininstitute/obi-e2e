@@ -1,6 +1,5 @@
-# `bun test` runs the unit tests next to the code they cover: the CI scripts and
-# the fixture loaders. The Playwright scenarios are also `*.spec.ts`, but they
-# need Playwright's own runner, so `bun run test:unit` names its roots instead of
-# letting Bun walk the whole repository.
+# Limits a plain `bun test` to scripts/. Without this, Bun would also pick up the Playwright
+# `*.spec.ts` files, which need Playwright's runner. `bun run test:unit` lists all folders that
+# hold unit tests.
 [test]
 root = "scripts"

@@ -3,15 +3,16 @@ import { expect, type Page } from '@playwright/test';
 
 import { NO_NAVIGATION } from '../interactions';
 
-/** Toggles the column chooser shows: one per column, plus "Select all". */
+/** Returns how many toggles the column chooser shows: one per column, plus "Select all". */
 export function toggleCount(shown: string[], hidden: string[]): number {
   return shown.length + hidden.length + 1;
 }
 
 /**
- * Turns one column on or off. Retried, because a click landing while the table
- * is restoring its layout is dropped. Each attempt reads the table again, so a
- * click that did land is never undone.
+ * Shows or hides one column of the listing.
+ *
+ * Retried because the table ignores a click while it restores its layout. Each attempt reads the
+ * table first, so it never undoes a click that worked.
  */
 export async function setColumn(page: Page, column: string, shown: boolean): Promise<void> {
   const listing = entityListing(page);

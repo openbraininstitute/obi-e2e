@@ -1,38 +1,34 @@
 import type { Page } from '@playwright/test';
 
 /**
- * The categories the Workflows page offers, by the name it gives each.
+ * Categories of the Workflows page, by the key the app uses.
  *
- * Not `validate`: core-web-app #2034 put it behind the `emodel-validation`
- * feature flag, off by default.
+ * `validate` is missing because the `emodel-validation` feature flag hides it by default.
  */
 export const CATEGORIES = ['build', 'simulate', 'extract', 'process', 'optimize'] as const;
 
+/** One category of the Workflows page. */
 export type Category = (typeof CATEGORIES)[number];
 
 /**
- * The models each category works with: what the card is called, and the type it
- * stands for.
+ * Cards that each category offers: the label of the card and its workflow type.
  *
- * Matched by type rather than by label, because several cards read the same —
- * "Single neuron" heads both the ME-model and the ME-model circuit.
- *
- * `formerly` is the type a deployment that has not caught up still offers.
+ * Tests find a card by type, because several cards have the same label: "Single neuron" is the
+ * label of both the ME-model and the ME-model circuit. `formerly` is the type that deployments
+ * with an older web app still use.
  */
 export const TYPES: Record<
   'build' | 'simulate',
   readonly { label: string; type: string; formerly?: string }[]
 > = {
   build: [
-    // core-web-app #1993 gave the ion channel build a campaign type of its own.
-    // Drop `formerly` once production has it.
+    // Remove `formerly` when production has the new type (core-web-app #1993).
     {
       label: 'Ion channel',
       type: 'ion-channel-build-campaign',
       formerly: 'ion-channel-modeling-campaign',
     },
-    // core-web-app #2015 moved the single neuron build into the scan-config
-    // editor, under a campaign type of its own. Drop `formerly` once production has it.
+    // Remove `formerly` when production has the new type (core-web-app #2015).
     { label: 'Single neuron', type: 'memodel-build-campaign', formerly: 'memodel' },
     {
       label: 'Electron microscopy circuit',
@@ -45,7 +41,7 @@ export const TYPES: Record<
   ],
 };
 
-/** The columns the activity table shows, in order. */
+/** Column names of the activity table, in order. */
 export const ACTIVITY_COLUMNS = [
   'Name',
   'Category',
@@ -56,6 +52,7 @@ export const ACTIVITY_COLUMNS = [
   'Actions',
 ] as const;
 
+/** Locators of the activity table on the Workflows page. */
 export function activityTable(page: Page) {
   const table = page.getByTestId('workflow-activities-table');
 

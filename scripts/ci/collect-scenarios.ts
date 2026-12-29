@@ -3,15 +3,11 @@
 /**
  * Copies the scenario of every failed test into the report.
  *
- * A spec is the mechanics; its `scenario.md` is what the test was supposed to
- * prove, and reading a failure without it means opening the repository at the
- * right commit. Only the scenarios that failed are copied, so this stays a few
- * kilobytes next to a report that no longer carries videos or traces.
+ * `scenario.md` says what the test must prove, so a reader of the report needs it beside the
+ * failure. Only failed scenarios are copied, which keeps the report small.
  *
- * It also writes `scenarios.json`, mapping each failing spec to the scenario
- * copied for it. The dashboard shows that scenario in a drawer, and resolving
- * "the nearest scenario.md at or above this spec" needs the file system — which
- * a page fetching over HTTP does not have.
+ * Also writes `scenarios.json`, which maps each failed spec to its scenario. The dashboard reads
+ * this file because it cannot search the file system for the nearest `scenario.md`.
  *
  * Usage: bun scripts/ci/collect-scenarios.ts <results.json> [reportDir]
  */
@@ -24,7 +20,7 @@ import { collectFailures } from './summarize-results';
 const SCENARIO = 'scenario.md';
 const INDEX = 'scenarios.json';
 
-/** The scenario beside a spec, or the nearest one above it. */
+/** Returns the `scenario.md` beside a spec, or the nearest one above it. */
 function scenarioFor(specFile: string): string | null {
   let dir = path.dirname(specFile);
 
@@ -49,7 +45,7 @@ async function main(): Promise<void> {
 
   const failed = collectFailures(report.suites);
 
-  /** Spec file to the scenario that covers it. Several specs can share one. */
+  // Spec file to its scenario. Several specs can share one scenario.
   const bySpec = new Map<string, string>();
 
   for (const failure of failed) {
@@ -63,7 +59,7 @@ async function main(): Promise<void> {
   }
 
   for (const scenario of new Set(bySpec.values())) {
-    // The path already begins with `scenarios/`, so it lands unnested under the report.
+    // The path starts with `scenarios/`, so the report keeps the repository's folders.
     const target = path.join(reportDir, scenario);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.copyFileSync(scenario, target);

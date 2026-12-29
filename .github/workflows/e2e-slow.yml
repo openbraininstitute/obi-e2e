@@ -1,16 +1,9 @@
-# Campaigns that take much longer than the regular suite's hour: a microcircuit
-# simulation, a two-hour extraction. They are tagged `@slow`, and only
-# `--project=slow` defines the project that runs them, so they run here on their
-# own and the regular results do not wait for them.
+# Runs the campaigns that take much longer than the regular suite, such as a microcircuit
+# simulation. They are tagged `@slow`, and only `--project=slow` runs them.
 #
-# A campaign is followed until it ends. The tests stop waiting five hours after
-# the run started, so the report is written before GitHub ends the job at six.
-#
-# It has no trigger of its own. `e2e.yml` starts it for every run that includes
-# the slow suite — the 08:00 Zurich schedule, a merge to this repository's main,
-# a web-app release, a manual run with `slow` ticked — and hands it that run's
-# key, so both suites post into one Teams thread and publish into one report
-# folder. Started here by hand, with no key, it is a run of its own.
+# e2e.yml starts this workflow for every run that includes the slow suite. It passes the run's key,
+# so both suites share one Teams thread and one report folder. Started by hand without a key, it is
+# a separate run. See README.md.
 name: E2E (slow)
 
 on:
@@ -61,22 +54,21 @@ permissions:
 jobs:
   run:
     runs-on: ubuntu-latest
-    # The GitHub maximum for a hosted job. A campaign that cannot finish inside
-    # it is not followed from a browser at all — see docs/workflow-tests.md.
+    # The GitHub maximum. The tests stop waiting for a campaign five hours after the run started, so
+    # the report is written before GitHub ends the job. See docs/workflow-tests.md.
     timeout-minutes: 360
     permissions:
       contents: read
-      # To cancel this run when the build under it changes, to start the run
-      # for the new build, and to find the run that tests it.
+      # To cancel this run when the build changes, and to start or find the run for the new build.
       actions: write
     outputs:
-      # `publish` needs it, and job env does not cross jobs.
+      # For `publish`: other jobs cannot read this job's environment.
       thread_key: ${{ steps.identity.outputs.key }}
     env:
       CI: 'true'
       E2E_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
       E2E_ENVIRONMENT: ${{ inputs.environment }}
-      # The deployment behind the target: the preview is the staging backend.
+      # The backend behind the target. The preview uses the staging backend.
       E2E_ENV: ${{ inputs.environment == 'production' && 'production' || 'staging' }}
       E2E_BASE_URL: >-
         ${{ inputs.environment == 'production' && vars.PRODUCTION_APP_URI
@@ -93,16 +85,15 @@ jobs:
             || secrets.LAB_ID_STAGING }}
       E2E_SLOW_PROJECT_CREDITS: ${{ vars.E2E_SLOW_PROJECT_CREDITS }}
       PLAYWRIGHT_BROWSER: chromium
-      # Reported as what started the run, not as the dispatch that relayed it.
+      # What started the run. This workflow's own event is always `workflow_dispatch`.
       E2E_EVENT: ${{ inputs.event || github.event_name }}
       E2E_RELEASE: ${{ inputs.release }}
       E2E_RELEASE_URL: ${{ inputs.release_url }}
       E2E_RELEASE_COMMIT: ${{ inputs.release_commit }}
-      # A run restarted on a new build runs both suites, like the one it replaces.
+      # A run restarted on a new build includes both suites, like the run it replaces.
       E2E_RESTART_SLOW: 'true'
     steps:
-      # The key `e2e.yml` handed over, or, for a run started here by hand, one of
-      # its own in the same shape.
+      # Uses the key from `e2e.yml`. Started by hand, it creates a key in the same format.
       - name: Run identity
         id: identity
         env:
@@ -120,8 +111,7 @@ jobs:
             echo "E2E_STARTED=$STARTED UTC"
           } >> "$GITHUB_ENV"
 
-      # The same branch as the regular suite: `main` for the preview, `release`
-      # for staging and production (see e2e.yml).
+      # The same branch as the regular suite. See e2e.yml.
       - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.environment == 'preview' && github.sha || 'release' }}
@@ -134,8 +124,8 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
-      # This suite's own start, a minute after the regular suite's: each one
-      # compares against the build it began on. See scripts/ci/app-version.ts.
+      # Each suite notes the build at its own start, because the two do not start at the same time.
+      # See scripts/ci/app-version.ts.
       - name: Note the build under test
         run: echo "E2E_APP_VERSION=$(bun scripts/ci/app-version.ts note)" >> "$GITHUB_ENV"
 
@@ -154,8 +144,7 @@ jobs:
           : "${E2E_BASE_URL:?No URL for ${E2E_ENVIRONMENT}: set the repository variable}"
           bun run preflight
 
-      # In the background, for as long as the campaigns run. Hours of them make
-      # a release landing mid-run likely; the regular suite does the same.
+      # Runs in the background during the campaigns. A new build cancels the run, as in e2e.yml.
       - name: Watch the build under test
         env:
           GH_TOKEN: ${{ github.token }}
@@ -182,8 +171,7 @@ jobs:
         if: always()
         run: cat test-results/summary.md >> "$GITHUB_STEP_SUMMARY"
 
-      # Same as the regular suite: without this the dashboard has no scenario to
-      # open beside a slow failure, which is the half of a run it explains least.
+      # The dashboard shows these scenarios next to the slow failures.
       - name: Collect the scenarios that failed
         if: always()
         run: bun scripts/ci/collect-scenarios.ts test-results/results.json playwright-report
@@ -198,8 +186,8 @@ jobs:
             test-results/
           retention-days: 5
 
-      # The same as the regular suite. Both suites of a run see a move and both
-      # stop; the run for the new build is started once, by whichever is first.
+      # The same as in e2e.yml. Both suites stop when the build changes, and only the first one
+      # starts the run for the new build.
       - name: Check why the run stopped
         id: stopped
         if: cancelled()
@@ -226,10 +214,8 @@ jobs:
           MS_TEAMS_WEBHOOK_URI: ${{ secrets.MS_TEAMS_WEBHOOK_URI }}
           TEAMS_LAYOUT: thread
           E2E_REPORT_URL: ${{ steps.report.outputs.artifact-url }}
-          # TEAMS_THREAD_KEY and E2E_STARTED were written by the first step,
-          # E2E_RELEASE is in the job's environment. E2E_SUITE names the badge
-          # this call adds. No announce here, so started on its own this call
-          # opens the thread — hence the suite list, used only in that case.
+          # E2E_SUITE names the badge this call adds to the parent card. E2E_SUITES is used only
+          # when this workflow was started by hand, because this call then creates the thread.
           E2E_SUITE: Slow
           E2E_SUITES: slow
           TEAMS_ALERT_MENTIONS: ${{ vars.TEAMS_ALERT_MENTIONS }}
@@ -238,17 +224,13 @@ jobs:
 
   publish:
     needs: run
-    # `always()` has to be in here. An `if:` with no status function is silently
-    # ANDed with `success()`, so this job skipped itself on the first failing run
-    # it saw — exactly the run whose report people wanted. The rest filters out a
-    # cancellation: a cancelled run uploads no artifact for the download step to
-    # find. A run that finished, pass or fail, has one.
+    # `always()` is required. Without a status function GitHub adds `success()`, and this job would
+    # skip every failed run. A cancelled run is not published.
     if: always() && (needs.run.result == 'success' || needs.run.result == 'failure')
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    # No checkout and no bun: this job clones the published branch itself and
-    # runs nothing from the repository.
+    # No checkout: this job runs nothing from the repository.
     steps:
       - uses: actions/download-artifact@v5
         with:
@@ -275,13 +257,12 @@ jobs:
             fi
             mkdir -p _site/runs
 
-            # The folder this run's key names. Whichever suite publishes first
-            # opens it; newest first, for a key a re-run left on two folders.
+            # The suite that publishes first creates the folder. The other one finds it by the key.
+            # A re-run can leave the key in two folders, so the newest folder is used.
             folder=$(grep -lx "$THREAD_KEY" _site/runs/*/thread-key 2>/dev/null |
               sort -r | head -1 | cut -d/ -f3 || true)
 
-            # Started on its own, or the regular suite has not published yet: open
-            # the folder here, named the way it would have been.
+            # No folder yet: create it, with the same name format as e2e.yml.
             if [ -z "$folder" ]; then
               stamp="$(date -u +%F-%Hh%M)-$ENVIRONMENT"
               folder=$stamp
@@ -297,9 +278,8 @@ jobs:
             cp artifact/test-results/summary.json "_site/runs/$folder/slow/summary.json"
             touch _site/.nojekyll
 
-            # No sweep and no history here: this job only adds to a folder, and the
-            # regular suite's publish owns both. runs.json is rewritten because the
-            # fallback above can have created a folder nothing else knows about.
+            # e2e.yml deletes old runs and writes history.json. This job updates runs.json because
+            # it may have created a folder.
             ls -1 _site/runs | sort -r | jq -Rn '[inputs]' > _site/runs.json
 
             cd _site
@@ -309,9 +289,8 @@ jobs:
               commit -qm "E2E slow results — $folder"
           }
 
-          # No lock, the same as the regular suite's publish: the lease refuses a
-          # push onto a branch that moved since the clone, and the fold starts
-          # again from a fresh one.
+          # No lock, as in e2e.yml: when another run published after the clone, the push is refused
+          # and the loop tries again.
           for attempt in 1 2 3 4 5 6 7 8; do
             fold
             if git push -q --force-with-lease="gh-pages:$base" "$remote" HEAD:refs/heads/gh-pages; then

@@ -20,13 +20,13 @@ describe('stress', () => {
   test('percentile and peak concurrency', () => {
     expect(percentile([5, 1, 3, 2, 4], 50)).toBe(3);
     expect(percentile([], 95)).toBeUndefined();
-    // Rounded once: 4 min 59.6 s is "5 min", never "4 min 60 s".
+    // Rounds only once: 4 min 59.6 s is "5 min", not "4 min 60 s".
     expect(duration(299_600)).toBe('5 min');
     expect(duration(147_000)).toBe('2 min 27 s');
     expect(normalise('Job 01a1ea74-a1ac-7278-8135-38d2dae922c0 failed at 17:01:38')).toBe(
       'Job <id> failed at <time>'
     );
-    // Two overlap, the third starts as the first ends: peak is 2, not 3.
+    // Two overlap, and the third starts when the first ends, so the peak is 2.
     expect(
       peakConcurrent([
         { from: 0, to: 10 },

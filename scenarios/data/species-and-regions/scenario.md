@@ -3,11 +3,11 @@
 The Data page and every listing share a species picker and a brain region
 hierarchy. Both narrow what the listing shows.
 
-Only Human, Mouse and Rat have a brain atlas. The rest have a single region, so
-there is nothing to navigate and choosing a region does nothing.
+Only Human, Mouse and Rat have a brain atlas. The other species have a single
+region, so there is nothing to navigate, and choosing a region changes nothing.
 
-The species picker is remembered for the user, not for the tab, so a test that
-changes it puts it back.
+The app saves the chosen species per user, not per tab, so these tests run one
+at a time.
 
 User: authenticated
 

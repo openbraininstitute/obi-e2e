@@ -4,22 +4,20 @@ The Brain region simulation workflow, under Simulate on the Workflows page.
 obi-one describes the form, and the seed fills it in, following obi-one's own
 circuit simulation example: a neuron set, a clamp on it, and a recording of it.
 
-The scenario is on hold, and the spec says so at the top. Its case is marked
-`slow` in the seed, so it belongs to the slow job rather than the nightly suite;
-the skip comes off when someone asks for the workflow back. The steps below are
-still current and nothing here needs rewriting.
+The spec skips this scenario while the workflow is on hold. The seed marks its
+case `slow`, so it belongs to the slow job, not the nightly suite. Remove the
+skip when the workflow is needed again. The steps below are still correct.
 
-The workflow sits behind a feature flag, which the seed names. The flag is set
-before the page loads, because the hub renders the card disabled otherwise.
+The workflow is behind a feature flag, named in the seed. The test sets the flag
+before the page loads, because the hub disables the card without it.
 
-A whole region is priced past two hundred thousand credits a run, several times
-what the virtual lab holds, so no run of it can be started here at all. This
-scenario covers the form and the generated campaign and stops with the launch
-button offered but unpressed. Nothing here says what a run produces, because
-none is started.
+One run of a whole region costs more than 200,000 credits, several times what
+the virtual lab holds. So this scenario fills the form, generates the campaign,
+and stops at the launch button without pressing it. It says nothing about the
+outputs of a run, because no run starts.
 
-The seed says so too, with `launch: false` on the configuration. It also says
-which deployments the workflow runs on, so no line here does.
+The seed sets `launch: false` on the configuration for this reason. The `env`
+list in the seed says which deployments run this workflow.
 
 User: credits
 Seed: seed.json

@@ -1,10 +1,10 @@
 # Project credits
 
-What the lab and the project hold, what has been spent, and the two ways to put
-more in.
+The credits of the lab and the project, what has been spent, and the two ways to
+add more.
 
-Buying and transferring credits move real money, so these tests read the page
-and leave the balances alone.
+Buying and transferring credits move real money, so these tests only read the
+page.
 
 User: authenticated
 

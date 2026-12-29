@@ -1,18 +1,20 @@
-/** The seed each scenario keeps beside its spec, read and checked. */
+/** Loads and validates the seed file that each scenario keeps next to its spec. */
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import { DEPLOYMENT_ENVS, type DeploymentEnv, deploymentEnv } from '../run/env';
 
-/** One workflow: how to reach it, what to select, and its configurations. */
+/** One seed file: a workflow, the entity to select for it, and the configurations to run. */
 export type ScanConfigFixture = {
   name: string;
   activity: ScanConfigActivity;
+  /** The deployments that offer this workflow. Empty when none does yet. */
   env: DeploymentEnv[];
   workflow: {
     label: string;
     type: string;
+    /** False when the workflow launches without a dialog that shows the cost. Defaults to true. */
     confirmsCost?: boolean;
   };
   schemaName: string;
@@ -23,81 +25,80 @@ export type ScanConfigFixture = {
   cases: ScanConfigCase[];
 };
 
+/** One configuration of a workflow, and what the test expects from it. */
 export type ScanConfigCase = {
   name: string;
   /**
-   * What this case picks: the seed's own selection, or, when the case names an
-   * `entity`, that one entity in its place. A seed can then run one workflow on
-   * several circuits, each case with the results its own circuit gives.
+   * What this case selects: its own `entity` when the seed gives one, else the seed's selection.
+   *
+   * This lets one seed run the same workflow on several circuits.
    */
   selection: ScanConfigSelection;
-  /** A run too long for the nightly suite. It runs in the slow job instead. */
+  /** True for a run that is too long for the regular suite. It runs in the slow job. */
   slow?: boolean;
   /**
-   * Set false for a campaign that is generated and read but never started.
+   * False for a campaign that is generated and checked but never launched.
    *
-   * A simulation the lab cannot afford still has a form worth covering: the
-   * case runs to the point where the launch button is offered and stops there,
-   * so the workflow keeps its test without the launch that would be refused.
+   * Use it for a run the lab cannot afford: the test stops when the launch button is available.
    */
   launch?: boolean;
+  /** The values to enter, by root element of the form. */
   config: Record<string, unknown>;
   expect: {
+    /** Number of coordinates (runs) the campaign generates. */
     coordinateCount: number;
     /**
-     * Credits the cost dialog totals before the launch is confirmed, as a
-     * whole number the dialog prints. Left out, the cost is confirmed unread.
+     * Total credits the cost dialog shows, as a whole number. When unset, the cost is not checked.
      */
     cost?: number;
     /**
-     * Words the notice must hold when the service refuses the launch, as it
-     * does for an extraction too large to run. The campaign then never starts,
-     * so a refused case names nothing it completed.
+     * Text the notice must contain when the service refuses the launch, for example because an
+     * extraction is too large. Such a case cannot have `completed`.
      */
     refused?: string;
+    /** The files each coordinate holds before the launch. */
     generated?: ScanConfigFiles;
     /**
-     * What each coordinate holds once its run finished, in the order the
-     * results tab lists them, which is the order of the scanned values. A seed
-     * may give one object instead of a list: the first coordinate's. Left out
-     * when the run is too long to sit through: it only has to start.
+     * What each coordinate holds after its run, in the order of the results tab (the order of the
+     * scanned values).
+     *
+     * A seed can give one object instead of a list: it describes the first coordinate. When unset,
+     * the test checks only that the run starts.
      */
     completed?: ScanConfigCompleted[];
   };
 };
 
-/** What a finished run holds, and how long it is given to get there. */
+/** What a finished run holds, and how long it is expected to take. */
 export type ScanConfigCompleted = ScanConfigFiles & {
   /**
-   * Minutes the run is expected to take, from a run somebody watched.
+   * Expected duration in minutes, measured on a real run.
    *
-   * Not a limit: a run that takes longer and ends well passes, and the report
-   * calls it slow. Left out, a case is expected to take what its kind does,
-   * fifteen minutes or, for a `slow` one, four hours.
+   * This is not a limit: a longer run that succeeds passes, and the report marks it as slow.
+   * Defaults to 15 minutes, or 4 hours for a `slow` case.
    */
   within?: number;
   /**
-   * The nodes the registered circuit holds, by population type, as its nodes
-   * table counts them: `{ "biophysical": 520, "point_process": 1789 }`.
+   * Number of nodes in the registered circuit, by population type, such as
+   * `{ "biophysical": 520, "point_process": 1789 }`.
    */
   populations?: Record<string, number>;
-  /**
-   * Every node population the registered circuit holds, by name, whatever its
-   * type: the virtual ones carry the names that tell them apart.
-   */
+  /** Names of all node populations in the registered circuit, virtual ones included. */
   populationNames?: string[];
-  /** What the registered circuit came from, as its details page names them. */
+  /** The circuits the registered circuit was derived from, as its details page names them. */
   provenance?: ScanConfigProvenance;
 };
 
 /**
- * A derived circuit's root, the circuit its ancestry starts from, and its
- * parent, the one it was derived from directly.
+ * The origin of a derived circuit: `root` is the first circuit of its ancestry, and `parent` is the
+ * one it was derived from directly.
  */
 export type ScanConfigProvenance = { root: string; parent: string };
 
+/** Where an entity is listed: among the public ones or in the project. */
 export type ScanConfigScope = 'public' | 'project';
 
+/** The input and output files of one coordinate, and what opening some of them shows. */
 export type ScanConfigFiles = {
   inputs: string[];
   outputs: string[];
@@ -105,8 +106,8 @@ export type ScanConfigFiles = {
 };
 
 /**
- * What opening one file shows: the text a pane holds, or, for the entity a run
- * registered, the properties its card reads out.
+ * What opening one file shows: the texts in its pane, or the properties on the card of a registered
+ * entity.
  */
 export type ScanConfigView = string[] | Record<string, string>;
 
@@ -115,16 +116,15 @@ type SelectionBase = {
 };
 
 /**
- * One entity a seed picks. The name is what a user types into the search; the
- * id, this deployment's copy of it, settles which row the search meant.
+ * One entity a seed selects. The test searches by `name`, and `id` identifies the right row.
  *
- * A seed gives the id as one string, or as `{ "staging": …, "production": … }`
- * where the two deployments hold different copies (nbS1 does). Only an entity
- * the run itself registers, picked from the project, has no id before the run:
- * the spec passes the one it read.
+ * In the seed file, `id` is one string, or `{ "staging": …, "production": … }` when each deployment
+ * has its own copy. Only an entity that the run itself registers has no id in the seed: the spec
+ * passes the id it read.
  */
 export type ScanConfigEntity = { name: string; id?: string };
 
+/** What to select before the editor opens: nothing, one entity, or several. */
 export type ScanConfigSelection =
   | { mode: 'none' }
   | (SelectionBase & { mode: 'single'; entities: [ScanConfigEntity] })
@@ -134,6 +134,7 @@ export type ScanConfigSelection =
       prerequisite?: string;
     });
 
+/** The workflow activities the editor supports. */
 export const SCAN_CONFIG_ACTIVITIES = [
   'build',
   'simulate',
@@ -141,25 +142,25 @@ export const SCAN_CONFIG_ACTIVITIES = [
   'process',
   'optimize',
 ] as const;
+/** One of {@link SCAN_CONFIG_ACTIVITIES}. */
 export type ScanConfigActivity = (typeof SCAN_CONFIG_ACTIVITIES)[number];
 
 /**
- * A scenario folder keeps its seed beside its spec, under this name.
+ * Default name of the seed file in a scenario folder.
  *
- * A case that drives a second workflow — the extraction an optimization aims
- * at, the simulation of what a build registered — names its own file beside
- * this one with a case-level `Seed:`, so the folder still stands alone.
+ * A case that runs a second workflow names another file in the same folder with a case-level
+ * `Seed:`.
  */
 export const SEED_NAME = 'seed.json';
 
 const SCENARIOS_DIR = path.resolve(import.meta.dirname, '..', '..', 'scenarios');
 
-/** Whether this workflow runs on the deployment under test. */
+/** Whether this workflow is available on the deployment under test. */
 export function runsOnThisDeployment(fixture: ScanConfigFixture): boolean {
   return fixture.env.includes(deploymentEnv());
 }
 
-/** The skip message for a workflow this deployment does not offer. */
+/** Returns the skip message for a workflow this deployment does not offer. */
 export function notDeployedHere(fixture: ScanConfigFixture): string {
   if (fixture.env.length === 0) {
     return `"${fixture.workflow.label}" runs on no deployment yet: its fixture names none.`;
@@ -171,7 +172,7 @@ export function notDeployedHere(fixture: ScanConfigFixture): string {
   );
 }
 
-/** Every seed under the scenarios, at any depth: each JSON file there is one. */
+/** Lists the paths of all seed files: every JSON file under `scenarios/`, at any depth. */
 export function seedFiles(): string[] {
   return fs
     .readdirSync(SCENARIOS_DIR, { recursive: true })
@@ -184,8 +185,11 @@ export function seedFiles(): string[] {
 }
 
 /**
- * A seed beside a spec. A spec passes its own `import.meta.dir`, and a file
- * name only when a case names one other than `seed.json`.
+ * Loads and validates a seed file.
+ *
+ * @param folder - Folder of the spec, usually `import.meta.dir`.
+ * @param name - File name, only when the case does not use the default one.
+ * @throws When the file is not a valid seed.
  */
 export function loadSeed(folder: string, name: string = SEED_NAME): ScanConfigFixture {
   const file = path.join(folder, name);
@@ -193,7 +197,12 @@ export function loadSeed(folder: string, name: string = SEED_NAME): ScanConfigFi
   return parseScanConfigFixture(raw, path.relative(process.cwd(), file));
 }
 
-/** Reads a fixture, and fails naming the field that is wrong. */
+/**
+ * Validates the content of a seed file and returns it as a fixture.
+ *
+ * @param source - Name of the file, used in error messages.
+ * @throws On the first invalid field. The message names the field.
+ */
 export function parseScanConfigFixture(value: unknown, source: string): ScanConfigFixture {
   const fail = (message: string): never => {
     throw new Error(`${source}: ${message}`);
@@ -309,7 +318,7 @@ export function parseScanConfigFixture(value: unknown, source: string): ScanConf
 type TextReader = (value: unknown, at: string) => string;
 type ObjectReader = (value: unknown, at: string) => Record<string, unknown>;
 
-/** One entity of a selection, `{ name, id }`, with the id of this deployment's copy. */
+/** Reads one `{ name, id }` entity and keeps the id for this deployment. */
 function parseEntity(
   value: unknown,
   at: string,
@@ -341,7 +350,7 @@ function parseEntity(
   return { name, id: ids[deploymentEnv()] as string };
 }
 
-/** The seed's selection, or the one entity a case picks in its place. */
+/** Returns the seed's selection, with its entity replaced when the case names its own. */
 function caseSelection(
   entity: unknown,
   seed: ScanConfigSelection,
@@ -351,7 +360,7 @@ function caseSelection(
   object: ObjectReader
 ): ScanConfigSelection {
   if (entity === undefined) return seed;
-  // A multiple pick takes a list, and a case that wants a different list is a seed of its own.
+  // A case cannot replace a list of entities. A different list needs its own seed file.
   if (seed.mode !== 'single') {
     fail(`${at}.entity replaces a single pick, but selection.mode is "${seed.mode}"`);
   }
@@ -458,7 +467,9 @@ function parseRequires(
   return { featureFlag: flag as string };
 }
 
-/** One coordinate's finished run, or a list of them, one per coordinate. */
+/**
+ * Reads `completed`: one object for the first coordinate, or a list with one entry per coordinate.
+ */
 function parseCompletedList(
   value: unknown,
   coordinateCount: number,
@@ -474,7 +485,7 @@ function parseCompletedList(
   return value.map((entry, index) => parseCompleted(entry, `${at}[${index}]`, fail));
 }
 
-/** The files a finished run holds, and the minutes it is expected to take. */
+/** Reads what one finished run holds, and its expected duration. */
 function parseCompleted(
   value: unknown,
   at: string,
@@ -557,7 +568,7 @@ function parseFiles(value: unknown, at: string, fail: (message: string) => never
   };
 }
 
-/** A pane holds text; an entity card reads out properties. */
+/** Reads one view: a list of texts for a pane, or an object of properties for an entity card. */
 function parseView(value: unknown, at: string, fail: (message: string) => never): ScanConfigView {
   if (Array.isArray(value)) return parseFileNames(value, at, fail);
 
@@ -590,9 +601,12 @@ function parseFileNames(value: unknown, at: string, fail: (message: string) => n
 }
 
 /**
- * A count the seed says the card of the entity a coordinate's finished run
- * registered reads, such as its "Number of neurons", as a number. The card groups digits
- * as "30'190", so the apostrophes and commas are dropped before reading it.
+ * Reads a count, such as "Number of neurons", from the entity card the seed expects.
+ *
+ * The card groups digits, as in "30'190", so apostrophes and commas are removed first.
+ *
+ * @param coordinate - Index of the coordinate, from 0.
+ * @throws When no card has this label, or its value is not a whole number.
  */
 export function cardCount(configuration: ScanConfigCase, label: string, coordinate = 0): number {
   const cards = Object.values(configuration.expect.completed?.[coordinate]?.views ?? {}).filter(
@@ -604,14 +618,19 @@ export function cardCount(configuration: ScanConfigCase, label: string, coordina
   }
   const digits = shown.replaceAll(/['’,]/g, '');
   const count = Number(digits);
-  // A blank value reads as 0 to Number(), so only digits make a count.
+  // `Number('')` is 0, so check that the text contains only digits.
   if (!/^\d+$/.test(digits)) {
     throw new Error(`"${configuration.name}": "${label}" reads "${shown}", which is no count.`);
   }
   return count;
 }
 
-/** What one coordinate of the case completes, the first by default. */
+/**
+ * Returns what the seed expects from one finished coordinate.
+ *
+ * @param coordinate - Index of the coordinate, from 0.
+ * @throws When the seed describes no run for this coordinate.
+ */
 export function completedRun(configuration: ScanConfigCase, coordinate = 0): ScanConfigCompleted {
   const run = configuration.expect.completed?.[coordinate];
   if (!run) {
@@ -621,10 +640,10 @@ export function completedRun(configuration: ScanConfigCase, coordinate = 0): Sca
 }
 
 /**
- * The function a spec reads each circuit expectation through. The shared
- * campaign steps read none of them: they check the circuit's own pages, which
- * a spec opens at the point that suits it. So a seed naming one needs a spec
- * beside it that calls its reader, or it would be accepted and never checked.
+ * The function a spec must call to check each circuit expectation.
+ *
+ * The shared campaign steps do not check these fields, because they need the circuit's own pages. A
+ * unit test uses this map to find fields that a seed sets but no spec checks.
  */
 export const CIRCUIT_EXPECTATION_READERS = {
   populations: 'expectedPopulations',
@@ -634,7 +653,11 @@ export const CIRCUIT_EXPECTATION_READERS = {
 
 type CircuitExpectation = keyof typeof CIRCUIT_EXPECTATION_READERS;
 
-/** The nodes per population type the seed says a coordinate's circuit holds. */
+/**
+ * Returns the expected number of nodes per population type for one coordinate's circuit.
+ *
+ * @throws When the seed gives none.
+ */
 export function expectedPopulations(
   configuration: ScanConfigCase,
   coordinate = 0
@@ -644,7 +667,11 @@ export function expectedPopulations(
   return populations;
 }
 
-/** Every population, by name, the seed says a coordinate's circuit holds. */
+/**
+ * Returns the expected names of all populations in one coordinate's circuit.
+ *
+ * @throws When the seed gives none.
+ */
 export function expectedPopulationNames(configuration: ScanConfigCase, coordinate = 0): string[] {
   const { populationNames } = completedRun(configuration, coordinate);
   if (!populationNames) {
@@ -654,8 +681,9 @@ export function expectedPopulationNames(configuration: ScanConfigCase, coordinat
 }
 
 /**
- * Each circuit expectation a seed names that none of `specSources` reads, as
- * `<case>: <field>`. Empty when every one is read.
+ * Lists the circuit expectations that a seed sets but no spec reads, as `<case>: <field>`.
+ *
+ * @param specSources - Source code of the specs next to the seed.
  */
 export function unreadCircuitExpectations(
   fixture: ScanConfigFixture,

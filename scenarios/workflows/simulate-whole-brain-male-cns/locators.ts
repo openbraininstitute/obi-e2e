@@ -1,17 +1,18 @@
-/** What only this scenario addresses. */
+/** Locators that only this scenario uses. */
 
 import type { Locator, Page } from '@playwright/test';
 
 /**
- * The switch in the circuit viewer's settings that draws the cells as
- * morphologies. Offered only with the `circuit-morphologies` feature flag, and
- * disabled until obi-one has built the circuit's morphology pack.
+ * The switch in the viewer settings that draws the cells as morphologies.
+ *
+ * The app shows it only with the `circuit-morphologies` feature flag, and disables it until
+ * obi-one has built the morphology pack of the circuit.
  */
 export function morphologiesSwitch(page: Page): Locator {
   return page.getByTestId('viewer-toggle-morphologies');
 }
 
-/** The card a listing row opens on the Data page. */
+/** Locators of the card that opens when a listing row is clicked on the Data page. */
 export function entityCard(page: Page) {
   return {
     card: page.getByTestId('mini-viewer'),
@@ -21,10 +22,12 @@ export function entityCard(page: Page) {
 }
 
 /**
- * The circuit viewer's node table: each column's filter, a list of values to
- * tick. The table is an AG grid; a header carries no test id, so it is found by
- * its words, and its filter button by its label. The open filter is a popup of
- * its own, with a search box, "Clear", and one checkbox per value.
+ * Locators of the column filters in the node table of the circuit viewer.
+ *
+ * The table is an AG Grid without test ids on its headers, so a column is found by its text. An
+ * open filter is a popup outside the table, with a search box, "Clear" and one checkbox per value.
+ *
+ * @param scope - The element that contains the table.
  */
 export function nodeTableFilter(scope: Locator) {
   const page = scope.page();
@@ -38,9 +41,9 @@ export function nodeTableFilter(scope: Locator) {
     search: page.getByPlaceholder('Search…'),
     clear: page.getByRole('button', { name: 'Clear', exact: true }),
     value: (value: string): Locator => page.getByRole('checkbox', { name: value, exact: true }),
-    /** What the scene says it shows, once the table holds fewer than every neuron. */
+    /** The count of neurons in the scene, shown when a filter hides some neurons. */
     selected: page.getByText(/of [\d,]+ neurons selected/),
-    /** The header box that ticks every row the table shows. */
+    /** The header checkbox that selects every row in the table. */
     tickAll: scope.getByRole('button', { name: 'Tick every row' }),
     ticked: scope.getByText(/^Nodes: [\d,]+\/[\d,]+ selected/),
     showAll: page.getByRole('button', { name: 'Show every neuron again' }),
@@ -48,11 +51,10 @@ export function nodeTableFilter(scope: Locator) {
 }
 
 /**
- * The spike file's 3D player and statistics, in the panel beside the results.
+ * Locators of the 3D player and statistics panel of a spike file.
  *
- * core-web-app gives none of it a test id yet. The panel is marked with
- * `data-results-side-panel`; the button that opens it is named by the panes
- * it holds, and the bar a shut column leaves is labelled "Open …".
+ * Most of it has no test id yet, so the panel is found by its `data-results-side-panel` attribute
+ * and the buttons by their names.
  */
 export function spikePlayer(page: Page) {
   const panel = page.locator('[data-results-side-panel]');
@@ -60,30 +62,31 @@ export function spikePlayer(page: Page) {
   return {
     open: page.getByRole('button', { name: '3D Player · Statistics', exact: true }),
     panel,
-    /** The panel's viewer settings: opacity, soma size and spike afterglow. */
+    /** The button that opens the viewer settings: opacity, soma size and spike afterglow. */
     settings: panel.getByTestId('viewer-settings'),
-    /** In the open settings: an antd slider from 5% to 100%, with its value written beside its label. */
+    /** The opacity slider in the open settings, from 5% to 100%. Its value is beside its label. */
     opacity: page.getByTestId('viewer-slider-neuron-opacity'),
-    /** The scene's own play button, which reads "Pause" while the replay runs. */
+    /** The play button of the scene. Its name is "Pause" while the replay runs. */
     play: panel.getByRole('button', { name: 'Play', exact: true }),
     pause: panel.getByRole('button', { name: 'Pause', exact: true }),
-    /** The bar the raster column leaves once it is shut. */
+    /** The bar that replaces the raster column when it is closed. */
     reopenRaster: page.getByRole('button', { name: 'Open Raster and Neuron Table' }),
   };
 }
 
 /**
- * The raster of a spike file: the canvas it draws on, the chip a zoom window
- * shows ("21.8–160.6 ms · 59,230 cells"), and a stimulus's card. The canvas
- * has no test id or role; it is the first one in the pane.
+ * Locators of the raster plot of a spike file.
+ *
+ * @param view - The pane that shows the open file.
  */
 export function raster(view: Locator) {
   return {
-    // The first canvas: the axes, the size of the whole raster. The renderer
-    // adds the plot's own canvases after it.
+    // `first()`: the canvas has no test id or role. The first one draws the axes and covers the
+    // whole raster, and the renderer adds the plot canvases after it.
     canvas: view.locator('canvas').first(),
+    /** The label of a zoom window, such as "21.8–160.6 ms · 59,230 cells". */
     zoomWindow: view.getByText(/ms · [\d,]+ cells/),
-    /** The card a stimulus marker shows on hover. */
+    /** The card that opens when the mouse is over a stimulus marker. */
     stimulusCard: view.page().getByText('Click to set the raster to this window'),
   };
 }

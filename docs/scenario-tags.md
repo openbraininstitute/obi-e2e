@@ -1,15 +1,12 @@
-# Who runs a scenario
+# Users, tags and deployments
 
-Every test needs to know one thing before it starts: **who is signed in.**
-
-You say it once, in plain English, at the top of the scenario:
+Every test must declare who is signed in. You declare it at the top of the scenario:
 
 ```text
 User: authenticated
 ```
 
-The spec then carries the matching constant, and that is what the test runner
-reads:
+The spec carries the matching constant, and Playwright uses it to select the test:
 
 ```ts
 import { AUTHENTICATED } from '@fixtures/tags';
@@ -17,88 +14,77 @@ import { AUTHENTICATED } from '@fixtures/tags';
 test('See the Morphology table', { tag: AUTHENTICATED }, async ({ page }) => {
 ```
 
-`casebook skeleton` writes that constant for you from the `User:` line, so the
-two never drift apart.
+`bun run casebook skeleton` writes the constant for you from the `User:` line.
 
-## The users
+## Users
 
-| `User:`         | Constant        | Signed in as                                         |
-| --------------- | --------------- | ---------------------------------------------------- |
-| `visitor`       | `VISITOR`       | nobody                                               |
-| `authenticated` | `AUTHENTICATED` | the primary user, in their existing lab              |
-| `credits`       | `CREDITS`       | the same, and it launches something the lab pays for |
-| `onboarding`    | `ONBOARDING`    | the second user, who owns nothing: signing up        |
+| `User:`         | Constant        | Signed in as                                                      |
+| --------------- | --------------- | ----------------------------------------------------------------- |
+| `visitor`       | `VISITOR`       | nobody                                                            |
+| `authenticated` | `AUTHENTICATED` | the primary user, inside the project created for this run         |
+| `credits`       | `CREDITS`       | the same user, in a test that launches something the project pays |
+| `onboarding`    | `ONBOARDING`    | the second user, who owns nothing yet                             |
 
-**A test with no user never runs.** No project picks it up and nothing warns
-you, which is why `casebook` treats a missing `User:` as an error.
+**A test with no user never runs.** No Playwright project selects it, and nothing warns you. This is
+why the checker treats a missing `User:` line as an error.
 
-## How to choose
+## Choose a user
 
-1. Can a signed-out visitor see this page? → **visitor**
-2. Is it signing up, or the pages a brand new user meets? → **onboarding**
-3. Does it launch something the project pays for? → **credits**
-4. Otherwise → **authenticated**
+Take the first line that applies:
 
-Whether a test only looks or also writes is not part of this. It said nothing
-about which project ran the test, and a label that has to be kept true by hand
-goes stale the first time someone adds a click.
+1. A signed-out visitor can see the page: **visitor**.
+2. The test covers sign-up, or the pages a new user meets: **onboarding**.
+3. The test launches something the project pays for: **credits**.
+4. Anything else: **authenticated**.
 
-## What the constants become
+## Tags
 
-A constant is just a list of `@` labels. `CREDITS` is
-`['@private', '@credits']`.
+Each constant is a list of tags. `CREDITS` is `['@private', '@credits']`.
 
-| Label         | Means                                                     |
+| Tag           | Meaning                                                   |
 | ------------- | --------------------------------------------------------- |
 | `@public`     | run signed out                                            |
 | `@private`    | run as the primary user                                   |
 | `@onboarding` | run as the onboarding user                                |
 | `@credits`    | the test spends credits, so it waits for a funded project |
+| `@slow`       | the test is too long for the regular suite                |
 | `@staging`    | run on staging **only**                                   |
 | `@production` | run on production **only**                                |
 
-`@credits` is carried on top of `@private`: the same user, waiting for a funded
-project. The `private` project leaves those tests out and the `credits` project
-picks them up, so a lab with no money loses only the tests that need it.
+[playwright.config.ts](../playwright.config.ts) turns these tags into Playwright projects. The
+`private` project leaves out `@credits` tests and the `credits` project runs them. If the lab has no
+credits, only those tests are skipped.
 
-Playwright reserves none of these words. They mean something only because
-[playwright.config.ts](../playwright.config.ts) turns each one into a project.
+Specs do not write `@slow` by hand. It comes from `"slow": true` in a seed. See
+[workflow-tests.md](workflow-tests.md).
 
 ## Deployments
 
-**Every test runs on both deployments unless it says otherwise.** That is what
-you want nearly every time. Add `@staging` or `@production` only for a test that
-genuinely cannot run on the other one.
+**Every test runs on staging and production by default.** Add `@staging` or `@production` only when a
+test cannot run on the other one.
 
-A workflow test says nothing about deployments. Its seed does:
+A workflow test does not use these tags. Its seed lists the deployments that offer the workflow:
 
 ```jsonc
 { "activity": "build", "env": ["staging", "production"] }
 ```
 
-An empty `env` means the workflow runs nowhere yet. Which deployments offer a
-workflow is a fact about the release, not about the test, so it belongs beside
-the configuration. See [workflow-tests.md](workflow-tests.md).
+An empty `env` means that the workflow runs nowhere yet.
 
-## Running a subset
+## Run a subset
 
 ```bash
-bun run test --grep @credits           # only the tests that spend
-bun run test --grep-invert @credits    # everything that does not
-bun run test scenarios/site            # a path, which never goes stale
-```
-
-Which deployment a run targets comes from `E2E_BASE_URL`:
-
-```bash
-E2E_BASE_URL=https://www.openbraininstitute.org bun run test
+bun run test --grep @credits           # only the tests that spend credits
+bun run test --grep-invert @credits    # everything else
+bun run test scenarios/site            # one folder
+E2E_ENV=production bun run test        # another deployment
 ```
 
 ## Common mistakes
 
-| Mistake                                       | What happens                              |
-| --------------------------------------------- | ----------------------------------------- |
-| No `User:` line                               | `casebook` refuses the file               |
-| A tag written without `@`                     | Playwright refuses to start               |
-| `@staging` added out of caution               | the test never guards production again    |
-| `User: authenticated` on a test that launches | it runs before the credit check and fails |
+| Mistake                                       | Result                                        |
+| --------------------------------------------- | --------------------------------------------- |
+| No `User:` line                               | the checker reports an error                  |
+| A tag written without `@`                     | Playwright refuses to start                   |
+| `@staging` added as a precaution              | the test no longer protects production        |
+| `User: authenticated` on a test that launches | it runs before the credit check, and it fails |

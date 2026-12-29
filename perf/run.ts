@@ -1,13 +1,13 @@
 #!/usr/bin/env bun
 
 /**
- * Audits the marketing site with Lighthouse CI: the home page, and every page
- * it links to on the same host outside the app.
+ * Audits the marketing site with Lighthouse CI: the home page, and every page it links to on the
+ * same host, outside the app.
  *
  * Usage: bun perf/run.ts [baseUrl] [lhci flags…]
- *   bun run perf                                      staging, or E2E_BASE_URL
- *   E2E_ENV=production bun run perf                   production
- *   bun run perf --collect.numberOfRuns=1             a quick look, one run per page
+ *   bun run perf                             staging, or E2E_BASE_URL
+ *   E2E_ENV=production bun run perf          production
+ *   bun run perf --collect.numberOfRuns=1    quick check, one run per page
  *
  * Run it from the repository root: the config writes to perf/report.
  */
@@ -16,17 +16,21 @@ import * as path from 'node:path';
 
 import { baseURL } from '@fixtures/run/env';
 
-/** Pinned, so a Lighthouse upgrade never moves the numbers unnoticed. */
+/** Lighthouse CI version. Pinned, so that an upgrade cannot change the scores unnoticed. */
 export const LHCI = '@lhci/cli@0.15.1';
 
-/** Paths that belong to the app, not to the marketing site. */
+/** Path prefixes that belong to the app or its files, not to the marketing site. */
 const NOT_MARKETING = ['/app', '/api', '/_next'];
 
 function underAppPath(pathname: string): boolean {
   return NOT_MARKETING.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
-/** The pages to audit: the base URL itself, and the same-host pages it links to. */
+/**
+ * Returns the pages to audit, sorted: the home page, and the pages in `hrefs` on the same host.
+ *
+ * Leaves out app paths and links to files. Pages that differ only by query or hash count once.
+ */
 export function marketingPages(base: string, hrefs: string[]): string[] {
   const origin = new URL(base).origin;
   const pages = new Set([`${origin}/`]);
@@ -47,7 +51,11 @@ export function marketingPages(base: string, hrefs: string[]): string[] {
   return [...pages].toSorted();
 }
 
-/** Fetches the home page and reads the links off it. */
+/**
+ * Fetches the home page and returns the pages it links to, ready to audit.
+ *
+ * @throws When the page does not load or has no links to other pages.
+ */
 export async function discoverPages(base: string): Promise<string[]> {
   const response = await fetch(base);
   if (!response.ok) throw new Error(`GET ${base} answered ${response.status}.`);

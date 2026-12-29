@@ -1,5 +1,5 @@
-# Format, lint, types and the unit tests, on every pull request. The suite itself
-# runs against staging on a schedule, not here — see e2e.yml.
+# Checks format, lint, types and unit tests on every pull request, and on pushes to `main` and
+# `release`. The end-to-end tests run in e2e.yml.
 name: Check
 
 on:

@@ -2,11 +2,11 @@
 
 User: onboarding
 
-The onboarding auth setup performs the real sign-in before these browser cases
-run. The first case verifies that an authenticated onboarding session can enter
-the application after visiting the public home and login routes. A user with no
-virtual lab is met by the first-run wizard instead; the onboarding user goes
-through it, and the run removes the lab it created afterwards.
+The onboarding auth setup signs the user in before these cases run. The first
+case checks that this session can enter the application after visiting the
+public home and login routes. A user with no virtual lab sees the first-run
+wizard instead. The onboarding user completes it, and the run removes the lab
+afterwards.
 
 ## Onboarding user reaches the authenticated application after opening the home page
 

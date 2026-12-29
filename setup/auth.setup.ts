@@ -15,16 +15,12 @@ for (const role of ROLES) {
 
     await signIn(page, role);
 
-    /*
-     * A tour covers the page it introduces with an overlay that takes every
-     * click. The server remembers per user whether it was dismissed, so a user
-     * someone once clicked through never sees it and a fresh one always does:
-     * production failed a hundred tests that staging passed. Dismissing them
-     * here gives every deployment the same page.
-     *
-     * One at a time: the server rewrites the user's whole preference record on
-     * each call, so parallel calls overwrite each other and some tours stay on.
-     */
+    // A product tour covers the page with an overlay that blocks every click. The server stores per
+    // user whether a tour was dismissed, so a new user always sees it. Dismiss them all here, so
+    // every deployment shows the same page.
+    //
+    // Send one call at a time: each call rewrites the user's whole preference record, so parallel
+    // calls overwrite each other.
     const api = new VirtualLabApi(await accessToken(role));
     for (const tour of TOURS) await api.dismissTour(tour);
   });

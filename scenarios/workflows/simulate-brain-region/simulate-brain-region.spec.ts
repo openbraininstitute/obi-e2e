@@ -14,12 +14,8 @@ const words = scanConfigWords[fixture.activity];
 
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 
-/*
- * Quarantined for the time being. The case is marked `slow` in its seed, so it
- * belongs to the slow job rather than the nightly suite; it is held back there
- * until someone asks for it again. Delete this line to bring it back — the
- * scenario underneath it is unchanged.
- */
+// Skipped while the workflow is on hold. Delete this line to run the scenario again, in the slow
+// job (the seed marks the case `slow`).
 test.skip(true, 'Quarantined: Brain region simulation is on hold.');
 
 test.describe.configure({ timeout: CAMPAIGN_TIMEOUT });
@@ -27,9 +23,9 @@ test.describe.configure({ timeout: CAMPAIGN_TIMEOUT });
 type Workspace = { labId: string; projectId: string };
 
 /**
- * Turns the feature on, opens the hub and picks the circuit, leaving the form
- * open. The flag is set before the first load, because the hub renders the card
- * disabled otherwise.
+ * Turns on the feature flag, starts the workflow and picks the circuit. The form stays open.
+ *
+ * The flag must be set before the hub loads, or the card is disabled.
  */
 async function openEditor(
   page: Page,

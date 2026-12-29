@@ -1,7 +1,8 @@
-/** The filter popover of a listing column. */
+/** Locators of a listing column's filter popover. */
 
 import type { Locator, Page } from '@playwright/test';
 
+/** Returns the locators of the filter popover: its trigger, its fields and its buttons. */
 export function columnFilter(page: Page) {
   const panel = page.getByTestId('column-filter-panel').or(page.getByRole('dialog'));
 
@@ -39,9 +40,10 @@ export function columnFilter(page: Page) {
   };
 }
 
+/** What a filter offers: a list of options, a number range, a text to match, or one choice. */
 export type FilterKind = 'facet' | 'range' | 'value' | 'choice';
 
-/** Which kind of filter the open panel shows. */
+/** Returns the kind of filter the open panel shows. */
 export async function filterKind(panel: Locator): Promise<FilterKind> {
   const has = async (id: string, fallback: Locator): Promise<boolean> =>
     (await panel.getByTestId(id).count()) > 0 || (await fallback.count()) > 0;

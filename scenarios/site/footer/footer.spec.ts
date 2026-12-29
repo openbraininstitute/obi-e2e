@@ -7,7 +7,7 @@ import { FOOTER_LINKS, siteFooter, SOCIAL_ACCOUNTS } from './locators';
 
 const ADDRESS = 'e2e@example.com';
 
-/** The home page has no footer; the Features page is the first that does. */
+/** The tests start here because the home page has no footer. */
 const START = SITE_PAGES.Features.path;
 
 test.describe('Site footer', () => {

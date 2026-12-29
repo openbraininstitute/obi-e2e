@@ -1,6 +1,6 @@
 /**
- * Runs the collector against a throwaway tree, because what it has to get right
- * is the file system: which scenario covers a spec, and where both land.
+ * Runs the script in a temporary folder, because its behaviour depends on real files: which
+ * scenario covers a spec, and where the copies go.
  */
 
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
@@ -18,7 +18,7 @@ function write(file: string, body: string): void {
   fs.writeFileSync(target, body);
 }
 
-/** One failing spec and one passing one, in the shape Playwright writes. */
+/** Builds a results file with one test per spec, in the shape Playwright writes. */
 function results(specs: { file: string; failed: boolean }[]): string {
   return JSON.stringify({
     suites: specs.map((spec) => ({

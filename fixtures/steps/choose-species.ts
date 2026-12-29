@@ -4,34 +4,22 @@ import { expect, type Page } from '@playwright/test';
 import { NO_NAVIGATION } from '../interactions';
 
 /**
- * Picks a species in the atlas selector.
+ * Picks a species in the atlas selector, and waits until the selector shows it.
  *
- * Every step waits on the state it needs, and nothing is retried by hand. The
- * selector is a skeleton with no test id while hierarchies load, so the first
- * wait is for the real control; choosing a species starts that load again, so
- * the last wait is for the control to come back wearing the new name. An open
- * list is closed before the trigger is pressed: Radix parks pointer events
- * off the page while its list is open, so a trigger pressed under an open list
- * is "intercepted" by <html> for as long as anyone cares to retry — a nightly
- * spent forty-five seconds a test doing exactly that.
+ * While the hierarchies load, the selector is a skeleton with no test id. Picking a species starts
+ * that load again, so this waits for the real control before and after the pick.
  */
 export async function chooseSpecies(page: Page, name: SpeciesChoice): Promise<void> {
   const controls = atlas(page);
-  /*
-   * `includeHidden`, because an open Radix list marks everything outside its
-   * portal aria-hidden — the trigger included — and a role query stops seeing
-   * it the moment the click succeeds.
-   */
+  // `includeHidden` is needed because an open Radix list sets aria-hidden on everything outside it,
+  // including this trigger.
   const trigger = controls.speciesSelector.getByRole('combobox', { includeHidden: true });
 
   await expect(trigger).toBeEnabled();
 
-  /*
-   * Asked again when the selector did not follow. Choosing a species rewrites
-   * the URL, and a pick made while that navigation is in flight is dropped
-   * silently. Each pass closes whatever is open first, so this is not the
-   * livelock that clicking a trigger under an open list used to cause.
-   */
+  // Retried because picking a species rewrites the URL, and the app ignores a pick made during that
+  // navigation. Each attempt closes an open list first: Radix blocks pointer events on the page
+  // while its list is open, so a click on the trigger would never succeed.
   await expect(async () => {
     if ((await trigger.getAttribute('aria-expanded')) === 'true') {
       await page.keyboard.press('Escape');

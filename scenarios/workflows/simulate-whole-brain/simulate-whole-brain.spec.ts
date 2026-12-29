@@ -14,17 +14,13 @@ const words = scanConfigWords[fixture.activity];
 
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 
-/*
- * Quarantined for the time being. The case is marked `slow` in its seed, so it
- * belongs to the slow job rather than the nightly suite; it is held back there
- * until someone asks for it again. Delete this line to bring it back — the
- * scenario underneath it is unchanged.
- */
+// Skipped while the workflow is on hold. Delete this line to run the scenario again, in the slow
+// job (the seed marks the case `slow`).
 test.skip(true, 'Quarantined: Whole brain simulation is on hold.');
 
 test.describe.configure({ timeout: CAMPAIGN_TIMEOUT });
 
-/** Starts the workflow and picks the circuit, leaving the form open. */
+/** Starts the workflow and picks the circuit. The form stays open. */
 async function openEditor(page: Page, selection = fixture.selection): Promise<void> {
   await startWorkflow(page, fixture.activity, fixture.workflow);
 

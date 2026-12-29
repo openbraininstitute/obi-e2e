@@ -29,8 +29,7 @@ test.describe('Workflow activities', () => {
     async ({ page }) => {
       const filters = activityFilters(page);
 
-      // core-web-app #1968 took Extract out from behind its feature flag; a
-      // deployment older than that (staging, until it catches up) offers five.
+      // Deployments older than core-web-app #1968 hide Extract behind a feature flag.
       const extract = workflowsHub(page).category('extract');
       await expect(workflowsHub(page).category('build')).toBeVisible();
       test.skip(
@@ -89,7 +88,7 @@ test.describe('Workflow activities', () => {
   test('An activity offers what can be done with it', { tag: AUTHENTICATED }, async ({ page }) => {
     const filters = activityFilters(page);
 
-    // The table heads itself with two rows, so an entry is a row holding cells.
+    // The table has two header rows, so count only the rows with cells.
     const entries = filters.table.getByRole('row').filter({ has: page.getByRole('gridcell') });
     const count = await entries.count();
     test.skip(count === 0, 'This project has launched nothing, so there is no activity to act on.');

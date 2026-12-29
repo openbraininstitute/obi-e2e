@@ -15,7 +15,7 @@ test.describe('Project credits', () => {
   test('See what the lab and the project hold', { tag: AUTHENTICATED }, async ({ page }) => {
     const view = credits(page);
 
-    // Both figures arrive after the page does, so the assertion waits for them.
+    // Both amounts load after the page. The assertions wait for them.
     await expect(view.panel).toHaveText(balanceOf('Virtual lab credits'));
     await expect(view.panel).toHaveText(balanceOf('Project credits'));
   });
@@ -31,8 +31,7 @@ test.describe('Project credits', () => {
   test('Pricing opens the public plans in a new tab', { tag: AUTHENTICATED }, async ({ page }) => {
     const view = credits(page);
 
-    // The button is rendered before React listens to it, and a click then opens
-    // nothing: click again until a tab comes up.
+    // The page can ignore a click before React attaches its handlers, so click until a tab opens.
     let plans: Page | undefined;
     await expect(async () => {
       const opened = page.waitForEvent('popup', { timeout: 3_000 });
@@ -60,10 +59,7 @@ test.describe('Project credits', () => {
     }
     await expect(view.history).toContainText(COST_COLUMN);
 
-    /*
-     * A project that has just been created has spent nothing, so it has no
-     * history to show — the columns above are all there is to check.
-     */
+    // A new project has spent nothing, so its history has no rows to check.
     const entries = await view.entries.count();
     test.skip(entries === 0, 'This project has spent nothing yet, so its history is empty.');
 

@@ -1,22 +1,22 @@
 # Electron microscopy circuit build
 
 The Electron microscopy circuit build workflow, under Build on the Workflows
-page. obi-one describes the form, and the seed fills it in, starting from a
-morphology derived from an electron microscopy dense reconstruction dataset.
+page. obi-one describes the form, and the seed fills it in. The build starts
+from a morphology derived from an electron microscopy dense reconstruction
+dataset.
 
-No deployment holds such a morphology, public or otherwise: one is registered
-by the EM mesh skeletonization workflow, which derives it from the dataset. So
-the test first skeletonizes the MICrONS mesh the second seed names, into the
-project, and only then starts the build. The browse step opens the "Project"
-tab, picks the dataset first and the morphology under it: obi-one names the
-morphology after the mesh's id and describes it by the neuron's, which is what
-the seed searches for.
+No deployment holds such a morphology, so the test makes one first. It runs the
+EM mesh skeletonization workflow in the project, on the MICrONS mesh named in
+`skeletonization.json`, and then starts the build. The browse step opens the
+"Project" tab and picks the dataset, then the morphology under it. obi-one names
+the morphology after the id of the mesh, and writes the id of the neuron in its
+description. The seed searches for the id of the neuron.
 
 The seed marks the case slow: the skeletonization alone costs about 900
-credits and seven to nine minutes, more than a nightly project spares, so the
-chain runs in the slow job, whose project needs at least 1 000 credits
-(`E2E_SLOW_PROJECT_CREDITS`). The build itself takes under two minutes and one
-credit. Measured on main.preview on 27 Oct 2026, 8.4 minutes end to end.
+credits and takes seven to nine minutes, more than a nightly project can spare.
+So the case runs in the slow job, whose project needs at least 1 000 credits
+(`E2E_SLOW_PROJECT_CREDITS`). The build itself takes under two minutes and costs
+one credit.
 
 Launching prices the build first: the estimate is shown and has to be confirmed
 before anything starts.

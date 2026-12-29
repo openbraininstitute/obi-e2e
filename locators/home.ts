@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-/** Each entry of the section menu, and the headline of the screen it opens, in order. */
+/** The entries of the section menu, in order, each with the headline of the screen it opens. */
 export const SECTIONS = [
   ['Virtual Labs', 'Bring your research together'],
   ['Explore', 'Find data for your next discovery'],
@@ -12,17 +12,16 @@ export const SECTIONS = [
   ['Get Started', 'Start your next discovery'],
 ] as const;
 
-/*
- * The landing page carries no test ids yet, so it is addressed by role and name.
- * The names are its own visible words, which the scenario quotes.
+/**
+ * Returns the locators of the landing page.
+ *
+ * The page has no test ids yet, so these use roles and the visible text, which the scenario quotes.
  */
 export function homeLocators(page: Page) {
   const sectionMenu = page.getByRole('navigation', { name: 'Platform sections' });
 
-  /*
-   * The heading box itself has no size: each line is laid out on its own, so
-   * the heading is found by name and the lines are what is seen.
-   */
+  // The heading's own box has no size, because each line is laid out separately. Find the heading
+  // by name, and check visibility on `headlineLines`.
   const headline = page.getByRole('heading', {
     name: 'Explore, Build and Simulate Digital Brain Models.',
     level: 1,
@@ -37,23 +36,18 @@ export function homeLocators(page: Page) {
     tryItNow: page.getByRole('link', { name: 'Try it now' }),
     freeOffer: page.getByText('Start free · 100 credits included'),
 
-    /*
-     * The hero sets `data-ready` once its script runs: the server sends
-     * "false", and a click before then lands on a page nobody listens to.
-     */
+    // The server sends `data-ready="false"`, and the page's script sets it to "true". The page
+    // ignores clicks before that.
     ready: page.locator('[data-tile-landing][data-ready="true"]'),
 
     sectionMenu,
-    // "See what you can do" sits in the same menu but starts the tour, it is no section.
+    // "See what you can do" is in the same menu, but it starts the tour and is not a section.
     sectionEntries: sectionMenu.getByRole('button').filter({ hasNotText: 'See what you can do' }),
     sectionEntry: (name: string) => sectionMenu.getByRole('button', { name, exact: true }),
     seeWhatYouCanDo: page.getByRole('button', { name: 'See what you can do' }),
 
-    /*
-     * Every screen stays in the page, slid aside and inert, so a headline counts
-     * as visible whether its screen shows or not. Whether it is in the window is
-     * what says the screen is showing.
-     */
+    // Every screen stays mounted and counts as visible, even when it is moved aside. To check which
+    // one shows, test whether its headline is in the viewport.
     screen: (title: string) => page.getByRole('heading', { name: title, exact: true, level: 1 }),
     nextScreen: page.getByRole('button', { name: 'Next screen' }),
     previousScreen: page.getByRole('button', { name: 'Previous screen' }),

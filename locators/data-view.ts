@@ -1,9 +1,10 @@
-/** The entity view page and its mini viewer. */
+/** Locators of an entity's details page and its mini viewer. */
 
 import type { Page } from '@playwright/test';
 
 import { SHOWN, untilTestId } from './helpers';
 
+/** Property labels that cannot be derived from the field name. */
 const PROPERTY_LABELS: Record<string, string> = {
   mtype: 'M Type',
   etype: 'E Type',
@@ -12,12 +13,14 @@ const PROPERTY_LABELS: Record<string, string> = {
   temperature_celsius: 'Temperature',
 };
 
+/** Returns a pattern for a property's label. It ignores case and punctuation between words. */
 function propertyLabel(field: string): RegExp {
   const label = PROPERTY_LABELS[field] ?? field.replaceAll(/([a-z0-9])([A-Z])/g, '$1 $2');
   const parts = label.match(/[a-z]+|[0-9]+/gi) ?? [label];
   return new RegExp(`^${parts.join('[^a-z0-9]*')}`, 'i');
 }
 
+/** Returns the locators of the details page and the mini viewer. */
 export function dataView(page: Page) {
   const mini = page.getByTestId('mini-viewer');
   const actions = page.getByTestId('data-view-actions');
@@ -26,10 +29,10 @@ export function dataView(page: Page) {
     close: page.getByTitle('Close', { exact: true }),
     breadcrumbLink: (name: string) => page.getByRole('link', { name, exact: true }),
 
-    /** The action menu of the left panel, on the entity's own page. */
+    /** The action menu in the left panel of the entity's own page. */
     actions,
     copyId: actions.getByTestId('data-view-action-copy-id'),
-    /** In the "Start workflow" box above the menu since core-web-app #2037. */
+    /** Since core-web-app #2037 it is in the "Start workflow" box above the menu. */
     simulate: page.getByTestId('data-view-action-simulate').filter(SHOWN),
     download: actions.getByTestId('data-view-action-download'),
     delete: actions.getByTestId('data-view-action-delete'),
@@ -51,20 +54,17 @@ export function dataView(page: Page) {
 }
 
 /**
- * Where a circuit's details page says what it came from: the "Root circuit"
- * among its Overview's details, and its "Related artifacts" tab, which lists
- * its root or its parent, as one of two tabs chooses.
+ * Returns the locators that show a circuit's origin on its details page.
  *
- * Found by their test ids (core-web-app #2188). Each falls back to its words
- * until every deployment has the ids. The Overview draws a detail as its label
- * and its value in one box; the label's text is "Root circuit", and CSS writes
- * it in capitals.
+ * They are the "Root circuit" detail in the Overview, and the "Related artifacts" tab, where one of
+ * two inner tabs chooses between the root and the parent. The test ids come from core-web-app
+ * #2188; the visible text is the fallback until every deployment has them.
  */
 export function circuitProvenance(page: Page) {
   const grid = page
     .getByTestId('related-circuits-grid')
     .or(untilTestId(page.getByRole('grid'), 'related-circuits-grid'));
-  // Every circuit the chosen relation lists: the header row holds no cell.
+  // Every circuit in the list. The header row has no gridcell, so it does not match.
   const related = grid.getByRole('row').filter({ has: page.getByRole('gridcell') });
   const choiceId = { 'Root circuit': 'root', 'Parent circuit': 'parent' } as const;
   return {
@@ -92,14 +92,15 @@ export function circuitProvenance(page: Page) {
         .or(untilTestId(page.getByRole('button', { name, exact: true }), id));
     },
     /**
-     * The tab marked as the one shown, `aria-current="true"`. Only a deployment
-     * with the test ids marks it, so it says nothing on one from before them.
+     * The inner tab, only while it is the one shown (`aria-current="true"`).
+     *
+     * Deployments without the test ids do not mark it. Check `marksChoice` first.
      */
     chosen: (name: keyof typeof choiceId) =>
       page
         .getByTestId(`related-circuits-tab-${choiceId[name]}`)
         .and(page.locator('[aria-current="true"]')),
-    /** Whether this page marks the tab shown: a deployment with the test ids. */
+    /** Matches only on deployments that mark the inner tab shown. */
     marksChoice: page.getByTestId(/^related-circuits-tab-/),
     related,
     relatedNamed: (name: string) =>

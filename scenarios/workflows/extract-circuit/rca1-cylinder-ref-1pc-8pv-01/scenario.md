@@ -2,23 +2,23 @@
 
 The "Circuit" workflow, under "Extract" on the Workflows page. It cuts a
 sub-circuit out of the public circuit "rCA1-CYLINDER-REF-1PC-8PV-01". obi-one
-describes the form, and the seed fills it in: one configuration per extraction
-target, each a neuron set picked by neuron property that the extraction then
-targets. The target has to be chosen: left alone, the form extracts all
-biophysical neurons.
+describes the form, and the seed fills it in. Each configuration in the seed
+defines one neuron set, picked by neuron property, and chooses it as the target
+of the extraction. Without a chosen target, the form extracts all biophysical
+neurons.
 
-The seed names the circuit, the target, the cost the launch is estimated at, and
-what the finished extraction registers. The parent holds nine neurons, one
-excitatory pyramidal cell and eight inhibitory interneurons, so the extraction
-keeps those eight: a circuit of scale "small", which the app reads as "Small
+The seed names the circuit, the target, the estimated launch cost, and what the
+finished extraction registers. The parent holds nine neurons, one excitatory
+pyramidal cell and eight inhibitory interneurons, and the extraction keeps those
+eight. The scale of the new circuit is "small", which the app shows as "Small
 Microcircuit".
 
-The seed scans the neuron set's sample percentage, at 50% and at 100%, so the
-campaign holds two coordinates, in that order, and each registers a circuit of
-its own: four inhibitory neurons, then all eight. obi-one ends each circuit's
-name with its coordinate's index, "-0" and "-1". The cost dialog prices both
-together. obi-one makes a connectivity matrix for every circuit of more than one
-neuron.
+The seed scans the sample percentage of the neuron set, at 50% and at 100%, so
+the campaign has two coordinates, in that order. Each coordinate registers its
+own circuit, the first with four inhibitory neurons and the second with all
+eight. obi-one ends the name of each circuit with the index of its coordinate,
+"-0" and "-1". The cost dialog prices both together. obi-one makes a
+connectivity matrix for every circuit of more than one neuron.
 
 Each circuit an extraction registers keeps its provenance: its parent is the
 circuit it was cut from, and its root is the parent's root, or the parent itself

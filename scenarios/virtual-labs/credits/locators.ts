@@ -1,21 +1,22 @@
 import type { Page } from '@playwright/test';
 
-/** The Credits page of a project. */
+/** Returns the path of a project's Credits page. */
 export function creditsRoute(labId: string, projectId: string): string {
   return `/app/virtual-lab/${labId}/${projectId}/credits`;
 }
 
-/** The columns the history heads, in order. */
+/** Column headers of the credit history, in order. */
 export const HISTORY_COLUMNS = ['Category', 'Type', 'Member', 'Date'] as const;
 
-/** The last column carries the cost, but is not marked up as a header. */
+/** Title of the last history column. It has no `columnheader` role, so tests match its text. */
 export const COST_COLUMN = 'Cost (Credits)';
 
-/** A balance as the panel writes it: a label, then an amount. */
+/** Returns a pattern for a balance in the panel: the label, then an amount with two decimals. */
 export function balanceOf(label: string): RegExp {
   return new RegExp(`${label}\\s*[\\d,]+\\.\\d{2}`);
 }
 
+/** Locators of the Credits page. */
 export function credits(page: Page) {
   const panel = page.getByTestId('project-credits');
 

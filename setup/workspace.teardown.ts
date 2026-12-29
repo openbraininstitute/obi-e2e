@@ -1,4 +1,4 @@
-/** Returns the credits and deletes the project the run created. */
+/** Returns the unspent credits to the lab and deletes the project this run created. */
 
 import { hasCredentials } from '@fixtures/run/env';
 import { teardownWorkspace } from '@fixtures/run/workspace';

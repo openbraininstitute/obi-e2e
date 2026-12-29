@@ -20,7 +20,7 @@ const PROPERTIES = [
   'lifecycle_status',
 ];
 
-// The overview left the visualizations box in core-web-app #2037 and has no test id.
+// The overview section is not checked: it has no test id.
 const SECTIONS = ['metadata-grid', 'subject-details'];
 
 test.use(WIDE_VIEWPORT);

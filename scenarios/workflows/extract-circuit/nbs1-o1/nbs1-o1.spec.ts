@@ -22,7 +22,7 @@ const words = scanConfigWords[fixture.activity];
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 test.describe.configure({ timeout: CAMPAIGN_TIMEOUT });
 
-/** Starts the workflow and picks the parent circuit, leaving the form open. */
+/** Starts the workflow and picks the parent circuit. The form stays open. */
 async function openEditor(page: Page, selection = fixture.selection): Promise<void> {
   await startWorkflow(page, fixture.activity, fixture.workflow);
   const missing = await chooseEntities(page, selection);
@@ -49,10 +49,10 @@ test.describe('Circuit extraction from nbS1-O1', () => {
         await openEditor(page, configuration.selection);
         await runCampaign(page, fixture, configuration);
 
-        // runCampaign leaves the card of the circuit the seed names open.
+        // `runCampaign` leaves the card of the extracted circuit open.
         await checkCircuitDownloads(page, { connectivityMatrix: true });
 
-        // Last, because the details open in this tab and the campaign is left behind.
+        // Do this last: the details open in the same tab and replace the campaign.
         await openCircuitDetails(page);
         await checkProvenance(page, completedRun(configuration));
       }

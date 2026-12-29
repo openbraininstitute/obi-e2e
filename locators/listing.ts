@@ -1,4 +1,4 @@
-/** The entity listing: search, columns, filters, rows, and pages. */
+/** Locators of an entity listing: search, columns, filters, rows and pages. */
 
 import type { Page } from '@playwright/test';
 
@@ -8,6 +8,7 @@ function startsWith(name: string): RegExp {
   return new RegExp(`^${name.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 }
 
+/** Returns the error a listing shows when it cannot load. */
 export function listingError(page: Page) {
   return page
     .getByTestId('data-grid-error')
@@ -16,6 +17,7 @@ export function listingError(page: Page) {
     .first();
 }
 
+/** Returns the locators of the visible entity listing. */
 export function entityListing(page: Page) {
   const table = page.getByTestId('data-table-container').filter(SHOWN);
   const toolbar = page.getByTestId('data-grid-toolbar').filter(SHOWN);
@@ -26,7 +28,7 @@ export function entityListing(page: Page) {
 
   return {
     table,
-    /** Rows marked public or private in the Visibility column (core-web-app #1998). */
+    /** The rows' public or private marks in the Visibility column (core-web-app #1998). */
     visibilityMarks: (visibility: 'public' | 'private') =>
       table.getByTestId('visibility-mark').and(page.locator(`[data-visibility="${visibility}"]`)),
     toolbar,
@@ -63,9 +65,10 @@ export function entityListing(page: Page) {
     columnHeader: (column: string) => table.getByRole('columnheader', { name: startsWith(column) }),
     rows: table.getByRole('row'),
     /**
-     * The grid's loading overlay, "Loading entities", drawn over the rows it
-     * is about to replace; a click on a row under it does not land. Its test id
-     * is from core-web-app #2188, and its words stand in until it ships.
+     * The loading overlay, "Loading entities", over rows that are about to be replaced.
+     *
+     * The page ignores a click on a row under it. The test id comes from core-web-app #2188, and
+     * the text is the fallback until every deployment has it.
      */
     loading: table
       .getByTestId('data-grid-loading')

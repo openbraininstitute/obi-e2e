@@ -1,6 +1,7 @@
 import { entityListing, listingError } from '@locators/listing';
 import { expect, type Page } from '@playwright/test';
 
+/** Checks that the listing loaded: its table and result count show, and no error does. */
 export async function expectListing(page: Page): Promise<void> {
   const listing = entityListing(page);
   const failed = listingError(page);
@@ -16,10 +17,9 @@ export async function expectListing(page: Page): Promise<void> {
 }
 
 /**
- * Waits for rows, and reports the listing's error banner instead when it shows.
+ * Waits for the first row. If the listing shows an error, fails with that error instead.
  *
- * Waiting on the rows alone reports a backend failure as a gridcell that was
- * never found, which reads as a drifted locator.
+ * Without the error check, a backend failure would look like a broken locator.
  */
 export async function expectRows(page: Page): Promise<void> {
   const listing = entityListing(page);

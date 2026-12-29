@@ -1,11 +1,12 @@
 import type { Page } from '@playwright/test';
 
-/** Each way to get in touch: what it asks, and the address it writes to. */
+/** Contact options: the question on the page and the email address of its link. */
 export const ADDRESSES = {
   support: { prompt: 'Need some support?', address: 'support@openbraininstitute.org' },
   general: { prompt: 'You have a general inquiry?', address: 'info@openbraininstitute.org' },
 } as const;
 
+/** Locators of the Contact page. */
 export function contactLocators(page: Page) {
   return {
     heading: page.getByTestId('landing-contact-hero-heading'),

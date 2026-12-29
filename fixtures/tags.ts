@@ -1,31 +1,33 @@
-/** Tags that say how a test runs. See docs/scenario-tags.md. */
+/** Tags that say how and where a test runs. See docs/scenario-tags.md. */
 
 import type { DeploymentEnv } from './run/env';
 
-/** Signed out: the pages anyone reaches without an account. */
+/** Runs signed out, on pages anyone can open without an account. */
 export const VISITOR = ['@public'];
 
-/** Signed in as the primary user, inside the project the run made for itself. */
+/** Runs as the primary user, in the project this run created. */
 export const AUTHENTICATED = ['@private'];
 
 /**
- * Signed in, and it launches something the project pays for.
+ * Runs as the primary user and launches something the project pays for.
  *
- * Carries `@private` too, so the authenticated project can leave it out and the
- * credits project can pick it up: a test that spends waits for a funded project.
+ * It includes `@private`. The `private` Playwright project excludes `@credits`, and the `credits`
+ * project runs these tests once the project has credits.
  */
 export const CREDITS = [...AUTHENTICATED, '@credits'];
 
-/** Signed in as the second user, who owns nothing: signing up, and what follows. */
+/** Runs as the second user, who owns nothing at first. Used for sign-up and the steps after it. */
 export const ONBOARDING = ['@onboarding'];
 
-/** A run too long for the nightly suite; it has a job of its own. */
+/** Marks a test that is too long for the regular suite. It runs in a separate job. */
 export const SLOW = '@slow';
 
+/** Marks a test that cannot run on production. */
 export const STAGING_ONLY = '@staging';
+/** Marks a test that cannot run on staging. */
 export const PRODUCTION_ONLY = '@production';
 
-/** The tag to skip on this deployment. */
+/** Returns a pattern for the tag to skip on this deployment: the tag of the other one. */
 export function excludedEnvironmentTag(env: DeploymentEnv): RegExp {
   return env === 'production' ? /@staging\b/ : /@production\b/;
 }

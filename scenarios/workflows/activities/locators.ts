@@ -1,10 +1,9 @@
 import type { Page } from '@playwright/test';
 
 /**
- * The categories the picker offers, as it labels them.
+ * Labels in the category picker.
  *
- * Not "Validate": core-web-app #2034 put it behind the `emodel-validation`
- * feature flag, off by default.
+ * "Validate" is missing because the `emodel-validation` feature flag hides it by default.
  */
 export const CATEGORY_OPTIONS = [
   'Build',
@@ -14,16 +13,17 @@ export const CATEGORY_OPTIONS = [
   'Optimize',
 ] as const;
 
-/** The types "Build" offers, and the group each sits under. */
+/** Types in the type picker for "Build", each with its group. */
 export const BUILD_TYPES = [
   { group: 'Subcellular', type: 'Ion channel' },
   { group: 'Cellular', type: 'Single neuron' },
   { group: 'Circuit', type: 'Electron microscopy circuit' },
 ] as const;
 
-/** The types "Simulate" offers. */
+/** Types in the type picker for "Simulate". */
 export const SIMULATE_TYPES = ['Ion channel', 'Single neuron', 'Synaptome'] as const;
 
+/** Locators of the category and type pickers above the activity table. */
 export function activityFilters(page: Page) {
   const selector = page.getByTestId('workflow-category-and-type-selector');
 
@@ -36,7 +36,7 @@ export function activityFilters(page: Page) {
 
     option: (label: string) => page.getByRole('option', { name: label, exact: true }),
     options: page.getByRole('option'),
-    // Exact, or "Cellular" also picks out "Subcellular".
+    // Exact match: "Cellular" would also match "Subcellular".
     group: (label: string) => page.getByRole('group', { name: label, exact: true }),
   };
 }

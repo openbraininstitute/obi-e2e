@@ -1,4 +1,4 @@
-/** Steps the workflow scenarios share. */
+/** Steps shared by the workflow scenarios. */
 
 import { entityListing } from '@locators/listing';
 import { workflowBrowse, workflowsHub, workspaceNav } from '@locators/workflows';
@@ -8,14 +8,14 @@ import { clickUntil, NO_NAVIGATION } from '../interactions';
 import { routes } from '../routes';
 import type { ScanConfigSelection } from '../scan-config';
 
-/** An entity to pick: the name a user searches for, and the id of the one row meant. */
+/** An entity to pick: the name to search for, and the id that identifies its row. */
 export type PickedEntity = { name: string; id: string };
 
 type Workspace = { labId: string; projectId: string };
 
 const APPEARS_TIMEOUT = 15_000;
 
-/** How long a search's results may take to load, under several runs at once. */
+/** Maximum time for search results to load while several runs share the server, in milliseconds. */
 const LISTING_LOADS_WITHIN = 90_000;
 
 async function appears(locator: Locator, timeout = APPEARS_TIMEOUT): Promise<boolean> {
@@ -26,12 +26,11 @@ async function appears(locator: Locator, timeout = APPEARS_TIMEOUT): Promise<boo
 }
 
 /**
- * Opens the hub, through the nav when the load lands elsewhere.
+ * Opens the workflows hub.
  *
- * A project page whose project fetch fails on the server bounces through
- * `/app/virtual-lab/sync` to the project home — after the document has arrived
- * at `/workflows`, so the URL alone is no proof the hub is coming. The hub
- * itself settles it, and a page that was bounced goes back through the nav.
+ * If the server fails to fetch the project, the app redirects through `/app/virtual-lab/sync` to
+ * the project home. This can happen after `/workflows` has loaded, so the URL proves nothing.
+ * This waits for the hub itself, and uses the navigation link when the page is somewhere else.
  */
 export async function openWorkflowsHub(page: Page, workspace: Workspace): Promise<void> {
   await page.goto(routes.workflows(workspace.labId, workspace.projectId), {
@@ -51,16 +50,16 @@ export async function openWorkflowsHub(page: Page, workspace: Workspace): Promis
 }
 
 /**
- * The tick box of one row.
+ * Returns the checkbox of one row.
  *
- * The grid pins its selection column into a row of its own, so the row holding
- * the name holds no checkbox. Both carry the same `row-index`, which is what
- * ties the two halves back together.
+ * The grid draws its pinned selection column as a separate row, so the row with the name has no
+ * checkbox. Both rows carry the same `row-index`.
  */
 function selectionCheckbox(
   listing: ReturnType<typeof entityListing>,
   rowIndex: string | null
 ): Locator {
+  // first(): two rows share the index, and only the pinned one holds a checkbox.
   return listing.table
     .locator(`[role="row"][row-index="${rowIndex ?? ''}"]`)
     .getByRole('checkbox')
@@ -68,11 +67,10 @@ function selectionCheckbox(
 }
 
 /**
- * Picks a row, and picks it again when the grid drops the click.
+ * Picks a row, and picks it again if the grid ignored the click.
  *
- * The search is debounced, so a row that matched a moment ago can be a node the
- * grid is about to replace; a click on it leaves no selection behind. Picking
- * an already-picked row changes nothing, so the retry is safe.
+ * The search is debounced, so the grid may replace the row during the click. Picking a row that is
+ * already picked changes nothing, so the retry is safe.
  */
 async function pickRow(
   name: string,
@@ -87,10 +85,10 @@ async function pickRow(
   });
 }
 
-/** Why a step could not run, or null when it ran. */
+/** The reason a step could not run, or null when it ran. */
 export type WorkflowUnavailable = string | null;
 
-/** Opens a workflow from the hub. */
+/** Starts a workflow from the hub, and waits for the page it opens. */
 export async function startWorkflow(
   page: Page,
   activity: string,
@@ -114,28 +112,23 @@ export async function startWorkflow(
       'flag needs that flag set before the page loads.'
   ).not.toHaveAttribute('aria-disabled', 'true');
 
-  /*
-   * Clicked once, never retried. The card opens a route of its own, and a
-   * retry that fires while that navigation is still in flight finds the hub
-   * gone and waits out the action timeout for a card that has left the page,
-   * over and over, until the test runs out of clock. A slow route compile
-   * turned four Synaptome tests into eight-minute timeouts that way. The
-   * hydration this used to guard against is already settled: the category
-   * click above only opened its menu because React was listening.
-   */
+  // Click once and never retry. The card opens another page, and a retry during that navigation
+  // would wait for a card that is gone until the test times out. The page is already hydrated:
+  // the category click above opened its menu.
   await card.click();
   await page.waitForURL(new RegExp(`/workflows/${activity}/(new|configure)/`));
 }
 
-/** The cell of `row` that shows `name`: the one a single pick clicks. */
+/** Returns the cell of `row` that shows `name`. A single pick clicks this cell. */
 export function entityNameCell(row: Locator, name: string): Locator {
-  // The first of the cells showing the name: a description can repeat it.
+  // first(): the description cell can repeat the name.
   return row.getByRole('gridcell').filter({ hasText: name }).first();
 }
 
 /**
- * Brings up the listing the workflow picks from, on the scope the selection
- * names. Nothing to do when the workflow picks nothing.
+ * Opens the listing the workflow picks from, in the scope the selection names.
+ *
+ * Does nothing when the workflow picks no entity.
  */
 export async function openEntityListing(page: Page, selection: ScanConfigSelection): Promise<void> {
   const browse = workflowBrowse(page);
@@ -143,17 +136,16 @@ export async function openEntityListing(page: Page, selection: ScanConfigSelecti
 
   if (selection.mode === 'none') return;
 
-  // The prerequisite is a page of its own, ahead of the listing and its scope
-  // control: the EM circuit build asks for the dataset before it shows a morphology.
+  // The prerequisite has its own page before the listing: the EM circuit build asks for the
+  // dataset before it shows any morphology.
   if (selection.mode === 'multiple' && selection.prerequisite) {
     await browse.prerequisite(selection.prerequisite).click(NO_NAVIGATION);
   }
 
   await expect(listing.table).toBeVisible();
 
-  // Clicked until the listing shows that scope alone: a click the listing drops
-  // while it is still settling leaves both scopes on, where a name can match
-  // a public entity and the project's copy of it.
+  // Click until the listing shows only that scope. The listing can ignore a click while it is
+  // still loading. With both scopes on, a name can match a public entity and the project's copy.
   if (selection.scope) {
     const scope = browse.scope(selection.scope);
     await clickUntil(scope.target, scope.shown);
@@ -161,9 +153,10 @@ export async function openEntityListing(page: Page, selection: ScanConfigSelecti
 }
 
 /**
- * Whether `url` is a listing search for `term`. The grid sends the term as
- * entitycore's `ilike_search=*term*`, or as `search=term` for a type that has
- * no ilike search (core-web-app `query-serializer.ts`).
+ * Checks whether `url` is a listing search for exactly `term`.
+ *
+ * The grid sends `ilike_search=*term*`, or `search=term` for a type without ilike search
+ * (core-web-app `query-serializer.ts`).
  */
 export function searchesFor(url: string, term: string): boolean {
   const params = new URL(url).searchParams;
@@ -172,27 +165,21 @@ export function searchesFor(url: string, term: string): boolean {
 }
 
 /**
- * Searches the listing for the entity's name, as a user would, then narrows it
- * to the entity's id, and returns its row, or null when the listing holds none.
+ * Searches the listing for the entity's name, then filters by its id.
  *
- * The name alone does not say which row is meant: a name can start others
- * ("nbS1" finds "nbS1-HEX0"), every build of one circuit registers its copy
- * under the same name, and the grid draws only the rows in view (twenty
- * "rCA1-CYLINDER-REF__<pair>" circuits pushed rCA1-CYLINDER-REF out of it,
- * 2026-12-18). The id leaves the one row.
+ * The name alone is not enough. It can be the start of other names ("nbS1" finds "nbS1-HEX0"),
+ * every build of a circuit registers a copy under the same name, and the grid draws only the rows
+ * in view. The id leaves one row.
+ *
+ * @returns The entity's row, or null when the listing does not have it.
  */
 export async function searchEntity(page: Page, entity: PickedEntity): Promise<Locator | null> {
   const listing = entityListing(page);
   const { name, id } = entity;
 
-  /*
-   * The search is debounced: for ~300 ms after typing, the listing shows the
-   * rows from before it with no loading overlay, so a row taken then is the
-   * old one. The new rows replace it under the click, and on CI the click had
-   * scrolled the grid so the searched row never came back into view (nbS1-O1,
-   * 2026-12-17). The overlay covers the request itself, so once the search has
-   * answered, no overlay means the rows are its own.
-   */
+  // The search is debounced: for about 300 ms after typing, the listing still shows the old rows
+  // without a loading overlay, and the new rows would replace them during a click. So wait for the
+  // answer to the search first. After that, no overlay means the rows are the new ones.
   const searched =
     (await listing.search.inputValue()) === name
       ? null
@@ -212,23 +199,23 @@ export async function searchEntity(page: Page, entity: PickedEntity): Promise<Lo
 
   await filterById(page, entity);
 
-  // Matched by id, not by the name it shows: a skeletonized morphology is found
-  // by the neuron id in its description and shown under its mesh's id.
-  // first(): a multiple pick may draw the row twice, its pinned tick box apart.
+  // Match by id, because the row can show another name: a search finds a skeletonized morphology by
+  // the neuron id in its description, but its row shows the id of its mesh.
+  // first(): a multiple pick can draw the row twice, with the pinned checkbox in its own row.
   const row = listing.rows.and(page.locator(`[row-id="${id}"]`)).first();
   return (await appears(row)) ? row : null;
 }
 
 /**
- * Narrows the listing to one id, through its additional "ID" filter, sent with
- * the name search as `id__in`. A filter already set to this id is kept: Apply
- * would send nothing new to wait for.
+ * Filters the listing by one id, with the additional "ID" filter (sent as `id__in`).
+ *
+ * Keeps a filter that already holds this id, because Apply would then send no request to wait for.
  */
 async function filterById(page: Page, { name, id }: PickedEntity): Promise<void> {
   const listing = entityListing(page);
   const filter = listing.idFilter;
 
-  // Retried: a re-render of the toolbar closes the pane under the click.
+  // Retried because a re-render of the toolbar can close the pane during the click.
   await expect(async () => {
     if (!(await filter.ids.isVisible())) {
       if (!(await listing.advancedFilters.isVisible())) {
@@ -262,7 +249,11 @@ async function filterById(page: Page, { name, id }: PickedEntity): Promise<void>
   });
 }
 
-/** Picks the row `searchEntity` found for `name`. Returns a reason when it offers nothing to pick. */
+/**
+ * Picks the row that {@link searchEntity} found for `name`.
+ *
+ * @returns The reason when the row has nothing to pick, else null.
+ */
 export async function pickEntity(
   page: Page,
   selection: ScanConfigSelection,
@@ -293,20 +284,23 @@ export async function pickEntity(
   return null;
 }
 
-/** Takes what was picked into the editor. */
+/** Confirms the picked entities and waits for the editor to open. */
 export async function useChosenEntities(page: Page, selection: ScanConfigSelection): Promise<void> {
   const browse = workflowBrowse(page);
 
   await (selection.mode === 'single' ? browse.useModel : browse.useSelection).click();
 
-  // The editor is a route, so this waits on the navigation clock rather than
-  // the shorter one an assertion gets.
+  // The editor is a separate page, so wait with the navigation timeout, which is longer than the
+  // assertion timeout.
   await page.waitForURL(/\/configure\//);
 }
 
 /**
- * The entity a seed names, with its id. `registeredId` is for one the run
- * itself registered, which no seed can know the id of.
+ * Returns the entity to pick, with its id.
+ *
+ * @param registeredId - The id of an entity this run registered, which no seed can know. It
+ *   replaces the seed's id.
+ * @throws If neither the seed nor the caller gives an id.
  */
 export function pickedEntity(
   entity: { name: string; id?: string },
@@ -323,10 +317,11 @@ export function pickedEntity(
 }
 
 /**
- * Picks what the workflow works from. Returns a reason when the project has none.
+ * Picks every entity the workflow needs and opens the editor.
  *
- * The listing, each search and pick, and the step into the editor are steps
- * of their own above, so a film can look closer between them.
+ * Each part is also exported as its own step above, so a film can move the camera between them.
+ *
+ * @returns The reason when an entity cannot be picked, else null.
  */
 export async function chooseEntities(
   page: Page,

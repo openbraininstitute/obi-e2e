@@ -1,10 +1,10 @@
 # Workflow activities
 
-The record of what a project has launched. Two pickers narrow it: one for the
+The list of what a project has launched. Two pickers filter it: one for the
 category, one for the type within that category.
 
-A project that has launched nothing shows the table with no entries, so a case
-that needs an entry says so and steps aside when there is none.
+If the project has launched nothing, the table is empty, and the cases that need
+an entry skip.
 
 User: authenticated
 

@@ -1,4 +1,4 @@
-/** Shared check for one column filter of a listing. */
+/** Checks one column filter of a listing. */
 
 import { columnFilter, filterKind } from '@locators/column-filter';
 import { entityListing, listingError } from '@locators/listing';
@@ -9,7 +9,7 @@ import { expectListing } from './listing';
 
 const NO_MATCH = 'zzzz-no-such-value';
 
-/** Asserts the count, unless the listing gave up — then it reports that instead. */
+/** Checks the result count. If the listing shows an error, fails with that error instead. */
 async function expectCount(page: Page, pattern: RegExp, message: string): Promise<void> {
   const failed = listingError(page);
 
@@ -21,7 +21,7 @@ async function expectCount(page: Page, pattern: RegExp, message: string): Promis
   ]);
 }
 
-/** Whether a facet option is ticked, however the panel draws it. */
+/** Whether a facet option is ticked, for a native checkbox or an ARIA one. */
 async function isTicked(box: Locator): Promise<boolean> {
   return box
     .isChecked()
@@ -33,10 +33,10 @@ async function resultCount(page: Page): Promise<number> {
   return Number(text.replace(/[^\d]/g, ''));
 }
 
-/** How many equal readings in a row count as settled. */
+/** How many equal readings in a row mean that the count is settled. */
 const STEADY_READINGS = 3;
 
-/** Reads the count until it holds still. */
+/** Reads the count until it stops changing and `accept` allows it. */
 async function steady(
   page: Page,
   accept: (count: number) => boolean,
@@ -61,16 +61,15 @@ async function steady(
 }
 
 /**
- * The result count of the unfiltered listing.
+ * Returns the result count of the unfiltered listing.
  *
- * A listing shows "0 results" while it fetches, including the refetch after a
- * filter is cleared, so a non-zero figure is waited for first. A listing that
- * really is empty gives none, and its zero is taken after that wait.
+ * A listing shows "0 results" while it fetches, also after a filter is cleared. So this first waits
+ * for a count above zero, and accepts zero only when that wait ends.
  */
 export async function settledCount(page: Page): Promise<number> {
   await expect(entityListing(page).resultCount).toBeVisible();
 
-  // Short: an empty listing spends this once per column.
+  // Keep this short: an empty listing waits the full time once per column.
   const populated = await steady(page, (count) => count > 0, 15_000)
     .then((count) => count)
     .catch(() => null);
@@ -79,9 +78,9 @@ export async function settledCount(page: Page): Promise<number> {
 }
 
 /**
- * Whether this column's own panel is open, asked of its trigger. "Some panel is
- * open" was wrong: the previous column's panel stays open after its reset, and
- * reading it checked that column twice instead of this one.
+ * Whether this column's own filter panel is open.
+ *
+ * It asks the column's trigger, because the panel of the previous column can still be open.
  */
 async function isOpen(page: Page, column: string): Promise<boolean> {
   const expanded = await columnFilter(page)
@@ -91,7 +90,7 @@ async function isOpen(page: Page, column: string): Promise<boolean> {
   return expanded === 'true';
 }
 
-/** Opens a column filter. Retried, because a re-render closes the panel. */
+/** Opens a column's filter. Retried because a re-render can close the panel. */
 async function open(page: Page, column: string) {
   const filter = columnFilter(page);
 
@@ -99,8 +98,8 @@ async function open(page: Page, column: string) {
 
   await expect(async () => {
     if (!(await isOpen(page, column))) await filter.trigger(column).click(NO_NAVIGATION);
-    // Reset, not Apply: every panel has Reset, and a filter that applies on
-    // the click that picks its value has no Apply (core-web-app #2247).
+    // Wait for Reset, not Apply: since core-web-app #2247 a filter that applies on click has no
+    // Apply button.
     await expect(filter.reset).toBeVisible({ timeout: 1_500 });
   }).toPass({ timeout: 45_000 });
 
@@ -108,11 +107,11 @@ async function open(page: Page, column: string) {
 }
 
 /**
- * Runs one pass at the open panel, reopening it first when it has gone.
+ * Runs `attempt` in the column's filter panel, and reopens the panel first if it closed.
  *
- * The listing re-renders the table header when a background call lands, which
- * unmounts the popover — a panel opened while `regions?page_size=1000` was in
- * flight was gone a second later. `attempt` must be safe to run twice.
+ * When a background request ends, the listing renders its header again and closes the panel.
+ *
+ * @param attempt - Can run more than once, so repeating it must be safe.
  */
 async function inPanel(
   page: Page,
@@ -130,7 +129,12 @@ async function inPanel(
   }, message).toPass({ timeout: 60_000 });
 }
 
-/** Filters the listing by one column, checks the count, then resets it. */
+/**
+ * Filters the listing by one column, checks the result count, then resets the filter.
+ *
+ * For a `choice` filter it only checks that the panel opens. A facet with no options is not
+ * checked either, and the report says so when the listing has rows.
+ */
 export async function checkFilter(page: Page, column: string): Promise<void> {
   await expectListing(page);
   const before = await settledCount(page);
@@ -141,9 +145,8 @@ export async function checkFilter(page: Page, column: string): Promise<void> {
 
   switch (kind) {
     case 'facet': {
-      // Reopened while waiting: the facets land seconds after the panel opens
-      // (8 s for synthesized morphologies), and that re-render unmounts it,
-      // which read as "no options" and skipped a filter of 342 regions.
+      // The options can arrive 8 s after the panel opens, and that re-render closes the panel. So
+      // reopen it while waiting; otherwise the filter looks empty and is skipped.
       const arrived = await expect(async () => {
         if (!(await isOpen(page, column))) {
           await filter.trigger(column).click({ ...NO_NAVIGATION, timeout: 5_000 });
@@ -156,8 +159,8 @@ export async function checkFilter(page: Page, column: string): Promise<void> {
           () => false
         );
 
-      // Data with no value for this column offers none (neuron densities have
-      // no e-type); a listing with rows says so in the report, not in silence.
+      // A column with no values has no options: neuron densities have no e-type. If the listing
+      // has rows, add a note to the report.
       if (!arrived) {
         if (before > 0) {
           test.info().annotations.push({
@@ -175,6 +178,7 @@ export async function checkFilter(page: Page, column: string): Promise<void> {
         page,
         column,
         async (opened) => {
+          // first(): any option works for this check.
           const option = opened.options.first();
           await expect(option).toBeVisible({ timeout: 10_000 });
 
@@ -185,7 +189,7 @@ export async function checkFilter(page: Page, column: string): Promise<void> {
               : ((await option.innerText().catch(() => '')).trim().split(/\s+/).at(-1) ?? '');
           expected = Number(shown.replace(/[^\d]/g, ''));
 
-          // Ticked, not clicked: a repeat pass would untick it.
+          // Check the state before the click: a second attempt would untick the option.
           const box = option
             .getByTestId('column-filter-option-checkbox')
             .or(option.getByRole('checkbox'));
@@ -243,8 +247,7 @@ export async function checkFilter(page: Page, column: string): Promise<void> {
 
   if (!applied) return;
 
-  // Reset, wait for the count to come back, start over when it does not.
-  // Resetting an already-reset filter changes nothing, so this repeats safely.
+  // Reset, then wait for the original count. Resetting twice changes nothing, so the retry is safe.
   await inPanel(
     page,
     column,

@@ -1,7 +1,8 @@
-/** Turns diagnostics into text, JSON, or GitHub annotations. */
+/** Formats the results of the checks as text, JSON or GitHub annotations. */
 
 import type { Diagnostic, FileResult } from './types';
 
+/** Totals over all checked files. `skipped` counts old gherkin files. */
 export type Summary = {
   files: number;
   skipped: number;
@@ -10,6 +11,7 @@ export type Summary = {
   warnings: number;
 };
 
+/** Counts files, cases, errors and warnings. */
 export function summarize(results: FileResult[]): Summary {
   const all = results.flatMap((r) => r.diagnostics);
   return {
@@ -21,6 +23,7 @@ export function summarize(results: FileResult[]): Summary {
   };
 }
 
+/** Formats one problem as text: the place, the message, and how to fix it. */
 export function formatDiagnostic(d: Diagnostic): string {
   const lines = [
     `${d.file}${d.line > 0 ? `:${d.line}` : ''}`,
@@ -33,6 +36,7 @@ export function formatDiagnostic(d: Diagnostic): string {
   return lines.join('\n');
 }
 
+/** Formats all problems as text, with the totals on the last line. */
 export function formatText(results: FileResult[]): string {
   const blocks: string[] = [];
 
@@ -56,6 +60,7 @@ export function formatText(results: FileResult[]): string {
   return [...blocks, tally].join('\n\n');
 }
 
+/** Formats the totals and the problems of each file as JSON, for other tools. */
 export function formatJson(results: FileResult[]): string {
   return JSON.stringify(
     {
@@ -72,11 +77,12 @@ export function formatJson(results: FileResult[]): string {
   );
 }
 
+/** Escapes text for a GitHub Actions command. */
 function escape(s: string): string {
   return s.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
 }
 
-/** One line per diagnostic, in the form GitHub Actions turns into a PR annotation. */
+/** Formats one line per problem. GitHub Actions shows each one on the pull request. */
 export function formatGithub(results: FileResult[]): string {
   const lines: string[] = [];
 

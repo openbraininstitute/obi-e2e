@@ -77,7 +77,7 @@ test('runFolder gives each run its own folder, by scenario and start time', () =
   expect(runFolder(['--project=credits', 'scenarios/a', 'scenarios/b'], at)).toBe(
     'test-results/videos/run/2026-11-09T16-02-11'
   );
-  // A second run a second later never lands in the first one's folder.
+  // A run started one second later gets its own folder.
   expect(runFolder(['scenarios/a'], new Date(at.getTime() + 1000))).not.toBe(
     runFolder(['scenarios/a'], at)
   );

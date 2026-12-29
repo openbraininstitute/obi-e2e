@@ -1,6 +1,6 @@
 # Features page
 
-What the platform does, one feature at a time, each with a way in.
+What the platform does, one feature at a time, each with a "Get Started" link.
 
 User: visitor
 Page: /features

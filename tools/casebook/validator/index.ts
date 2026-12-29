@@ -1,6 +1,4 @@
-/**
- * The Casebook validator: checks scenario files, and writes spec skeletons.
- */
+/** Entry point of the Casebook validator: finds, checks and extends the files of a scenario. */
 
 import { parseCasebook } from './parse';
 import { checkCasebook } from './rules';
@@ -17,6 +15,7 @@ export * from './types';
 
 const SCENARIO_GLOB = '**/scenario.md';
 
+/** Checks the text of one scenario. `file` is used in messages and to find the seed. */
 export async function validateText(
   text: string,
   file: string,
@@ -27,6 +26,7 @@ export async function validateText(
   return { file, casebook, diagnostics: [...parsed, ...checked].toSorted(byPosition) };
 }
 
+/** Checks one scenario file, and warns when its spec still has unfinished tests. */
 export async function validateFile(
   file: string,
   options: ValidateOptions = {}
@@ -34,7 +34,7 @@ export async function validateFile(
   const result = await validateText(await Bun.file(file).text(), file, options);
   if (result.casebook.legacy) return result;
 
-  // A stub nobody filled runs nothing, and stays green for ever.
+  // A `test.fixme` test never runs and never fails, so nothing else would report it.
   const specFile = specFor(folderOf(file));
   if (await Bun.file(specFile).exists()) {
     const stubs = scanSpec(await Bun.file(specFile).text(), specFile).tests.filter((t) => t.fixme);
@@ -53,17 +53,19 @@ export async function validateFile(
   return result;
 }
 
+/** The result of searching paths for scenario files. */
 export type Found = {
   files: string[];
-  /** Paths that are not there at all, so nothing could be read from them. */
+  /** Paths that do not exist. */
   missing: string[];
-  /** Folders that are there but hold no scenario file. */
+  /** Folders that exist but contain no `scenario.md`. */
   empty: string[];
 };
 
 /**
- * Every scenario file under the paths given. A folder is walked for
- * `scenario.md` at any depth. A `.md` path is taken as it is.
+ * Finds the scenario files under the given paths.
+ *
+ * Searches folders for `scenario.md` at any depth. Accepts any path that ends with `.md`.
  */
 export async function findCasebooks(paths: string[]): Promise<Found> {
   const files = new Set<string>();
@@ -96,6 +98,7 @@ export async function findCasebooks(paths: string[]): Promise<Found> {
   return { files: [...files].toSorted(), missing, empty };
 }
 
+/** Checks several scenario files. */
 export async function validateFiles(
   files: string[],
   options: ValidateOptions = {}
@@ -103,6 +106,7 @@ export async function validateFiles(
   return Promise.all(files.map((f) => validateFile(f, options)));
 }
 
+/** Finds and checks the scenario files under the given paths. Ignores paths that do not exist. */
 export async function validatePaths(
   paths: string[],
   options: ValidateOptions = {}
@@ -111,20 +115,21 @@ export async function validatePaths(
   return validateFiles(files, options);
 }
 
-/** The folder a scenario lives in. */
+/** Returns the folder that contains a scenario file. */
 export function folderOf(mdFile: string): string {
   return mdFile.replace(/[/\\][^/\\]+$/, '') || '.';
 }
 
-/** The spec for a scenario folder: always named after the folder. */
+/** Returns the path of the spec of a scenario folder. The spec has the name of its folder. */
 export function specFor(folder: string): string {
   const dir = folder.replace(/\/+$/, '');
   return `${dir}/${dir.split(/[/\\]/).at(-1)}.spec.ts`;
 }
 
+/** What `skeletonFiles` did for one scenario. `created` is true when the spec is new. */
 export type SkeletonResult = Skeleton & { file: string; specFile: string; created: boolean };
 
-/** Writes or grows the spec beside each scenario. Legacy files are left alone. */
+/** Creates the spec beside each scenario, or adds its missing tests. Skips old gherkin files. */
 export async function skeletonFiles(files: string[]): Promise<SkeletonResult[]> {
   const out: SkeletonResult[] = [];
 
@@ -139,7 +144,7 @@ export async function skeletonFiles(files: string[]): Promise<SkeletonResult[]> 
 
     if (result.text !== existing) {
       await Bun.write(specFile, result.text);
-      // Best effort: the repo's formatter keeps the stubs within its line width.
+      // Format the new tests. If this fails, the spec is still valid.
       Bun.spawnSync(['bunx', 'oxfmt', specFile]);
     }
 

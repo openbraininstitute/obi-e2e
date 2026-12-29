@@ -1,23 +1,26 @@
-/**
- * Reads a spec with oxc: its describe blocks, its tests, and its imports.
- * That is all the skeleton needs to add what is missing without touching what
- * is there.
- */
+/** Reads the describe blocks, tests and imports of a spec, using the oxc parser. */
 
 import { parseSync } from 'oxc-parser';
 
+/** A `test.describe` block. `bodyEnd` is the offset just after its closing brace. */
 export type Describe = { title: string; bodyEnd: number };
+
+/** One test of a spec. `fixme` is true for `test.fixme`. */
 export type SpecTest = { title: string; fixme: boolean };
+
+/** One import statement, by its offsets in the text, with the names it imports. */
 export type Import = { start: number; end: number; names: string[] };
 
+/** What was found in a spec. The lists are empty when `parsed` is false. */
 export type SpecScan = {
   parsed: boolean;
   describes: Describe[];
   tests: SpecTest[];
-  /** Named imports by module: `@fixtures/tags` → its specifiers. */
+  /** Imports by module, such as `@fixtures/tags`. */
   imports: Record<string, Import>;
 };
 
+/** `test.<name>` calls that declare a test. */
 const TEST_DECLARERS = new Set(['only', 'skip', 'fixme', 'fail']);
 
 type Node = { type: string; start?: number; end?: number; [key: string]: unknown };
@@ -26,7 +29,7 @@ function isNode(value: unknown): value is Node {
   return typeof value === 'object' && value !== null && typeof (value as Node).type === 'string';
 }
 
-/** `test.describe.configure` → ['test', 'describe', 'configure']. */
+/** Returns the names in a call: `test.describe.only` gives `['test', 'describe', 'only']`. */
 function calleeChain(callee: unknown): string[] {
   if (!isNode(callee)) return [];
   if (callee.type === 'Identifier') return [String(callee.name)];
@@ -37,9 +40,10 @@ function calleeChain(callee: unknown): string[] {
 }
 
 /**
- * A test title. A template such as `` `Build it: ${configuration.name}` ``
- * is one test per configuration, all titled after the same case; the case
- * title is the part before the colon.
+ * Returns the title of a test, or null when the argument is not a title.
+ *
+ * A template such as `` `Build it: ${configuration.name}` `` creates one test per configuration.
+ * All of them belong to the case named before the colon, so only that part is returned.
  */
 function titleOf(node: unknown): string | null {
   if (!isNode(node)) return null;
@@ -59,6 +63,7 @@ function functionArg(args: unknown[]): Node | null {
   return isNode(fn) ? fn : null;
 }
 
+/** Scans the text of a spec. `specFile` tells the parser the language. */
 export function scanSpec(specText: string, specFile: string): SpecScan {
   const parsed = parseSync(specFile, specText);
   const scan: SpecScan = { parsed: false, describes: [], tests: [], imports: {} };

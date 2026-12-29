@@ -14,7 +14,7 @@ const SEARCH = 'Sst-IRES';
 test.use(WIDE_VIEWPORT);
 
 test.describe('What the listing remembers', () => {
-  // Read from the page: staging and production hold different data, and both grow.
+  // Read from the page, because the number of results differs per deployment and grows.
   let unfiltered = '';
 
   test.beforeEach(async ({ page, workspace }) => {
@@ -29,7 +29,7 @@ test.describe('What the listing remembers', () => {
     unfiltered = await listing.resultCount.innerText();
   });
 
-  /** Searches, and waits out the "0 results" the listing shows while it fetches. */
+  /** Searches and returns the result count. The listing shows "0 results" while it loads. */
   async function search(page: Parameters<typeof dataView>[0]) {
     const listing = entityListing(page);
 

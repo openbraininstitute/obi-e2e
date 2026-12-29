@@ -21,7 +21,7 @@ async function setOutInNumberedSections(page: Page, legal: LegalPage): Promise<v
 
   await page.goto(`/${legal.slug}`);
 
-  // The sections come in the document's order, so the first is the one numbered 1.
+  // `first()`: the sections are in document order, so this is section 1.
   await expect(view.sections.first()).toHaveText(legal.firstSection);
   await expect(view.sections).toHaveCount(legal.sections);
 

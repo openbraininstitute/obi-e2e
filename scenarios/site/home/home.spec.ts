@@ -4,10 +4,10 @@ import { homeLocators, SECTIONS } from '@locators/home';
 import { SIGN_IN_URL, signInPage } from '@locators/sign-in';
 import type { Page } from '@playwright/test';
 
-/** A screen shows when its headline is wholly inside the window. */
+/** A screen counts as showing when its whole headline is in the viewport. */
 const SHOWING = { ratio: 1 } as const;
 
-/** Opens the home page and waits until it answers a click. */
+/** Opens the home page and waits until it responds to clicks. */
 async function openHome(page: Page): Promise<void> {
   await page.goto('/');
   await expect(homeLocators(page).ready).toHaveCount(1);

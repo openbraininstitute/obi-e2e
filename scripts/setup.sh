@@ -1,22 +1,21 @@
 #!/usr/bin/env bash
-# Sets up this machine to write and run the tests: `make setup`, once.
+# Prepares this machine to write and run the tests. Run it once: `make setup`.
 #
-# Installs what is missing and leaves what is there, so running it again is
-# safe. It needs only what cloning the repository already needed: git, and on
-# a Mac the command line tools that bring git and make.
+# It installs only what is missing, so it is safe to run again. It needs git and make, which the
+# command line tools provide on a Mac.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-# Bold headings on a terminal, plain text in a log or with NO_COLOR, like the Makefile.
+# Bold headings on a terminal. Plain text in a log or with NO_COLOR, like the Makefile.
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then BOLD=$'\033[1m' PLAIN=$'\033[0m'; else BOLD='' PLAIN=''; fi
 step() { printf '\n%s▶ %s%s\n' "$BOLD" "$1" "$PLAIN"; }
 
-# The version package.json pins; the installer takes it as a tag.
+# The Bun version pinned in package.json. The installer takes it as a tag.
 BUN_VERSION=$(sed -n 's/.*"packageManager": "bun@\([0-9.]*\)".*/\1/p' package.json)
 
 step "Bun ${BUN_VERSION}"
-# A Bun installed by an earlier run is on no PATH until a new shell starts.
+# Bun from an earlier run is not on PATH until a new shell starts, so add it here.
 export PATH="$HOME/.bun/bin:$PATH"
 if command -v bun >/dev/null 2>&1 &&
   bun -e 'process.exit(Bun.semver.satisfies(Bun.version, require("./package.json").engines.bun) ? 0 : 1)'; then
@@ -31,8 +30,8 @@ make install
 make browsers
 
 step "ffmpeg, for films as mov or mp4"
-# `make test-video` re-encodes with it. Playwright ships an ffmpeg
-# that records VP8 but cannot decode it, so this one has to come from the system.
+# `make test-video` needs it to re-encode films. The ffmpeg that Playwright ships records VP9 but
+# cannot decode it, so install one on the system.
 if command -v ffmpeg >/dev/null 2>&1 && ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libx264; then
   echo "ffmpeg $(ffmpeg -version 2>/dev/null | head -1 | cut -d' ' -f3) is installed, with H.264."
 elif command -v brew >/dev/null 2>&1; then

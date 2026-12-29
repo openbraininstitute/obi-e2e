@@ -5,10 +5,10 @@ describes the form, and the seed fills it in, following obi-one's own
 ME-model-with-synapses example: spikes drawn from an exponential interval, plus
 a somatic clamp.
 
-The spikes the stimulus will play are generated with the campaign, so they sit
-among the inputs as a file of their own before anything runs.
+The spikes of the stimulus are generated with the campaign, so the inputs
+already hold a spike file before the run starts.
 
-The seed also says which deployments the workflow runs on, so no line here does.
+The `env` list in the seed says which deployments run this workflow.
 
 Launching prices the simulation first: the estimate is shown and has to be
 confirmed before anything starts.

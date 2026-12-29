@@ -11,14 +11,14 @@ import type { Page } from '@playwright/test';
 const fixture = loadSeed(import.meta.dir);
 const words = scanConfigWords[fixture.activity];
 
-/** This workflow browses for nothing, so the form is where starting it lands. */
+/** URL of the form. This workflow has no browse step, so it opens the form directly. */
 const FORM_URL = new RegExp(`/configure/${fixture.workflow.type}`);
 
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 
 test.describe.configure({ timeout: CAMPAIGN_TIMEOUT });
 
-/** Starts the workflow, leaving the form open. */
+/** Starts the workflow, which opens the form. */
 async function openEditor(page: Page, selection = fixture.selection): Promise<void> {
   await startWorkflow(page, fixture.activity, fixture.workflow);
 

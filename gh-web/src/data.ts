@@ -1,33 +1,19 @@
 /**
- * What the published branch holds, and how the page reads it.
+ * Types and loaders for the files that CI publishes beside the page.
  *
- * The CI jobs write these next to this bundle:
- *   runs.json                     every run folder that survives, newest first
- *   runs/<folder>/summary.json    that run's full summary
- *   runs/<folder>/report/         its Playwright report
- *   runs/<folder>/slow/           the same two, for the slow suite of that run
- *   history.json                  one small row per run, kept far longer
+ *   runs.json                     names of all run folders, newest first
+ *   runs/<folder>/summary.json    summary of one run
+ *   runs/<folder>/report/         its Playwright report, with the scenarios of failed tests
+ *   runs/<folder>/slow/           the same two for the slow suite of that run
  *
- * A folder is `<date>-<HHhMM>-<environment>` in UTC, so one day can hold several
- * runs and a lexical sort still puts the newest first. The page reads all three
- * parts out of the name: the environment filters, the date picks the day, and
- * the time picks the version within it.
- *
- * Nothing here reads `history.json`. The page shows one run at a time, and the
- * trend charts that used it are gone. The publish job still writes it, because
- * a history is the one thing that cannot be rebuilt later — see gh-web/README.md.
- *
- * The report directory also carries the scenario of every failed test, and
- * `scenarios.json` beside it says which spec each one belongs to. See
- * scripts/ci/collect-scenarios.ts.
- *
- * The sweep keeps every run belonging to the five newest days, because each run
- * carries a whole Playwright report. `history.json` is a few hundred bytes a
- * run, so the record can look back months without the branch growing.
+ * See gh-web/README.md for how long each file is kept and what else is published.
  */
+
+/** Health of a backend service. */
 
 export type ServiceStatus = 'healthy' | 'down' | 'skipped';
 
+/** Health and version of one backend service. */
 export type ServiceSummary = {
   key: string;
   label: string;
@@ -36,16 +22,18 @@ export type ServiceSummary = {
   problem?: string;
 };
 
+/** One failed test. */
 export type Failure = {
   title: string;
   file: string;
   line: number;
   project: string;
   error: string;
-  /** What the backend did meanwhile, when the run recorded something telling. */
+  /** What the backend did at that time, when the run recorded something useful. */
   cause?: string;
 };
 
+/** Test counts of one scenario folder. */
 export type Feature = {
   name: string;
   section: string;
@@ -56,6 +44,7 @@ export type Feature = {
   durationMs: number;
 };
 
+/** Credits of the project that the run created. */
 export type CreditReport = {
   labBalance?: number;
   required: number;
@@ -69,6 +58,7 @@ export type CreditReport = {
   problem?: string;
 };
 
+/** The parts of `summary.json` that the page uses. */
 export type Summary = {
   passed: number;
   failed: number;
@@ -86,13 +76,14 @@ export type Summary = {
   totalFailures: number;
   services: ServiceSummary[];
   features: Feature[];
-  /** Tests that passed on a campaign that took longer than expected. */
+  /** Tests that passed with a campaign that took longer than expected. */
   slowRuns?: { title: string; note: string }[];
   credits?: CreditReport;
-  /** No report was written at all, so the zeros above mean "unknown", not "passed". */
+  /** True when the run wrote no report. The counts are then unknown, not zero. */
   noResults?: boolean;
 };
 
+/** Fetches JSON, or returns null when the file is missing or the request fails. */
 async function json<T>(path: string): Promise<T | null> {
   try {
     const response = await fetch(path);
@@ -103,30 +94,34 @@ async function json<T>(path: string): Promise<T | null> {
 }
 
 /**
- * The two suites of one run. They are separate workflows finishing hours apart,
- * so the slow half of a run is often missing — every loader below returns null
- * or an empty index for it rather than treating that as an error.
+ * One of the two suites of a run.
+ *
+ * They run in separate workflows and finish at different times, so the slow one is often missing.
+ * The loaders below then return null or an empty index.
  */
 export type Suite = 'regular' | 'slow';
 
-/** Where a suite's files sit inside its run folder. */
+/** Returns the folder of a suite inside its run folder. */
 export const suitePath = (run: string, suite: Suite) =>
   suite === 'slow' ? `runs/${run}/slow` : `runs/${run}`;
 
+/** Returns the folder of the Playwright report of a suite. */
 export const reportPath = (run: string, suite: Suite) => `${suitePath(run, suite)}/report`;
 
+/** Loads the names of all run folders, newest first. */
 export const loadRuns = () => json<string[]>('runs.json').then((r) => r ?? []);
 
+/** Loads the summary of a suite, or null when it was not published. */
 export const loadSummary = (run: string, suite: Suite = 'regular') =>
   json<Summary>(`${suitePath(run, suite)}/summary.json`);
 
-/** Spec file to the scenario copied for it, for the run and suite given. */
+/** Loads the index that maps each failed spec to its scenario file. */
 export const loadScenarioIndex = (run: string, suite: Suite = 'regular') =>
   json<Record<string, string>>(`${reportPath(run, suite)}/scenarios.json`).then(
     (index) => index ?? {}
   );
 
-/** The scenario's markdown, as published next to that suite's report. */
+/** Loads the Markdown of a scenario, or null when it was not published. */
 export async function loadScenario(
   run: string,
   scenarioPath: string,
@@ -140,16 +135,19 @@ export async function loadScenario(
   }
 }
 
+/** Returns the share of tests that passed at the first try, from 0 to 1. Ignores skipped tests. */
 export function passRate(counts: { passed: number; failed: number; flaky: number }): number {
   const ran = counts.passed + counts.failed + counts.flaky;
   return ran === 0 ? 0 : counts.passed / ran;
 }
 
+/** Formats a share from 0 to 1 as a percentage. */
 export const percent = new Intl.NumberFormat(undefined, {
   style: 'percent',
   maximumFractionDigits: 1,
 });
 
+/** Formats milliseconds as `45s` or `3m 20s`. */
 export function duration(ms: number): string {
   // Round before splitting into minutes, so the result is never "1m 60s".
   const total = Math.round(ms / 1000);
@@ -158,26 +156,16 @@ export function duration(ms: number): string {
   return minutes === 0 ? `${seconds}s` : `${minutes}m ${seconds}s`;
 }
 
-/** The day a run belongs to: the folder's first ten characters. */
-/**
- * A run folder is `<date>-<HHhMM>-<environment>` with an optional `-<n>` for a
- * second run inside the same minute: `2026-09-18-07h04-staging`. Everything the
- * page needs to group and filter runs is in that name, so listing them costs one
- * fetch rather than one per run.
- */
+/** Returns the day of a run, as `2026-09-18`: the first ten characters of its folder name. */
 export const runDay = (run: string) => run.slice(0, 10);
 
-/**
- * `2026-09-18-07h04-staging` reads as `07:04`. Folders published before the name
- * carried a time are a whole day on their own; they age out of the sweep within
- * five days, and until then an em dash beats a blank row in the picker.
- */
+/** Returns the time of a run in UTC, as `07:04`, or `—` when the folder name has no time. */
 export const runTime = (run: string) => (run.split('-')[3] ?? '').replace('h', ':') || '—';
 
-/** Old folders carry no environment; they were all staging. */
+/** Returns the environment of a run. Old folder names have none, and those runs were on staging. */
 export const runEnvironment = (run: string) => run.split('-')[4] ?? 'staging';
 
-/** 2026-09-17 reads as "17 Sep" in a tab strip and as the full date in a heading. */
+/** Formats a date such as `2026-09-17` as day and month, for example "17 Sep". */
 export function shortDate(date: string): string {
   const parsed = new Date(`${date}T00:00:00Z`);
   return Number.isNaN(parsed.getTime())

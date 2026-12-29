@@ -1,7 +1,7 @@
 # Filtering a listing
 
-Searching and filtering on one listing. The Morphology listing stands in for
-them all, because every listing shares the same search box and filter panel.
+Searching and filtering on one listing. The cases use the Morphology listing,
+because every listing has the same search box and filter panel.
 
 User: authenticated
 

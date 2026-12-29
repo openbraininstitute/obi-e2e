@@ -1,8 +1,6 @@
 /**
- * `untilResponsive` against a page that holds its main thread.
- *
- * The real case is a viewer painting meshes with no GPU; here a busy loop
- * stands in for it, so the wait can be pinned to a page that cannot change.
+ * Tests `untilResponsive` on a page with a blocked main thread. A busy loop replaces the real WebGL
+ * viewer, so the result is repeatable.
  */
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
@@ -24,10 +22,11 @@ afterAll(async () => {
 });
 
 /**
- * Holds the main thread in `bursts` bursts of `burst` ms, yielding between them.
+ * Builds a script that blocks the main thread in `bursts` bursts of `burst` ms, with a pause
+ * between them.
  *
- * In a function scope: `setContent` rewrites the same document, so a top-level
- * `let` would be a redeclaration the next time, and the script would not run.
+ * The code is inside a function because `setContent` reuses the document: a second top-level `let`
+ * would be a redeclaration error, and the script would not run.
  */
 const busy = (burst: number, bursts: number) => `
   <script>
@@ -51,7 +50,7 @@ describe('untilResponsive', () => {
   });
 
   test('waits out a thread that is held, then returns', async () => {
-    // Four bursts of 700 ms: every frame gap is over the idle gap until they end.
+    // Four bursts of 700 ms: each frame gap is over the limit until they end.
     await page.setContent(busy(700, 4));
     const started = performance.now();
     await untilResponsive(page, 10_000);
@@ -59,7 +58,7 @@ describe('untilResponsive', () => {
   });
 
   test('fails with its own reason when the thread never frees in time', async () => {
-    // Held well past the deadline: twenty bursts of 700 ms.
+    // Twenty bursts of 700 ms: the page stays blocked long after the deadline.
     await page.setContent(busy(700, 20));
     await expect(untilResponsive(page, 2_000)).rejects.toThrow('The page never came back');
   });

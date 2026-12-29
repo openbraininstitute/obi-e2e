@@ -7,7 +7,7 @@ import type { Diagnostic } from '../validator/types';
 const fixtures = `${import.meta.dir}/fixtures`;
 const fixture = (name: string) => Bun.file(`${fixtures}/${name}`).text();
 
-/** Seeds are only looked for when a test is about them. */
+/** Checks a scenario text. Seeds are looked for only when `seeds` is true. */
 async function check(text: string, file = 't.md', seeds = false): Promise<Diagnostic[]> {
   const { casebook } = parseCasebook(text, file);
   return checkCasebook(casebook, { seeds });

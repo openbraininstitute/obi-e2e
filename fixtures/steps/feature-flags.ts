@@ -2,7 +2,7 @@ import type { BrowserContext } from '@playwright/test';
 
 const FEATURE_FLAGS_COOKIE = 'feature-flags';
 
-/** Turns a feature flag on with a cookie, before the page loads. */
+/** Turns on a feature flag with a cookie. Call it before the page loads. */
 export async function enableFeature(
   context: BrowserContext,
   key: string,

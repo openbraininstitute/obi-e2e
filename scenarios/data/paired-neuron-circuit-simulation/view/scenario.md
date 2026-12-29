@@ -2,13 +2,12 @@
 
 Opening one Paired neurons from its listing, under the simulations section.
 
-A row opens a small panel beside the listing. That panel has a way through to
-the full page, which is where the whole record lives.
+Clicking a row opens a small panel beside the listing. The panel links to the
+full page, which shows the whole record.
 
-No Paired neurons exists on either deployment yet, so both cases skip until one does.
-The full page is a scan-configuration editor, and which sections it holds
-depends on the configuration behind each run, so only the parts every simulation
-page carries are checked here.
+Both cases skip when the deployment holds no Paired neurons simulation. The full
+page is a scan-configuration editor. Its sections depend on the configuration of
+each run, so the cases check only the parts that every simulation page has.
 
 User: authenticated
 

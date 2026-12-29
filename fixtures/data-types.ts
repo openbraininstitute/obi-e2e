@@ -6,14 +6,17 @@ import {
   type TExtendedEntitiesTypeDict,
 } from './entity-types';
 
+/** A section of the Data page. */
 export type DataSectionName = 'experimental' | 'models' | 'simulations';
 
+/** One data type as the Data page shows it: its entity type, visible label and listing slug. */
 export type DataType = { type: TExtendedEntitiesTypeDict; label: string; slug: string };
 
 function dataType(type: TExtendedEntitiesTypeDict, label: string): DataType {
   return { type, label, slug: entitySlug(type) };
 }
 
+/** The data types of each section, in the order the page lists them. */
 export const DATA_TYPES: Record<DataSectionName, DataType[]> = {
   experimental: [
     dataType(Type.CellMorphology, 'Morphology'),

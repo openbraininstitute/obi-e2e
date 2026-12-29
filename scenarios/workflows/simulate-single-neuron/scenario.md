@@ -3,17 +3,17 @@
 The Single neuron simulation workflow, under Simulate on the Workflows page.
 obi-one describes the form, and the seed fills it in.
 
-The seed holds two configurations, and each one becomes a test of its own. One
-clamps the soma once; the other gives the same clamp two amplitudes, so the
-campaign comes out as a grid of two coordinates. The seed also says which
-deployments the workflow runs on, so no line here does.
+The seed holds two configurations, and each one becomes its own test. The first
+clamps the soma once. The second gives the same clamp two amplitudes, so the
+campaign has two coordinates. The `env` list in the seed says which deployments
+run this workflow.
 
 Launching prices the simulation first: the estimate is shown and has to be
 confirmed before anything starts.
 
-A finished run opens on its Task Log. Its spike file reads as the bare file,
-"spikes", until it has been opened once; then it reads as its population,
-"All". An ME-model has no circuit to name it from before that.
+A finished run opens on its Task Log. The app lists the spike file as "spikes"
+until it is opened once, and then under the name of its population, "All". An
+ME-model has no circuit, so the app cannot know that name earlier.
 
 User: credits
 Seed: seed.json

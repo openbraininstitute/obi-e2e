@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test';
 
-/** How many articles the page lists before anything is loaded. */
+/** Number of articles on the page before "Load more" is clicked. */
 export const FIRST_PAGE = 10;
 
+/** Locators of the News page. */
 export function newsLocators(page: Page) {
   const cards = page.getByTestId(/^news-card-/);
 

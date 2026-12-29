@@ -10,22 +10,17 @@ import { entityListing } from '@locators/listing';
 
 test.use(WIDE_VIEWPORT);
 
-/*
- * One at a time. This is the only scenario that chooses a species through the
- * selector, and the choice is a preference the app keeps for the user, not for
- * the tab: run in parallel these are twelve writers to one value. Sequential
- * rather than serial, so a failing case does not take the file with it. And
- * never beside the atlas scenario: "All" paints every species' brain.
- */
+// These tests run one at a time, because the app saves the chosen species per user and parallel
+// tests would overwrite it. The mode is `default`, not `serial`, so one failure does not skip the
+// rest. The lock keeps them apart from the atlas scenario, because "All" draws every brain.
 test.describe.configure({ mode: 'default', lock: WHOLE_BRAIN_SCENE });
 
 test.describe('Species and brain regions', () => {
   test.describe('on the Data page', () => {
-    // Every species by URL rather than through the selector: one load, not two.
+    // The URL selects every species. Using the selector would load the page data twice.
     test.beforeEach(async ({ page, workspace }) => {
-      // "All" loads every species' hierarchy and 3D atlas: the main thread
-      // stays busy to ~47s, and until it is done the selector is a skeleton
-      // carrying no test id.
+      // "All" loads the hierarchy and 3D atlas of every species. The main thread is busy for up to
+      // about 47 s, and until then the selector is a skeleton without a test id.
       test.slow();
 
       await page.goto(routes.dataAllSpecies(workspace.labId, workspace.projectId));
@@ -81,7 +76,7 @@ test.describe('Species and brain regions', () => {
 
   test.describe('on a listing', () => {
     test.beforeEach(async ({ page, workspace }) => {
-      // For the reason the Data page beforeEach gives.
+      // Same reason as in the Data page `beforeEach`.
       test.slow();
 
       await page.goto(routes.dataEntity(workspace.labId, workspace.projectId, 'cell-morphology'));

@@ -26,7 +26,7 @@ const words = scanConfigWords[fixture.activity];
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 test.describe.configure({ timeout: CAMPAIGN_TIMEOUT });
 
-/** Starts the workflow and picks the parent circuit, leaving the form open. */
+/** Starts the workflow and picks the parent circuit. The form stays open. */
 async function openEditor(page: Page, selection = fixture.selection): Promise<void> {
   await startWorkflow(page, fixture.activity, fixture.workflow);
   const missing = await chooseEntities(page, selection);
@@ -56,23 +56,23 @@ test.describe('Circuit extraction from nbS1-O1-sSub-post-dim2-nCN-HEX0-L6-01', (
         const run = completedRun(configuration);
         const names = expectedPopulationNames(configuration);
 
-        // runCampaign leaves the card of the circuit the seed names open.
+        // `runCampaign` leaves the card of the extracted circuit open.
         await checkCircuitDownloads(page, { connectivityMatrix: true, populations: names });
 
-        // Last, because the details open in this tab and the campaign is left behind.
+        // Do this last: the details open in the same tab and replace the campaign.
         await openCircuitDetails(page);
         const nodes = detailsNodesTable(page);
         if (names.length === 1) {
-          // The viewer draws no populations menu for a circuit of one population
-          // (core-web-app circuit-scene.tsx), so the table, loaded, says there is none.
+          // The viewer shows no populations menu for a circuit with one population. Open the table
+          // first, so the missing menu does not only mean that the viewer is still loading.
           await clickUntil(nodes.show, nodes.grid);
           await expect(nodes.menuTrigger).toHaveCount(0);
           const neurons = cardCount(configuration, 'Number of neurons');
           await expect(nodes.count).toHaveText(`${neurons.toLocaleString('en-US')} nodes`);
         } else {
           await clickUntil(nodes.menuTrigger, nodes.menu);
-          // Every population the seed names, and no other: the virtual ones are
-          // told apart by name, all being of type "virtual".
+          // Exactly the populations in the seed. They are checked by name, because all the virtual
+          // ones have the same type.
           await expect(nodes.rows).toHaveCount(names.length);
           for (const name of names) {
             await expect(nodes.named(name)).toHaveCount(1);

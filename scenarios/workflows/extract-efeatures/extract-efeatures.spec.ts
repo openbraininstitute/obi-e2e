@@ -12,14 +12,14 @@ import type { Page } from '@playwright/test';
 const fixture = loadSeed(import.meta.dir);
 const words = scanConfigWords[fixture.activity];
 
-/** This workflow browses for nothing, so the form is where starting it lands. */
+/** URL of the form. This workflow has no browse step, so it opens the form directly. */
 const FORM_URL = new RegExp(`/configure/${fixture.workflow.type}`);
 
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
 
 test.describe.configure({ timeout: CAMPAIGN_TIMEOUT });
 
-/** Starts the workflow, leaving the form open. The recordings are picked inside it. */
+/** Starts the workflow, which opens the form. The recordings are picked inside it. */
 async function openEditor(page: Page): Promise<void> {
   await startWorkflow(page, fixture.activity, fixture.workflow);
 
@@ -28,7 +28,7 @@ async function openEditor(page: Page): Promise<void> {
 
 test.describe('Intracellular e-feature extraction', () => {
   test.beforeEach(async ({ page, context, workspace, baseURL }) => {
-    // Before the hub loads: it renders the card disabled without the flag.
+    // Set the flag before the hub loads, or the card is disabled.
     const flag = fixture.requires?.featureFlag;
     if (flag && baseURL) await enableFeature(context, flag, baseURL);
 

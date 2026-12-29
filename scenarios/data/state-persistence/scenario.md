@@ -1,10 +1,10 @@
 # What the listing remembers
 
-The data table remembers how you left it. Filters, sorting, the page you were
-on and the search box are kept for the tab. The column layout is kept for good.
+The data table remembers how the user left it. Filters, sorting, the page number
+and the search text are kept for the tab. The column layout is kept permanently.
 
-Leaving a listing to look at one row and coming back is the interesting case,
-because the two ways back behave differently on purpose.
+The two ways back from a details page differ by design. The close button
+restores the listing as it was, and the breadcrumb opens it fresh.
 
 User: authenticated
 

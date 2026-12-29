@@ -5,15 +5,14 @@ import { useEffect, useState } from 'react';
 import { Drawer } from '@/components/motion/drawer';
 import { loadScenario, type Suite } from '@/data';
 
-/** What came back, and for which run and path, so "still loading" is derived. */
+/** A loaded scenario, with its run and path to tell whether it is the one now requested. */
 type Loaded = { run: string; suite: Suite; path: string; markdown: string | null };
 
 /**
- * The scenario behind a failing test, in a drawer beside it.
+ * Shows the scenario of a failed test in a drawer over the right half of the page.
  *
- * Deliberately not modal: it takes half the page, and the point is to read the
- * scenario while the failures stay readable and clickable next to it. Escape
- * closes it, as does the button.
+ * It is not modal, so the failures beside it stay readable and clickable. The button or Escape
+ * closes it.
  */
 export function ScenarioDrawer({
   run,
@@ -48,8 +47,7 @@ export function ScenarioDrawer({
       open={scenarioPath !== null}
       onOpenChange={(open) => !open && onClose()}
       side="right"
-      // No backdrop and no scroll lock: the failures list beside it stays
-      // readable, scrollable and clickable while a scenario is open.
+      // No backdrop and no scroll lock, so the list of failures stays usable.
       modal={false}
       ariaLabel="Scenario"
       className="w-1/2 max-w-none"

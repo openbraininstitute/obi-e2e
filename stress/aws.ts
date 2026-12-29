@@ -1,24 +1,26 @@
 /**
- * Watches the launch system's machines on AWS while a stress run is in flight.
+ * Watches the launch system's containers and machines on AWS during a stress run.
  *
- * Read-only: every call is a describe/list/get. The AWS CLI runs through Bun's
- * shell, with the SSO profile of the deployment (`aws sso login --profile staging`).
+ * Read-only: every call is a describe, list or get. Needs the SSO login of the deployment
+ * (`aws sso login --profile staging`).
  *
- * Two layers, both polled because ECS keeps no history we could ask for later:
- * - containers: one ECS task per simulation job in `launch_system_executor`,
- *   tagged `JobId`. Its createdAt → startedAt is the spin-up, stoppingAt →
- *   stoppedAt the shut-down. ECS forgets stopped tasks after about an hour, so
- *   each task is described as soon as it is seen and again once it stops.
- * - machines: the EC2 autoscaling group the tasks land on. Its desired and
- *   in-service counts over time say how fast machines were added.
+ * It must poll during the run, because AWS does not keep this history:
+ *
+ * - Containers: one ECS task per simulation job in `launch_system_executor`, with a `JobId` tag.
+ *   ECS deletes stopped tasks after about an hour.
+ * - Machines: the EC2 Auto Scaling group that runs the tasks. Its counts over time show how fast
+ *   machines are added.
  */
 
 import { $ } from 'bun';
 
+/** ECS cluster in which the launch system runs simulation jobs. */
 export const EXECUTOR_CLUSTER = 'launch_system_executor';
 
+/** One ECS task. Times are in epoch milliseconds. */
 export type Container = {
   taskArn: string;
+  /** Job id of the launch system, from the task's `JobId` tag. */
   jobId?: string;
   launchType?: string;
   cpu?: string;
@@ -35,6 +37,7 @@ export type Container = {
   lastStatus?: string;
 };
 
+/** Machine counts of the Auto Scaling group at one moment. */
 export type MachineSample = {
   at: number;
   desired: number;
@@ -43,6 +46,7 @@ export type MachineSample = {
   terminating: number;
 };
 
+/** One change of the machine count: a machine added or removed. */
 export type ScalingActivity = { start: number; end?: number; status: string; what: string };
 
 type Json = Record<string, unknown>;
@@ -50,18 +54,27 @@ type Json = Record<string, unknown>;
 const avg = (points: Json[]) =>
   points.reduce((sum, p) => sum + Number(p.Average), 0) / points.length;
 
+/** Parses an AWS date into epoch milliseconds. */
 const time = (value: unknown): number | undefined =>
   typeof value === 'string' ? Date.parse(value) : undefined;
 
+/**
+ * Reads containers, machines, metrics and logs from AWS.
+ *
+ * Call {@link AwsWatch.check} first, then {@link AwsWatch.sample} regularly during the run.
+ */
 export class AwsWatch {
+  /** Every task seen so far, by task ARN. */
   readonly containers = new Map<string, Container>();
+  /** Machine counts, one entry per call to `sample`. */
   readonly machines: MachineSample[] = [];
+  /** Name of the Auto Scaling group. Set by `check`; undefined when none was found. */
   asgName?: string;
   private readonly env: Record<string, string>;
 
   constructor(
     profile: string,
-    /** Server time; see `now` in seminar.ts. */
+    /** Returns the current server time. See `now` in seminar.ts. */
     private readonly now: () => number = Date.now,
     readonly region = 'us-east-1'
   ) {
@@ -73,13 +86,18 @@ export class AwsWatch {
     };
   }
 
+  /** Runs one AWS CLI command and returns its JSON output. */
   private async aws(args: string[]): Promise<Json> {
     const out = await $`aws ${args} --output json`.env(this.env).quiet();
     const text = out.stdout.toString().trim();
     return text ? (JSON.parse(text) as Json) : {};
   }
 
-  /** Throws a readable error when the SSO login has lapsed. */
+  /**
+   * Checks the AWS login and finds the Auto Scaling group.
+   *
+   * @throws With the message of the AWS CLI when the login has expired.
+   */
   async check(): Promise<void> {
     try {
       await this.aws(['sts', 'get-caller-identity']);
@@ -90,7 +108,7 @@ export class AwsWatch {
     this.asgName = await this.findAsg();
   }
 
-  /** The autoscaling group behind the executor's EC2 capacity provider. */
+  /** Finds the Auto Scaling group behind the EC2 capacity provider of the cluster. */
   private async findAsg(): Promise<string | undefined> {
     const cluster = await this.aws(['ecs', 'describe-clusters', '--clusters', EXECUTOR_CLUSTER]);
     const providers = ((cluster.clusters as Json[])?.[0]?.capacityProviders as string[]) ?? [];
@@ -108,7 +126,7 @@ export class AwsWatch {
     return undefined;
   }
 
-  /** One poll: running/pending containers, newly stopped ones, and the machine count. */
+  /** Takes one sample: running containers, newly stopped containers, and the machine count. */
   async sample(): Promise<void> {
     const [running, stopped] = await Promise.all(
       ['RUNNING', 'STOPPED'].map((status) =>
@@ -122,9 +140,8 @@ export class AwsWatch {
         ]).then((r) => (r.taskArns as string[]) ?? [])
       )
     );
-    // Describe what is new, what still runs (its status moves), and what stopped
-    // since we last saw it running. Finished-and-recorded tasks are skipped: the
-    // poll then costs a list call, not a describe of the whole hour's history.
+    // Describe running tasks, whose status can change, and stopped tasks not yet recorded as
+    // stopped. Skipping the others avoids describing a whole hour of tasks on every poll.
     const stale = [
       ...(running ?? []),
       ...(stopped ?? []).filter((arn) => !this.containers.get(arn)?.stoppedAt),
@@ -133,7 +150,7 @@ export class AwsWatch {
     if (this.asgName) this.machines.push(await this.machineSample(this.asgName));
   }
 
-  /** Describes up to 100 tasks per call, the ECS limit. */
+  /** Reads the details of these tasks, 100 per call, which is the ECS limit. */
   async describe(arns: string[]): Promise<void> {
     for (let i = 0; i < arns.length; i += 100) {
       const batch = arns.slice(i, i + 100);
@@ -189,7 +206,7 @@ export class AwsWatch {
     };
   }
 
-  /** Scale-out and scale-in events of the machine group inside a time window. */
+  /** Returns the machines added and removed since `from`, in epoch milliseconds. */
   async scalingActivities(from: number): Promise<ScalingActivity[]> {
     if (!this.asgName) return [];
     const out = await this.aws([
@@ -211,9 +228,13 @@ export class AwsWatch {
   }
 
   /**
-   * Peak and average of a CloudWatch metric over the run, and its average in
-   * the ten minutes before, so the report can say what the load added.
-   * One-minute periods: the finest the ECS and RDS basic metrics have.
+   * Reads one CloudWatch metric for the run.
+   *
+   * Uses one-minute periods, the shortest that ECS and RDS basic metrics have.
+   *
+   * @param stat - Statistic used for `peak`.
+   * @returns The peak and the average during the run, and `before`, the average of the ten minutes
+   * before it. Undefined when CloudWatch has no data for the run.
    */
   async metric(
     namespace: string,
@@ -256,7 +277,7 @@ export class AwsWatch {
     };
   }
 
-  /** Raw log lines matching a CloudWatch filter pattern, oldest first, at most `limit`. */
+  /** Returns log lines that match a CloudWatch filter pattern, oldest first, at most `limit`. */
   async logLines(
     group: string,
     pattern: string,
@@ -282,8 +303,10 @@ export class AwsWatch {
   }
 
   /**
-   * Runs a Logs Insights query over the run's window and returns its rows.
-   * Polls the query every 2 s; Insights answers within seconds for an hour of logs.
+   * Runs a Logs Insights query and returns its rows.
+   *
+   * Checks for the result every 2 s, for up to 2 minutes. Returns an empty list when the query
+   * fails or takes longer.
    */
   async insights(group: string, query: string, from: number, to: number): Promise<Json[]> {
     const started = await this.aws([

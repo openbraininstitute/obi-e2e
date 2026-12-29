@@ -1,13 +1,11 @@
 # The atlas and its neuron counts
 
 The 3D view on the Data page, and the figures beside it: how many neurons the
-chosen region holds, and what they are made up of.
+chosen region holds, and their cell types.
 
-The count can be read two ways — as a number of neurons, or as a density — and a
-switch moves between them.
+A switch changes the neuron count into a density, and back.
 
-Only some species carry these figures, so every case here works on the mouse
-atlas.
+Only some species have these figures, so every case uses the mouse atlas.
 
 User: authenticated
 

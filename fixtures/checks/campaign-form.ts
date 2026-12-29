@@ -1,17 +1,15 @@
-/** What an incomplete scan config form does with its Generate button. */
+/** Checks the Generate button of an incomplete scan config form. */
 
 import { NO_NAVIGATION } from '@fixtures/interactions';
 import { scanConfigEditor } from '@locators/scan-config';
 import { expect, type Page } from '@playwright/test';
 
 /**
- * The open form cannot generate a campaign yet.
+ * Checks that the open form cannot generate a campaign yet.
  *
- * A form missing a block keeps Generate disabled. Since core-web-app #2106 a
- * form missing only its name and description enables it: pressing it asks for
- * both, and the dialog's own button refuses until they are given. A build from
- * before that (production, until its next release) counts the name with the
- * rest and keeps Generate disabled, which the first branch covers.
+ * A form with a missing block keeps Generate disabled. Since core-web-app #2106, a form that lacks
+ * only its name and description enables Generate, which opens a dialog whose button stays disabled
+ * until both are filled. Older builds keep Generate disabled in that case too.
  */
 export async function expectWillNotGenerate(page: Page): Promise<void> {
   const editor = scanConfigEditor(page);

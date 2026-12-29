@@ -1,28 +1,25 @@
 /**
- * Writes the shape of a spec from a scenario, so the generator fills in code
- * rather than inventing structure.
+ * Writes the structure of a spec from a scenario, so that only the test code is left to write.
  *
- * One `test.describe` per file, named after it. One test per case, titled
- * exactly as the case: the title is what ties a test to its case, so a rename
- * on either side shows up as a test with no case, or a case with no test.
+ * - One `test.describe` per file, with the title of the file.
+ * - One test per case, with the exact title of the case. The title is the only link between them.
+ * - A new test is a `test.fixme` with the text of the case as comments.
+ * - `For each:` over the seed becomes a loop over the seed's cases.
  *
- * A case with no test comes in as `test.fixme`, with its English as comments.
- * `After:` is carried as a comment. `For each:` over the seed becomes the loop
- * this repo already writes, reading the seed beside the spec, with the case
- * title as the prefix of each test's title. Tests already there are never
- * touched.
+ * Existing tests are never changed.
  */
 
 import { scanSpec, type SpecScan } from './spec-scan';
 import { USERS, type Case, type Casebook } from './types';
 
+/** The text of a spec, and how its tests relate to the cases. */
 export type Skeleton = {
   text: string;
-  /** Cases stubbed in this run. */
+  /** Titles of the cases that got a new test. */
   added: string[];
-  /** Cases that already had a test. */
+  /** Titles of the cases that already had a test. */
   kept: string[];
-  /** Tests whose title matches no case: renamed, or removed from the scenario. */
+  /** Titles of tests that match no case, because one of the two was renamed or removed. */
   orphans: string[];
 };
 
@@ -30,12 +27,14 @@ const TAGS = '@fixtures/tags';
 const TEST = '@fixtures/test';
 const SCAN_CONFIG = '@fixtures/scan-config';
 
+/** Returns the value of a field of the case, or else of the file. */
 function field(casebook: Casebook, testCase: Case, key: string): string | undefined {
   const own =
     testCase.fields.find((f) => f.key === key) ?? casebook.fields.find((f) => f.key === key);
   return own?.value.trim();
 }
 
+/** Returns the tag constant for the user of a case. */
 function tagFor(casebook: Casebook, testCase: Case): string {
   const value = (field(casebook, testCase, 'User') ?? '')
     .toLowerCase()
@@ -44,11 +43,12 @@ function tagFor(casebook: Casebook, testCase: Case): string {
   return USERS[value] ?? 'AUTHENTICATED';
 }
 
+/** Returns the text as a single-quoted string literal. */
 function quote(text: string): string {
   return `'${text.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
 }
 
-/** `For each: configuration in the seed` → the name to loop under. */
+/** Returns the loop variable of a case with `For each: … seed`, or null when it has no loop. */
 function loopOf(casebook: Casebook, testCase: Case): { variable: string } | null {
   const forEach = testCase.fields.find((f) => f.key === 'For each')?.value;
   const seed = field(casebook, testCase, 'Seed');
@@ -58,6 +58,7 @@ function loopOf(casebook: Casebook, testCase: Case): { variable: string } | null
   return { variable: variable || 'configuration' };
 }
 
+/** Builds the `test.fixme` of one case. */
 function stub(casebook: Casebook, testCase: Case): string {
   const loop = loopOf(casebook, testCase);
   const indent = loop === null ? '  ' : '    ';
@@ -92,7 +93,7 @@ function stub(casebook: Casebook, testCase: Case): string {
   ].join('\n');
 }
 
-/** What the stubs import, by module. */
+/** Returns the names that the new tests import, by module. */
 function importsFor(casebook: Casebook, cases: Case[]): Record<string, string[]> {
   const needed: Record<string, Set<string>> = { [TAGS]: new Set(), [TEST]: new Set(['test']) };
   for (const c of cases) {
@@ -105,7 +106,7 @@ function importsFor(casebook: Casebook, cases: Case[]): Record<string, string[]>
   return Object.fromEntries(Object.entries(needed).map(([m, names]) => [m, [...names].toSorted()]));
 }
 
-/** The text with one more named import from `module`, merged into an existing line when there is one. */
+/** Adds named imports from `module`. Extends the existing import line when there is one. */
 function ensureImport(text: string, scan: SpecScan, module: string, names: string[]): string {
   const have = scan.imports[module];
   if (have === undefined) return `import { ${names.join(', ')} } from '${module}';\n${text}`;
@@ -115,6 +116,12 @@ function ensureImport(text: string, scan: SpecScan, module: string, names: strin
   return `${text.slice(0, have.start)}import { ${merged.join(', ')} } from '${module}';${text.slice(have.end)}`;
 }
 
+/**
+ * Creates a spec, or adds the missing tests to an existing one.
+ *
+ * @param existing - Current text of the spec, or null when there is no spec.
+ * @throws When the existing spec has a syntax error.
+ */
 export function skeleton(casebook: Casebook, existing: string | null, specFile: string): Skeleton {
   const title = casebook.title ?? 'Scenario';
 
@@ -146,7 +153,7 @@ export function skeleton(casebook: Casebook, existing: string | null, specFile: 
 
   let text = existing;
   for (const [module, names] of Object.entries(importsFor(casebook, missing))) {
-    // Re-scan each time: an added import moves every offset below it.
+    // Scan again each time, because a new import moves all offsets after it.
     text = ensureImport(text, scanSpec(text, specFile), module, names);
   }
 

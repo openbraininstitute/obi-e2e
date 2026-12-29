@@ -1,25 +1,25 @@
 import { by } from '@locators/helpers';
 import type { Page } from '@playwright/test';
 
+/** Locators of the first-run wizard and of the workspace manager. */
 export function onboardingLocators(page: Page) {
   return {
     virtualLabsLink: by.testId(page, 'virtual-labs-link'),
     profileButton: by.testId(page, 'user-profile-button'),
-    // The first-run wizard carries no test ids yet. Its country field is the
-    // page's only combobox, and no label points at it, so the role has to do.
+    // The wizard has no test ids yet. The country field has no label, but it is the only combobox
+    // on the page.
     country: page.getByRole('combobox'),
-    // The dropdown's `option` role sits on a hidden node kept for screen
-    // readers; the row a person clicks is a plain div that carries the title
-    // and `aria-selected`. The chosen country shows under the same title, with
-    // neither, so the attribute keeps the two apart.
+    // The `option` role is on a hidden node for screen readers. The row to click is a plain div
+    // with a title and `aria-selected`. The chosen country has the same title but not that
+    // attribute.
     countryOption: (name: string) =>
       page.getByTitle(name, { exact: true }).and(page.locator('[aria-selected]')),
     affiliation: page.getByRole('textbox', { name: /^Affiliation/ }),
     createVirtualLab: page.getByRole('button', { name: 'Create virtual lab' }),
     goToProject: page.getByRole('button', { name: 'Go to project' }),
     currentVirtualLab: by.testId(page, 'current-virtual-lab-name'),
-    // The visible one: a page left behind stays mounted, hidden, with its own
-    // header (Next.js Cache Components, core-web-app #2226).
+    // Only the visible one: Next.js Cache Components keeps the previous page mounted but hidden,
+    // with its own header.
     currentProject: by.testId(page, 'current-project-name').filter({ visible: true }),
     projectItem: by.testId(page, 'project-item-selector'),
     addProject: by.testId(page, 'add-project-btn'),

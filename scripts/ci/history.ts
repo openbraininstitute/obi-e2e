@@ -1,10 +1,8 @@
 /**
- * Appends one row to the published `history.json`.
+ * Adds one row for this run to the published `history.json`.
  *
- * The day sweep in `e2e.yml` keeps five days of reports, because each one is a
- * whole Playwright report. A trend chart wants far more than five points, so the
- * numbers it needs live here instead: a few hundred bytes per run, capped at
- * `KEEP`, which is a year of nightlies and still under a hundred kilobytes.
+ * Full reports are deleted after five days (see `e2e.yml`). This file keeps the counts of each run
+ * for much longer, at a few hundred bytes per row.
  *
  * Usage: bun scripts/ci/history.ts <summary.json> <history.json> [date]
  */
@@ -13,6 +11,7 @@ import * as fs from 'node:fs';
 
 import type { Summary } from './summarize-results';
 
+/** One row of `history.json`: the counts of one run. */
 export type HistoryEntry = {
   date: string;
   finishedAt: string;
@@ -27,8 +26,10 @@ export type HistoryEntry = {
   noResults?: boolean;
 };
 
+/** Maximum number of rows kept. The oldest rows are removed first. */
 export const KEEP = 400;
 
+/** Builds a history row from a run summary. */
 export function entryFrom(summary: Summary, date: string, finishedAt: string): HistoryEntry {
   return {
     date,
@@ -46,8 +47,9 @@ export function entryFrom(summary: Summary, date: string, finishedAt: string): H
 }
 
 /**
- * A day that ran twice — a push after the nightly — keeps only the later row, so
- * the charts stay one point per day and the newest verdict is the one shown.
+ * Adds a row and returns the history, oldest first, with at most `KEEP` rows.
+ *
+ * A second run on the same day and environment replaces the earlier row.
  */
 export function merge(existing: HistoryEntry[], entry: HistoryEntry): HistoryEntry[] {
   const kept = existing.filter(
@@ -56,13 +58,14 @@ export function merge(existing: HistoryEntry[], entry: HistoryEntry): HistoryEnt
   return [...kept, entry].toSorted((a, b) => a.finishedAt.localeCompare(b.finishedAt)).slice(-KEEP);
 }
 
+/** Reads the history, or returns an empty one when the file is missing or not valid JSON. */
 function read(path: string): HistoryEntry[] {
   if (!fs.existsSync(path)) return [];
   try {
     const parsed: unknown = JSON.parse(fs.readFileSync(path, 'utf8'));
     return Array.isArray(parsed) ? (parsed as HistoryEntry[]) : [];
   } catch {
-    // A truncated file from a cancelled push is not worth failing the publish for.
+    // A cancelled push can leave a truncated file. Start again instead of failing the publish.
     return [];
   }
 }

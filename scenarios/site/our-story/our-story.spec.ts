@@ -21,7 +21,7 @@ test.describe('Our story', () => {
   test('The story is told in numbered chapters', { tag: VISITOR }, async ({ page }) => {
     const story = storyLocators(page);
 
-    // The chapters come in the story's order, so the first and the last pin both ends.
+    // `first()` and `last()`: the chapters are in story order, so these are its two ends.
     await expect(story.chapters.first()).toHaveText(FIRST_CHAPTER);
     await expect(story.chapters.last()).toHaveText(LAST_CHAPTER);
     await expect(story.chapters).toHaveCount(CHAPTERS);

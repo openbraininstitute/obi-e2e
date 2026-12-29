@@ -1,15 +1,14 @@
 # Ion channel simulation
 
 The Ion channel simulation workflow, under Simulate on the Workflows page.
-obi-one describes the form, and the seed fills it in, following obi-one's own
-ion channel example: the channel given a conductance, held at three voltages in
-turn, and recorded.
+obi-one describes the form, and the seed fills it in, following the ion channel
+example of obi-one. The channel gets a conductance, is held at three voltages in
+turn, and is recorded.
 
-Unlike the other workflows, this one browses for nothing first. It opens straight
-into the form, and the ion channel model is picked from a field inside it while
-the rest is filled.
+This workflow has no browse step. It opens the form directly, and the ion
+channel model is picked in a field of the form.
 
-The seed also says which deployments the workflow runs on, so no line here does.
+The `env` list in the seed says which deployments run this workflow.
 
 Launching prices the simulation first: the estimate is shown and has to be
 confirmed before anything starts.

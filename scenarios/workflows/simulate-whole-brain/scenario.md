@@ -5,28 +5,26 @@ obi-one describes the form, and the seed fills it in: a neuron set, and a
 Poisson drive on it.
 
 The circuit is a FlyWire fly connectome of point neurons, run on the Brian2
-simulator. The form carries no timestamps and no recordings, so the seed sets
-only the campaign details, the neuron sets, the drive and the initialisation.
+simulator. The seed sets only the campaign details, the neuron sets, the drive
+and the initialisation. It adds no timestamps and no recordings.
 
-The drive follows obi-one's own reference for this circuit,
-`projects/drosophila/brian2_simulation_from_sonata.ipynb`: it lands on the
-`sugar` node set the circuit already carries — the twenty-one sugar-sensing
-neurons — and not on the whole connectome. Direct Poisson Input is capped at a
-hundred neurons, so a drive on every point neuron is refused when the campaign
-is generated.
+The drive follows the obi-one reference notebook for this circuit,
+`projects/drosophila/brian2_simulation_from_sonata.ipynb`. It targets the
+`sugar` node set of the circuit, which holds twenty-one sugar-sensing neurons.
+Direct Poisson Input is limited to 100 neurons, so obi-one refuses to generate a
+campaign that drives every point neuron.
 
-A whole brain takes hours to simulate, far longer than a browser test can sit
-through, and costs more than a nightly suite should spend on one workflow. The
-obi-one generation path for this circuit is still under improvement, so this
-scenario covers the configured form only and does not submit generation. Nothing
-here says what a run produces, because none is generated or started.
+A whole brain takes hours to simulate, too long for a browser test, and costs
+more than the nightly suite can spend on one workflow. The obi-one generation
+path for this circuit is also still being improved. So this scenario only fills
+the form. It says nothing about the outputs of a run, because nothing is
+generated or started.
 
-The scenario is on hold, and the spec says so at the top. Its case is marked
-`slow` in the seed, so it belongs to the slow job rather than the nightly suite;
-the skip comes off when someone asks for the workflow back. The steps below are
-still current and nothing here needs rewriting.
+The spec skips this scenario while the workflow is on hold. The seed marks its
+case `slow`, so it belongs to the slow job, not the nightly suite. Remove the
+skip when the workflow is needed again. The steps below are still correct.
 
-The seed also says which deployments the workflow runs on, so no line here does.
+The `env` list in the seed says which deployments run this workflow.
 
 User: credits
 Seed: seed.json

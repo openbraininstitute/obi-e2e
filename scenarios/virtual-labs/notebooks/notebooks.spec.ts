@@ -12,11 +12,10 @@ const FIRST_NOTEBOOK = 'Visualize and test synapse mapping';
 const FILTERED_NOTEBOOK = 'Circuit registration';
 
 /**
- * What the listing says it holds, e.g. "40 results".
+ * The result count of the listing, such as "40 results".
  *
- * Compared as the text rather than as a number, because narrowing the listing
- * only changes it after a pause: a count read too early is the old one, and two
- * early reads agree with each other.
+ * It changes only some time after a search or filter. Assert on this locator, which retries: a
+ * number read too early is the old count.
  */
 function stated(page: Page) {
   return entityListing(page).resultCount;

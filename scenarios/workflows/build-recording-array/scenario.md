@@ -1,19 +1,19 @@
 # Extracellular recording array build
 
 The Extracellular recording array build workflow, under Build on the Workflows
-page. obi-one describes the form, and the seed fills it in, placing one probe
-over a circuit.
+page. obi-one describes the form, and the seed fills it in. The build places one
+probe over a circuit.
 
-The workflow sits behind a feature flag, which the seed names. The flag is set
-before the page loads, because the hub renders the card disabled otherwise.
+The workflow is behind a feature flag, named in the seed. The test sets the flag
+before the page loads, because the hub disables the card without it.
 
-The seed says what a coordinate holds the moment it is generated, and what the
-finished one holds: the probe's weights, its electrode locations, a picture of
-the array, and the array obi-one registers. That array is named after the
-circuit's id rather than its name, and the id differs on every deployment, so
-the seed names it by its start.
+The seed lists what a coordinate holds when it is generated, and what it holds
+when it is finished: the weights of the probe, its electrode locations, a
+picture of the array, and the array that obi-one registers. obi-one names the
+array after the id of the circuit. That id differs on every deployment, so the
+seed gives only the start of the name.
 
-The seed also says which deployments the workflow runs on, so no line here does.
+The `env` list in the seed says which deployments run this workflow.
 
 Launching prices the build first: the estimate is shown and has to be confirmed
 before anything starts.

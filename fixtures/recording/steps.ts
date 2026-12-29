@@ -1,8 +1,7 @@
 /**
- * Steps only a film takes: tours of what a page offers, so a viewer sees that
- * clicking this shows that. No case checks any of it; a spec never imports
- * this file. Each tour leaves the page as it found it where the form could
- * care, and asserts what it opened, which is what makes the film wait for it.
+ * Steps that only films take: short tours of what a page offers. Specs never import this file.
+ *
+ * Each tour asserts what it opened, which makes the film wait for it.
  */
 
 import { openGroups } from '@fixtures/checks/campaign-output';
@@ -12,13 +11,14 @@ import { scanConfigEditor, scanConfigEntryRename, scanConfigResults } from '@loc
 import { circuitViewer, nodesTable, sceneLoading } from '@locators/viewer';
 import { expect, type Locator, type Page } from '@playwright/test';
 
-/** The scene draws on the main thread; its veil goes once it can answer a click. */
+/** Maximum time for the scene to load, in milliseconds. Until then the page ignores clicks. */
 const SCENE_READY_WITHIN = 90_000;
 
 /**
- * The circuit viewer on the configuration tab: colour the cells by m-type,
- * open the populations menu and the viewer settings, pick one node in the
- * table and let it go again, so the form is left as the spec expects it.
+ * Tours the circuit viewer on the configuration tab.
+ *
+ * It colours the cells by m-type, opens the populations menu and the viewer settings, then selects
+ * one node and deselects it. The form keeps its values.
  */
 export async function tourCircuitViewer(page: Page): Promise<void> {
   const viewer = circuitViewer(page);
@@ -46,30 +46,31 @@ export async function tourCircuitViewer(page: Page): Promise<void> {
   await expect(nodes.selection).toHaveText(/^Nodes: 0\//);
 }
 
-/** One file of a finished campaign, and a word the viewer should see in it. */
+/** A file of a finished campaign, and a text the viewer should see in it. */
 export type FileToShow = { file: string; shows: string };
 
 /**
- * The pane once it shows `text`: the one element, so a word the file repeats
- * still makes a strict locator. A file is fetched when clicked, which is why
- * the click waits for its content rather than for the pane alone.
+ * Returns the file pane once it shows `text`.
+ *
+ * It filters the pane instead of searching inside it, so a text that repeats still matches one
+ * element. The file is fetched on click, so wait for its content, not only for the pane.
  */
 function paneShowing(page: Page, text: string | RegExp): Locator {
   return scanConfigResults(page).fileView.filter({ hasText: text });
 }
 
-/** Opens each input file in turn, so its content is seen. */
+/** Opens each input file in turn and waits for its content. */
 export async function tourInputFiles(page: Page, inputs: FileToShow[]): Promise<void> {
   const results = scanConfigResults(page);
 
-  // A simulation folds its files into groups that start shut.
+  // A simulation puts its files in groups that start closed.
   await openGroups(results.inputs);
   for (const { file, shows } of inputs) {
     await clickUntil(results.file(file), paneShowing(page, shows));
   }
 }
 
-/** A recording's traces: grouped by m-type, then one cell picked in the table. */
+/** Opens a recording, groups its traces by m-type, and selects one cell in the table. */
 export async function tourRecording(page: Page, file: string): Promise<void> {
   const results = scanConfigResults(page);
   const { chart } = results;
@@ -85,7 +86,7 @@ export async function tourRecording(page: Page, file: string): Promise<void> {
   await expect(chart.nodes.selection).toHaveText(/^Nodes: 1\//);
 }
 
-/** A population's spikes: ordered by firing rate, then only the cells that fired. */
+/** Opens a spike file, orders it by firing rate, and shows only the cells that fired. */
 export async function tourSpikes(page: Page, file: string): Promise<void> {
   const results = scanConfigResults(page);
   const { chart } = results;
@@ -103,9 +104,11 @@ export async function tourSpikes(page: Page, file: string): Promise<void> {
 }
 
 /**
- * Gives a block the name a scientist gave it in a demo: the camera moves in on
- * its tab, then the pencil, the new name, Enter. The form names a block "Neuron
- * set 0" and so on; references to it follow the new name.
+ * Renames a block in the form, with the camera on its tab.
+ *
+ * The form names blocks "Neuron set 0" and so on. References to the block follow the new name.
+ *
+ * @param root - Key of the root element that holds the block.
  */
 export async function renameEntry(
   page: Page,

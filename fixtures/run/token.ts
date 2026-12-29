@@ -1,21 +1,22 @@
-/** The run's access token, current rather than however old the file is. */
+/** Gets a current access token for scripts and setup steps that call the API directly. */
 
 import * as fs from 'node:fs';
 
 import { authStatePath, baseURL, type Role, tokenPath } from './env';
 import { log } from './logger';
 
-/** Keycloak mints these to last an hour. A suite runs longer than that. */
+/** The app's session endpoint. It returns an access token, which is valid for one hour. */
 const SESSION_ENDPOINT = '/api/auth/session';
 
 type StorageState = { cookies?: { name: string; value: string; domain: string }[] };
 
 /**
- * The cookies the app itself would send, and none of Keycloak's.
+ * Builds the `Cookie` header from the saved cookies for this host, without Keycloak's own cookies.
  *
- * Matched on the hostname, never `host`: that carries the port, so every
- * `localhost` cookie missed against `localhost:3000` and the caller quietly
- * fell back to the stale file — the very thing this exists to stop.
+ * Pass a hostname, never `URL.host`: `host` includes the port, so no `localhost` cookie would
+ * match.
+ *
+ * @returns The header value, or `null` when no saved cookie matches.
  */
 function cookieHeader(role: Role, hostname: string): string | null {
   const file = authStatePath(role);
@@ -30,24 +31,17 @@ function cookieHeader(role: Role, hostname: string): string | null {
 }
 
 /**
- * The access token to call the API with.
+ * Returns an access token to call the API with.
  *
- * Asks the application for it rather than reading the one sign-in wrote an hour
- * ago. NextAuth holds the refresh token and renews the access token inside its
- * `jwt` callback, so every read of `/api/auth/session` comes back current for
- * as long as the Keycloak session behind it is alive — which a run keeps alive
- * by using it, and a teardown follows within minutes. A session left idle for
- * hours answers with no token at all, and the file is what is left. The tests never noticed
- * the difference because a browser goes through the app for everything. Only
- * the scripts that call the virtual lab API directly read the file, and at
- * seventy minutes that file is a dead string: the teardown could not delete its
- * project and leaked it against the lab's forty.
+ * It asks the app instead of reading the file from sign-in, because a run can last longer than the
+ * token's one hour. The app renews the token on each read of the session endpoint, as long as the
+ * Keycloak session is alive.
  *
- * Falls back to the file when the app cannot be reached, which is no worse than
- * what this replaces.
+ * When the app gives no token, it logs a warning and returns the token in the file, which may have
+ * expired.
  */
 export async function accessToken(role: Role = 'primary'): Promise<string> {
-  /* Loud, because a silent fall back to the file is the bug this file exists to fix. */
+  // Log a warning: an expired token from the file makes later API calls fail.
   const fromFile = (why: string): string => {
     log.warn({ role, why }, 'falling back to the token sign-in wrote; it may have expired');
     return fs.readFileSync(tokenPath(role), 'utf8').trim();

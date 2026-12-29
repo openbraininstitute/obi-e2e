@@ -11,10 +11,10 @@ import { expect, test } from '@fixtures/test';
 
 const fixture = loadSeed(import.meta.dir);
 
-/** The skeletonization that registers the morphology the build maps synapses onto. */
+/** The skeletonization that creates the morphology for the build. */
 const skeletonization = loadSeed(import.meta.dir, 'skeletonization.json');
 
-/** What the skeletonization lists its morphology as, once it has run. */
+/** Name of the morphology in the outputs of the skeletonization. */
 const SKELETONIZED_MORPHOLOGY = 'Skeletonized morphology';
 
 test.skip(!runsOnThisDeployment(fixture), notDeployedHere(fixture));
@@ -30,10 +30,9 @@ test.describe('Electron microscopy circuit build', () => {
         const [skeletonize] = skeletonization.cases;
         if (!skeletonize) throw new Error('skeletonization.json needs a configuration.');
 
-        // No deployment holds a morphology derived from the dataset, so the
-        // build starts from one this run skeletonizes into the project. obi-one
-        // names it after the mesh's id and describes it by the neuron's, which
-        // is what the seed searches for.
+        // No deployment has a morphology derived from the dataset, so create one in the project
+        // first. obi-one names it after the id of the mesh and puts the id of the neuron in its
+        // description. The seed searches for the id of the neuron.
         await openWorkflowsHub(page, workspace);
         await startWorkflow(page, skeletonization.activity, skeletonization.workflow);
         const noMesh = await chooseEntities(page, skeletonize.selection);

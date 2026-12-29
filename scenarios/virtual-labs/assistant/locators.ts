@@ -1,17 +1,18 @@
 import type { Page } from '@playwright/test';
 
-/** A project's home page, where the assistant is opened from. */
+/** Returns the path of a project's home page, where the user opens the assistant. */
 export function projectRoute(labId: string, projectId: string): string {
   return `/app/virtual-lab/${labId}/${projectId}`;
 }
 
+/** Locators of the assistant panel and of the button that opens it. */
 export function assistant(page: Page) {
   const question = page.getByTestId('ai-chat-input');
 
   return {
     open: page.getByTestId('ai-assistant-open-button'),
     close: page.getByTestId('ai-assistant-close-button'),
-    // Closing asks first (core-web-app #2078); the dialog has no test id of its own.
+    // The app asks before it closes the panel. This dialog has no test id.
     closeQuestion: page.getByRole('alertdialog', { name: 'Close assistant' }),
     confirmClose: page.getByTestId('ai-assistant-close-confirm'),
 
@@ -25,7 +26,7 @@ export function assistant(page: Page) {
   };
 }
 
-/** The suggested prompt text, scoped to the assistant's own suggestion list. */
+/** Returns the text of each question the assistant suggests. */
 export async function suggestions(page: Page): Promise<string[]> {
   return page
     .getByTestId('ai-assistant-suggestions')

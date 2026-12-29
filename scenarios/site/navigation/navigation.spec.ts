@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test';
 
 import { findOutMoreMenu, MENU_ENTRIES, PHONE, PHONE_MENU_ENTRIES, siteHeader } from './locators';
 
-/** Every public page, the home page first. */
+/** Paths of every public page, the home page first. */
 const EVERY_PAGE = ['/', ...Object.values(SITE_PAGES).map(({ path }) => path)];
 
 const FEATURES = SITE_PAGES.Features.path;
@@ -16,27 +16,27 @@ const ABOUT = SITE_PAGES['About OBI'].path;
 const HOME_HEADLINE = 'Explore, Build and Simulate Digital Brain Models.';
 
 /**
- * A Next dev server floats its own toolbar over the page, and it lands on top of
- * the header in the corner. Nothing renders it on a deployed build, so hiding it
- * changes nothing there.
+ * Hides the toolbar of the Next.js dev server, which covers part of the header.
+ *
+ * Deployed builds have no toolbar, so this has no effect there.
  */
 function hideDevToolbar(): void {
   const style = document.createElement('style');
   style.textContent = 'nextjs-portal { display: none !important; }';
 
-  // This runs before the document is built, so it waits if there is no root yet.
+  // An init script can run before the root element exists.
   if (document.documentElement) document.documentElement.append(style);
   else document.addEventListener('DOMContentLoaded', () => document.head.append(style));
 }
 
-/** Opens "Find out more" on the page at `path`. The first click after a load can be lost. */
+/** Opens the "Find out more" menu. The page can ignore the first click after it loads. */
 async function openFindOutMore(page: Page, path: string): Promise<void> {
   await clickUntil(siteHeader(page, path).findOutMore, findOutMoreMenu(page).menu);
 }
 
 test.describe('Site navigation', () => {
   test.beforeEach(async ({ page }) => {
-    // In an init script, because this file navigates several times per test.
+    // An init script runs on every navigation, and these tests navigate several times.
     await page.addInitScript(hideDevToolbar);
   });
 
@@ -119,7 +119,7 @@ test.describe('Site navigation', () => {
     await siteHeader(page, ABOUT).logo.click();
 
     await page.waitForURL((url) => url.pathname === '/');
-    // The home headline box has no size of its own; that it is there says home opened.
+    // The headline has no size, so Playwright never sees it as visible. Count it instead.
     await expect(page.getByRole('heading', { name: HOME_HEADLINE, level: 1 })).toHaveCount(1);
   });
 

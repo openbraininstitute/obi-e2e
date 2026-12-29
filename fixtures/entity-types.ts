@@ -1,7 +1,8 @@
-/** Entity type names, as the backend spells them. */
+/** Entity type names, spelled as the backend spells them. */
 
 import { kebabCase } from 'es-toolkit';
 
+/** The entity types the backend defines, by the name the tests use for them. */
 export const EntityTypeDict = {
   AnalysisNotebookResult: 'analysis_notebook_result',
   AnalysisNotebookTemplate: 'analysis_notebook_template',
@@ -44,6 +45,7 @@ export const EntityTypeDict = {
   ValidationResult: 'validation_result',
 } as const;
 
+/** The backend entity types plus more types the app uses, such as circuits by size. */
 export const ExtendedEntitiesTypeDict = {
   ...EntityTypeDict,
   BrainRegion: 'brain_region',
@@ -71,10 +73,11 @@ export const ExtendedEntitiesTypeDict = {
   WholeBrainCircuitSimulation: 'whole_brain_circuit_simulation',
 } as const;
 
+/** Any type name in {@link ExtendedEntitiesTypeDict}. */
 export type TExtendedEntitiesTypeDict =
   (typeof ExtendedEntitiesTypeDict)[keyof typeof ExtendedEntitiesTypeDict];
 
-/** The listing slug for an entity type. */
+/** Returns the URL slug of the listing for an entity type. */
 export function entitySlug(type: TExtendedEntitiesTypeDict): string {
   return kebabCase(type);
 }
