@@ -176,7 +176,7 @@ export function credentials(role: Role): { username: string; password: string } 
   if (missing.length > 0) {
     throw new Error(
       `Missing credentials for the ${role} user: ${missing.join(', ')}. ` +
-        'Copy .env.example to .env and fill it in, or set them as CI secrets.'
+        'Copy .env.local.example to .env.staging.local and fill it in, or set them as CI secrets.'
     );
   }
 
@@ -253,7 +253,7 @@ export function requireEnv<T extends RequiredVar>(...keys: T[]): Record<T, strin
   if (missing.length > 0) {
     throw new Error(
       `Missing required environment variables: ${missing.join(', ')}. ` +
-        'Copy .env.example to .env and fill it in, or set them as CI secrets.'
+        'Copy .env.local.example to .env.staging.local and fill it in, or set them as CI secrets.'
     );
   }
 

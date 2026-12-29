@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
+import { duration } from '../../gh-web/src/data';
 import {
   buildSummary,
   collectFailures,
@@ -97,6 +98,15 @@ describe('feature helpers', () => {
     expect(passRate({ passed: 4, failed: 1, flaky: 0 })).toBe('80%');
     expect(passRate({ passed: 0, failed: 0, flaky: 0 })).toBe('—');
     expect(passRate({ passed: 9, failed: 1, flaky: 0 })).toBe('90%');
+  });
+
+  test('a duration never shows 60 seconds, in the summary or on the dashboard', () => {
+    for (const format of [formatDuration, duration]) {
+      expect(format(119_600)).toBe('2m 0s');
+      expect(format(59_700)).toBe('1m 0s');
+      expect(format(471_000)).toBe('7m 51s');
+      expect(format(51_000)).toBe('51s');
+    }
   });
 
   test('formatDuration and detectTrigger', () => {

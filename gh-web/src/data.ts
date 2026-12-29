@@ -151,8 +151,10 @@ export const percent = new Intl.NumberFormat(undefined, {
 });
 
 export function duration(ms: number): string {
-  const minutes = Math.floor(ms / 60_000);
-  const seconds = Math.round((ms % 60_000) / 1000);
+  // Round before splitting into minutes, so the result is never "1m 60s".
+  const total = Math.round(ms / 1000);
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
   return minutes === 0 ? `${seconds}s` : `${minutes}m ${seconds}s`;
 }
 

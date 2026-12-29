@@ -61,25 +61,17 @@ on:
 # `@production` marks.
 
 concurrency:
-  # One group per run, so no run waits on or cancels another: each creates its
-  # own project, posts its own Teams thread and publishes its own folder. A
-  # shared group did both — GitHub keeps one waiting run per group and cancels it
-  # when a third arrives, and a manual dispatch cancelled the nightly run in
-  # flight. Only a manual re-dispatch at the same target supersedes the manual
-  # run before it, a core-web-app merge the run for the merge before it, and a
-  # push to this repository's main the push run before it: one run of main at
-  # a time, testing the newest tests. Its slow suite goes with it (see
-  # e2e-slow.yml).
+  # Each run has its own group, so runs do not wait for or cancel one another. A shared group would
+  # lose runs: GitHub keeps one waiting run per group and cancels it when a third arrives.
   #
-  # core-web-app dispatches a merge only once the preview serves it, so by then
-  # the older run is testing a build the preview no longer has: its pages fail
-  # on chunks that 404. Schedules, releases and pushes stay in groups of their
-  # own and are never cancelled by a merge. A build that changes under any run
-  # is caught by the run itself ("Watch the build under test"), which says so
-  # in its thread and publishes nothing.
+  # Four kinds of run replace the previous run of the same kind:
+  #   - a manual run at the same target
+  #   - a restart on a new build (it sets `release`), because the older build is no longer served
+  #   - a `core-web-app-main` dispatch, because the preview no longer serves the older build
+  #   - a push to the same branch, because only its newest tests matter
   group: >-
     ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch'
-        && format('manual-{0}', inputs.environment)
+        && format('{0}-{1}', inputs.release && 'restart' || 'manual', inputs.environment)
         || github.event.action == 'core-web-app-main' && 'core-web-app-main'
         || github.event_name == 'push' && format('push-{0}', github.ref_name)
         || github.run_id }}
