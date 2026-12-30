@@ -94,6 +94,19 @@ export function badge(
   };
 }
 
+/** The tag of each suite. The emoji tells the two apart where Teams shows no badge colours. */
+const SUITE_TAGS: Record<string, { label: string; style: BadgeStyle }> = {
+  Regular: { label: '⚡ Regular', style: 'Accent' },
+  Slow: { label: '🐢 Slow', style: 'Informative' },
+};
+
+/** Builds the tag that says which suite a card is about, or nothing when the suite is unknown. */
+function suiteTag(suite: string | undefined): unknown[] {
+  if (!suite) return [];
+  const { label, style } = SUITE_TAGS[suite] ?? { label: suite, style: 'Accent' };
+  return [badge(label, { style, appearance: 'Filled', tooltip: 'Test suite' })];
+}
+
 /** Builds a container with a border. */
 export function panel(
   items: unknown[],
@@ -182,6 +195,72 @@ export function labelledRow(label: string, items: unknown[]) {
     ],
     items: [text(label, { subtle: true, size: 'Small' }), ...items],
   };
+}
+
+/** One row of a small table: a label on the left, a value on the right. */
+type PanelRow = { label: string; value: string; color?: TextColor; line?: boolean };
+
+/** Builds a small table with a title, as one column of a `ColumnSet`. `line` draws a line above. */
+function tableColumn(title: string, rows: PanelRow[]) {
+  return {
+    type: 'Column',
+    width: 'stretch',
+    showBorder: true,
+    roundedCorners: true,
+    items: [
+      text(title, { weight: 'Bolder' }),
+      ...rows.map((row) => ({
+        type: 'ColumnSet',
+        spacing: 'Small',
+        separator: row.line,
+        columns: [
+          { type: 'Column', width: 'stretch', items: [text(row.label)] },
+          {
+            type: 'Column',
+            width: 'auto',
+            items: [text(row.value, { weight: 'Bolder', color: row.color })],
+          },
+        ],
+      })),
+    ],
+  };
+}
+
+/** Builds the rows of the "Tests" table. A count of zero has no colour, so a red number is real. */
+function testRows(summary: Summary): PanelRow[] {
+  const rows = [
+    ['🟢 Passed', summary.passed, 'Good'],
+    ['🔴 Failed', summary.failed, 'Attention'],
+    ['🟠 Flaky', summary.flaky, 'Warning'],
+    ['🔵 Skipped', summary.skipped, 'Accent'],
+  ] as const;
+  return rows.map(([label, count, color]) => ({
+    label,
+    value: String(count),
+    color: count > 0 ? color : undefined,
+  }));
+}
+
+// Two decimals, as in the credit report, so that added − spent = left is exact.
+const AMOUNT = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+
+/** Builds the rows of the "Credits" table, as a bill: added − spent = left. */
+function creditRows(credits: CreditReport, added: number): PanelRow[] {
+  const spent = credits.spent ?? creditSplit(credits)?.spent;
+  return [
+    { label: 'Added', value: AMOUNT.format(added) },
+    {
+      label: 'Spent',
+      value: spent === undefined ? '—' : `− ${AMOUNT.format(spent)}`,
+      color: 'Warning',
+    },
+    {
+      label: 'Left',
+      value: credits.remaining === undefined ? '—' : `= ${AMOUNT.format(credits.remaining)}`,
+      color: 'Good',
+      line: true,
+    },
+  ];
 }
 
 function clamp(value: string, max: number): string {
@@ -660,6 +739,7 @@ export function buildStoppedPayload(
     : 'No run was started for the new build. Start one by hand to test it.';
 
   const body = [
+    ...suiteTag(env.E2E_SUITE),
     text(title, { size: 'Medium', weight: 'Bolder' }),
     text(why, { spacing: 'Small' }),
     text(next, { spacing: 'Small' }),
@@ -751,8 +831,8 @@ export type Detail = 'full' | 'sections' | 'summary';
  * Builds the card of one suite: its counts, then its failures grouped by what to do next.
  *
  * The deployment details are on the parent card and are not repeated here, except the environment,
- * because this card can also be posted alone. Credits and services get a full panel only when they
- * have a problem. Failures over the section limit are counted, with the number of new ones.
+ * because this card can also be posted alone. Credits and services get a warning panel only when
+ * they have a problem. Failures over the section limit are counted, with the number of new ones.
  */
 export function buildCard(
   summary: Summary,
@@ -770,13 +850,17 @@ export function buildCard(
     ? ({ label: 'No results', style: 'Attention' } as const)
     : OUTCOME[featureStatus(summary)];
 
+  const credits = summary.credits;
   const body: unknown[] = [
     {
       type: 'Container',
       style: ok ? 'good' : 'attention',
       roundedCorners: true,
       items: [
-        text(TITLE, { size: 'Large', weight: 'Bolder' }),
+        text(summary.suite ? `${summary.suite} tests · ${summary.environment}` : TITLE, {
+          size: 'Large',
+          weight: 'Bolder',
+        }),
         {
           type: 'Container',
           spacing: 'Small',
@@ -789,6 +873,7 @@ export function buildCard(
             },
           ],
           items: [
+            ...suiteTag(summary.suite),
             badge(outcome.label, {
               style: outcome.style,
               appearance: 'Filled',
@@ -800,20 +885,22 @@ export function buildCard(
       ],
     },
     {
-      type: 'FactSet',
+      type: 'ColumnSet',
       spacing: 'Medium',
-      facts: [
-        fact(
-          'Result',
-          `${summary.passed} passed · ${summary.failed} failed · ${summary.flaky} flaky · ${summary.skipped} skipped`
-        ),
-        fact('Duration', formatDuration(summary.durationMs)),
-        fact('Compared with', previous ? previous.run : 'no earlier run found'),
+      columns: [
+        tableColumn('Tests', testRows(summary)),
+        ...(credits?.assigned === undefined
+          ? []
+          : [tableColumn('Credits', creditRows(credits, credits.assigned))]),
       ],
     },
+    text(
+      `Took ${formatDuration(summary.durationMs)} · ` +
+        (previous ? `compared with ${previous.run}` : 'no earlier run to compare with'),
+      { size: 'Small', subtle: true, spacing: 'Small' }
+    ),
   ];
 
-  const credits = summary.credits;
   const stranded = creditSplit(credits)?.stranded ?? 0;
   if (notice || stranded > 0) {
     const bar = creditChart(credits);
@@ -828,31 +915,9 @@ export function buildCard(
           { spacing: 'Small' }
         ),
         ...(alert && alert.text ? [text(alert.text, { spacing: 'Small' })] : []),
-        ...(credits?.assigned === undefined
-          ? []
-          : [
-              {
-                type: 'FactSet',
-                facts: [
-                  fact('Credits assigned', String(credits.assigned)),
-                  fact('Credits spent', credits.spent === undefined ? '—' : String(credits.spent)),
-                  fact(
-                    'Credits left',
-                    credits.remaining === undefined ? '—' : String(credits.remaining)
-                  ),
-                ],
-              },
-            ]),
         ...(bar ? [bar] : []),
       ],
     });
-  } else if (credits?.assigned !== undefined && credits.spent !== undefined) {
-    body.push(
-      text(
-        `Credits: ${credits.spent} spent of ${credits.assigned}${credits.remaining === undefined ? '' : `, ${credits.remaining} left`}`,
-        { size: 'Small', subtle: true, spacing: 'Medium' }
-      )
-    );
   }
 
   const services = summary.services ?? [];
@@ -906,7 +971,7 @@ export function buildCard(
     body.push(
       panel(
         [
-          text(`🐢 Passed, but slow · ${slowRuns.length}`, { weight: 'Bolder', color: 'Warning' }),
+          text(`⏳ Passed, but slow · ${slowRuns.length}`, { weight: 'Bolder', color: 'Warning' }),
           ...(detail === 'summary' ? [] : slowRuns).map((run) =>
             text(
               `${clamp(run.title.replace(`${run.file} › `, ''), MAX.failureTitle)}: ${run.note}`,
@@ -1012,7 +1077,10 @@ async function post(): Promise<void> {
     return;
   }
 
-  const summary = (await Bun.file(summaryPath).json()) as Summary;
+  const summary: Summary = {
+    ...((await Bun.file(summaryPath).json()) as Summary),
+    suite: process.env.E2E_SUITE,
+  };
   const previous = await previousRun();
 
   if (process.env.TEAMS_LAYOUT === 'thread') {

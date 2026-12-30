@@ -121,6 +121,31 @@ describe('errorLine', () => {
     ).toBe(`TimeoutError: fill: Timeout 30000ms exceeded. Waiting for getByTestId('picker')`);
   });
 
+  // Both messages are from the 29 Dec preview run, shortened.
+  test('says the browser crashed', () => {
+    const crash =
+      'Error: async newContext: Target page, context or browser has been closed\nBrowser logs:\n\n' +
+      '[pid=5982][err] Received signal 11 SEGV_MAPERR 000000000038\n';
+    expect(errorLine(crash)).toBe('The browser crashed');
+    // Closed without a crash: keep the original error.
+    const closed = 'Error: async newContext: Target page, context or browser has been closed';
+    expect(errorLine(closed)).toBe(closed);
+  });
+
+  test('says the page was too busy when a click never got its answer', () => {
+    const waiting =
+      'TimeoutError: click: Timeout 180000ms exceeded.\nCall log:\n' +
+      "  - waiting for getByTestId('field').first().getByRole('button', { name: 'INH' })\n" +
+      '    - locator resolved to <button title="INH">INH</button>\n' +
+      '  - attempting click action\n' +
+      '    - waiting for element to be visible, enabled and stable\n';
+    expect(errorLine(`${waiting}\n\n   at fixtures/driver.ts:553`)).toBe(
+      "The page was too busy to click within 180 s: getByRole('button', { name: 'INH' })"
+    );
+    // The page answered, so it was not busy: the button was disabled.
+    expect(errorLine(`${waiting}    - element is not enabled\n`)).toStartWith('TimeoutError: ');
+  });
+
   test('keeps an error that explains itself', () => {
     const own = 'Error: The click never took: the page did not answer it.';
     expect(errorLine(`${own}\n\nclick: Timeout 5000ms exceeded.\nExpected: visible`)).toBe(own);

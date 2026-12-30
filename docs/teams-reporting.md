@@ -42,9 +42,12 @@ adds a badge to the parent.
 
 The reply does not repeat what the parent says. It shows:
 
-- the counts, the duration, and the earlier run it was compared with;
-- one line for credits. A panel with a chart replaces it when there is a credit problem, or when
-  credits did not go back to the lab;
+- the suite, as the title ("Regular tests · preview") and as a tag: ⚡ **Regular** or 🐢 **Slow**;
+- a **Tests** table: passed (green), failed (red), flaky (orange) and skipped (blue). A zero has no
+  colour;
+- a **Credits** table: added − spent = left. A warning panel with a chart follows it when there is a
+  credit problem, or when credits did not go back to the lab;
+- the duration, and the earlier run it was compared with;
 - a table of the services that are down, if any;
 - the failures, in groups that tell you what to do next:
 
@@ -56,7 +59,7 @@ The reply does not repeat what the parent says. It shows:
   | 🟡 **Flaky**                           | the test passed on a retry                                                                                                      |
   | 🔴 **Failed**                          | replaces "New" and "Already failing" when there is no earlier run to compare with                                               |
 
-- 🐢 **Passed, but slow**: campaigns that ended well but later than expected. They count as passed.
+- ⏳ **Passed, but slow**: campaigns that ended well but later than expected. They count as passed.
 
 - a table of the services: the version each one runs and the day it was released, newest first. The
   day is `—` when neither the version nor a public repository gives it.
