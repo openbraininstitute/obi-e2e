@@ -20,6 +20,14 @@ import { STILL_WAITING } from './fixtures/run/page-problems';
 import { excludedEnvironmentTag } from './fixtures/tags';
 
 const ASSERTION_TIMEOUT = 30_000;
+/**
+ * Maximum time one click or fill can wait in a campaign test, in milliseconds.
+ *
+ * The 3D scene next to the form can freeze the page for longer than 30 s, and these tests have no
+ * retry. A click waits for the page to come back, so a longer limit only changes how late a real
+ * failure is reported.
+ */
+const CAMPAIGN_ACTION_TIMEOUT = 180_000;
 /** Whether to record video. `bun run test:video` sets `E2E_VIDEO`. Setup projects never record. */
 const RECORDING = Boolean(process.env.E2E_VIDEO);
 const SCENARIO_USE = {
@@ -151,7 +159,11 @@ export default defineConfig({
       dependencies: ['funding'],
       // No retry: each launch spends the project's credits.
       retries: 0,
-      use: { ...SCENARIO_USE, storageState: authStatePath('primary') },
+      use: {
+        ...SCENARIO_USE,
+        storageState: authStatePath('primary'),
+        actionTimeout: CAMPAIGN_ACTION_TIMEOUT,
+      },
     },
     /**
      * Runs that take much longer than the regular suite, such as a two-hour extraction. They have
@@ -167,7 +179,11 @@ export default defineConfig({
       grepInvert: excluding(),
       dependencies: ['funding'],
       retries: 0,
-      use: { ...SCENARIO_USE, storageState: authStatePath('primary') },
+      use: {
+        ...SCENARIO_USE,
+        storageState: authStatePath('primary'),
+        actionTimeout: CAMPAIGN_ACTION_TIMEOUT,
+      },
     },
     /**
      * Records one scenario as a single video: each `video-recording.ts` covers the whole journey in

@@ -55,6 +55,18 @@ function tableRows(card: unknown): unknown[][] {
   );
 }
 
+/** Returns the rows of a small table on the card, such as "Tests", as label, value and colour. */
+function panelRows(card: unknown, title: string): unknown[][] {
+  const column = collect(card, (node) => {
+    const items = node.type === 'Column' ? (node.items as Node[]) : [];
+    return items[0]?.text === title;
+  })[0];
+  return collect(column, (node) => node.type === 'ColumnSet').map((row) => {
+    const [label, value] = collect(row, (node) => node.type === 'TextBlock');
+    return [label?.text, value?.text, value?.color];
+  });
+}
+
 /** Builds a failing test named `title`. All of them are in the same file. */
 function failure(title: string) {
   return {
@@ -127,12 +139,13 @@ describe('buildCard', () => {
     expect(found).toContain('Open Brain Institute Platform e2e');
     expect(found).toContain('Passed');
 
-    // The counts are in the FactSet, and walk() does not read fact values.
-    expect(collect(card, (node) => node.type === 'FactSet')[0]?.facts).toEqual([
-      { title: 'Result', value: '1 passed · 0 failed · 0 flaky · 0 skipped' },
-      { title: 'Duration', value: '3s' },
-      { title: 'Compared with', value: 'no earlier run found' },
+    expect(panelRows(card, 'Tests')).toEqual([
+      ['🟢 Passed', '1', 'Good'],
+      ['🔴 Failed', '0', undefined],
+      ['🟠 Flaky', '0', undefined],
+      ['🔵 Skipped', '0', undefined],
     ]);
+    expect(found).toContain('Took 3s · no earlier run to compare with');
 
     expect(found).not.toContain('Features');
     expect(found).not.toContain('↳ Home page');
@@ -364,10 +377,7 @@ describe('buildCard', () => {
     expect(found.indexOf('✗ A › fresh · scenarios/data/a/a.spec.ts:1')).toBeLessThan(
       found.indexOf('🟠 Already failing in the last run · 1')
     );
-    expect(factsOf(card)).toContainEqual({
-      title: 'Compared with',
-      value: '2026-12-18-13h44-staging',
-    });
+    expect(found.join('\n')).toContain('compared with 2026-12-18-13h44-staging');
   });
 
   test('says how many of the failures it does not name are new', () => {
@@ -844,6 +854,7 @@ describe('buildStoppedPayload', () => {
     const words: string[] = [];
     walk(payload.cards[0], words);
     expect(words).toContain('Stopped: staging moved to a new build');
+    expect(words).toContain('⚡ Regular');
     expect(words.join(' ')).toContain(`started on ${stagingEnv.E2E_APP_VERSION}`);
     expect(words.join(' ')).toContain(`now serves ${moved}`);
     expect(collect(payload.cards[0], (node) => node.url === newRun)).toHaveLength(1);
@@ -1006,29 +1017,45 @@ describe('credits on the card', () => {
     expect(JSON.stringify(content)).not.toContain('<at>');
   });
 
-  test('says in one line what the run was given and spent, when all went back', () => {
+  test('shows the credits as a bill: added, minus spent, is what is left', () => {
     const card = buildCard(
       spentSummary({
         required: 2000,
         assigned: 2000,
-        spent: 800,
-        remaining: 1200,
+        spent: 1636.2,
+        remaining: 363.8,
         reversed: 'ok',
-        returned: 1200,
+        returned: 363.8,
       })
     );
-    const found: string[] = [];
-    walk(card, found);
-    expect(found).toContain('Credits: 800 spent of 2000, 1200 left');
-    expect(found).not.toContain('Credits');
+    expect(panelRows(card, 'Credits')).toEqual([
+      ['Added', '2,000', undefined],
+      ['Spent', '− 1,636.2', 'Warning'],
+      ['Left', '= 363.8', 'Good'],
+    ]);
+  });
+
+  test('shows a dash for an amount the teardown never read', () => {
+    const card = buildCard(spentSummary({ required: 2000, assigned: 2000 }));
+    expect(panelRows(card, 'Credits').map(([, value]) => value)).toEqual(['2,000', '—', '—']);
+  });
+
+  test('has no credits table when the run was given none', () => {
+    const card = buildCard(spentSummary(undefined));
+    expect(panelRows(card, 'Credits')).toEqual([]);
+    expect(panelRows(card, 'Tests')).toHaveLength(4);
   });
 });
 
-describe('the outcome donut', () => {
-  test('is gone: the counts are in the facts', () => {
-    const card = buildCard({ ...buildSummary({ suites: [], stats: {} }), passed: 12, failed: 3 });
-    expect(collect(card, (node) => node.type === 'Chart.Donut')).toEqual([]);
-  });
+test('gives each result its own colour', () => {
+  const counts = { passed: 369, failed: 1, flaky: 2, skipped: 16 };
+  const card = buildCard({ ...buildSummary({ suites: [], stats: {} }), ...counts });
+  expect(panelRows(card, 'Tests')).toEqual([
+    ['🟢 Passed', '369', 'Good'],
+    ['🔴 Failed', '1', 'Attention'],
+    ['🟠 Flaky', '2', 'Warning'],
+    ['🔵 Skipped', '16', 'Accent'],
+  ]);
 });
 
 function barIn(card: unknown): Record<string, unknown> | undefined {
@@ -1125,6 +1152,27 @@ describe('the header', () => {
 
   test('says how it ended and where; the browser and trigger are on the parent', () => {
     expect(badges.map((item) => item.text)).toEqual(['Flaky', 'production']);
+  });
+
+  test('names the suite in the title and in the first tag', () => {
+    for (const [suite, tag] of [
+      ['Regular', '⚡ Regular'],
+      ['Slow', '🐢 Slow'],
+    ] as const) {
+      const named = buildCard({
+        ...buildSummary({ suites: [], stats: {} }, [], { E2E_ENVIRONMENT: 'preview' }),
+        passed: 1,
+        suite,
+      });
+      const found: string[] = [];
+      walk(named, found);
+      expect(found).toContain(`${suite} tests · preview`);
+      expect(collect(named, (node) => node.type === 'Badge').map((item) => item.text)).toEqual([
+        tag,
+        'Passed',
+        'preview',
+      ]);
+    }
   });
 
   test('gives the outcome the loudest chip', () => {
@@ -1276,7 +1324,7 @@ test('a slow success is named on the card, which stays green', () => {
   const card = buildCard(summary);
   const found: string[] = [];
   walk(card, found);
-  expect(found).toContain('🐢 Passed, but slow · 1');
+  expect(found).toContain('⏳ Passed, but slow · 1');
   expect(found).toContain('A › late: took 50 min');
   expect(collect(card, (node) => node.style === 'attention')).toEqual([]);
   expect(buildBadge(summary, 'Slow')).toContain('passed');

@@ -134,6 +134,8 @@ export type Summary = {
   environment: string;
   baseUrl: string;
   browser: string;
+  /** Name of the suite, `Regular` or `Slow`. teams-card.ts sets it; summary.json does not have it. */
+  suite?: string;
   /** Commit of the tests that ran. On staging this is `release`, while GITHUB_SHA is `main`. */
   commit: string;
   runUrl: string;
@@ -172,6 +174,9 @@ export function firstLine(message: string): string {
   return (message.replace(ANSI, '').split('\n')[0] ?? '').trim();
 }
 
+/** Matches a call log whose last line asks the page about an element. */
+const UNANSWERED = /- waiting for element to be visible, enabled and stable\s*(?:\n\s*\n|$)/;
+
 /**
  * Returns the error on one line, with what the test expected and what the page showed.
  *
@@ -183,8 +188,21 @@ export function errorLine(message: string): string {
   const first = firstLine(plain);
   const find = (pattern: RegExp) => pattern.exec(plain)?.[1]?.trim();
 
+  // The browser itself died: Playwright only says that it was closed.
+  if (first.includes('has been closed') && plain.includes('Received signal')) {
+    return 'The browser crashed';
+  }
+
   if (first.startsWith('TimeoutError: ')) {
     const target = find(/^\s*- waiting for (.+)$/m);
+    // The log ends on a question that the page never answered, so its main thread was blocked.
+    const busy = !plain.includes('retrying') && UNANSWERED.test(plain);
+    const [, action, ms] = /^TimeoutError: (\w+): Timeout (\d+)ms/.exec(first) ?? [];
+    if (busy && target && action) {
+      // Only the last part of a chained locator, which names the element.
+      const element = target.slice(target.lastIndexOf('getBy'));
+      return `The page was too busy to ${action} within ${Number(ms) / 1000} s: ${element}`;
+    }
     return target ? `${first} Waiting for ${target}` : first;
   }
   if (!first.startsWith('Error: expect(')) return first;
